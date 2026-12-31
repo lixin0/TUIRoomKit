@@ -37,6 +37,7 @@ export { TUISwiper, TUISwiperItem } from './components/Swiper';
 export type { SwiperChangeSource, SwiperDirection } from './components/Swiper';
 export { TUISelect, TUIOption } from './components/Select';
 export { TUIDropdown, TUIDropdownItem, TUIDropdownSeparator } from './components/Dropdown';
+export { TUITabs, TUITabPane, TUITabExtra } from './components/Tabs';
 export { TUIMessageBox } from './components/MessageBox';
 export type { MessageBoxHandle } from './components/MessageBox';
 export { TUIToast } from './components/Toast';

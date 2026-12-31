@@ -28,6 +28,10 @@ export { default as ParticipantListPC } from './Participants/ParticipantListPC/P
 export { default as ParticipantListMobile } from './Participants/ParticipantListMobile/ParticipantListMobile';
 export { default as Trophy } from './EduTools/Trophy/Trophy';
 export { default as CoursewareList } from './EduTools/CoursewareList/CoursewareList';
+export { default as EduHandUpButton } from './EduTools/EduHandUpButton/EduHandUpButton';
+export { default as EduHandUpButtonMobile } from './EduTools/EduHandUpButton/EduHandUpButtonMobile';
+export { useEduSmallClassStage } from './EduTools/useEduSmallClassStage';
+export type { EduSmallClassStage } from './EduTools/useEduSmallClassStage';
 export { default as EduRoster } from './EduRoster/EduRoster';
 export { default as UserPickerPC } from './Participants/UserPickerPC/UserPickerPC';
 export { useResolvedContacts, useUserIdLookup } from './Participants/contactData';
@@ -37,6 +41,13 @@ export { default as CloudRecordingButtonPC } from './Recording/CloudRecordingBut
 export { default as CloudRecordingButtonMobile } from './Recording/CloudRecordingButtonMobile/CloudRecordingButtonMobile';
 export { default as CloudRecordingStatusPC } from './Recording/CloudRecordingStatusPC/CloudRecordingStatusPC';
 export { default as CloudRecordingStatusMobile } from './Recording/CloudRecordingStatusMobile/CloudRecordingStatusMobile';
+
+export { default as LiveSummary } from './Summary/LiveSummary/LiveSummary';
+export { default as SummaryButtonPC } from './Summary/SummaryButton/SummaryButtonPC';
+export { default as SummaryButtonMobile } from './Summary/SummaryButton/SummaryButtonMobile';
+export { default as SummaryStatusPC } from './Summary/SummaryStatus/SummaryStatusPC';
+export { default as SummaryStatusMobile } from './Summary/SummaryStatus/SummaryStatusMobile';
+export { useSummaryState } from './Summary/useSummaryState';
 
 export { default as CurrentRoomInfoPC } from './RoomInfo/CurrentRoomInfoPC/CurrentRoomInfoPC';
 export { default as CurrentEduRoomInfoPC } from './RoomInfo/CurrentRoomInfoPC/CurrentEduRoomInfoPC';
@@ -57,6 +68,12 @@ export { default as ScheduledListPC } from './Schedule/ScheduledListPC/Scheduled
 export { default as ScheduledListMobile } from './Schedule/ScheduledListMobile/ScheduledListMobile';
 export { default as MeetingDetailMobile } from './Schedule/ScheduledListMobile/MeetingDetailMobile';
 export { default as SchedulePanel } from './Schedule/SchedulePanel/SchedulePanel';
+export { default as HistoryRoomList } from './HistoryRoom/HistoryRoomList/HistoryRoomList';
+export { default as HistoryRoomDetailPC } from './HistoryRoom/HistoryRoomDetail/HistoryRoomDetailPC';
+export { default as HistoryRoomDetailMobile } from './HistoryRoom/HistoryRoomDetail/HistoryRoomDetailMobile';
+export { default as SummaryNotice } from './Summary/Summary/SummaryNotice';
+export { useHistoryRoomState } from './HistoryRoom/useHistoryRoomState';
+export type { HistoryRoomDetailMobileHandle } from './HistoryRoom/HistoryRoomDetail/HistoryRoomDetailMobile';
 export type { ScheduleFailure, ScheduleOutcome, ScheduleRoomInput } from './Schedule/SchedulePanel/scheduleForm';
 
 export { default as ScreenShareButton } from './ScreenShare/ScreenShareButton/ScreenShareButton';
@@ -79,12 +96,13 @@ export type { BackgroundPhoto } from './VideoEffect/VirtualBackgroundSettings/vi
 export { default as ThemeButton } from './Setting/ThemeButton/ThemeButton';
 
 export { default as CaptionButton } from './Transcription/CaptionButton/CaptionButton';
-export { default as CaptionConfirmDialog } from './Transcription/CaptionButton/CaptionConfirmDialog';
 export { default as CaptionOverlay } from './Transcription/CaptionOverlay/CaptionOverlay';
 export { default as TranscriptList } from './Transcription/TranscriptList/TranscriptList';
+export { default as TranscriptionStatusPC } from './Transcription/TranscriptionStatus/TranscriptionStatusPC';
+export { default as TranscriptionStatusMobile } from './Transcription/TranscriptionStatus/TranscriptionStatusMobile';
 export { default as CaptionOverlayMobile } from './Transcription/CaptionOverlay/CaptionOverlayMobile';
-export { default as CaptionEntryMobile } from './Transcription/CaptionButton/CaptionEntryMobile';
-export { default as CaptionMenuMobile } from './Transcription/CaptionButton/CaptionMenuMobile';
+export { default as LiveCaptionButtonMobile } from './Transcription/CaptionButton/LiveCaptionButtonMobile';
+export { default as TranscriptButtonMobile } from './Transcription/CaptionButton/TranscriptButtonMobile';
 export { default as CaptionSettingsMobile } from './Transcription/TranscriptList/CaptionSettingsMobile';
 export { default as TranscriptListMobile } from './Transcription/TranscriptList/TranscriptListMobile';
 export { useASRState } from './Transcription/useASRState';

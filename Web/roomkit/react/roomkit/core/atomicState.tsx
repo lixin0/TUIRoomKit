@@ -4,30 +4,43 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import {
   LoginStatus,
-  useLoginState,
-  useRoomParticipantState,
-  useRoomState,
+  useDeviceStore,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
-import type { RoomInfo, RoomParticipantRole } from 'tuikit-atomicx-react/room';
+import type { RoomInfo, ParticipantRole } from 'tuikit-atomicx-react/room';
+
+type RoomStateReturn = ReturnType<typeof useRoomStore>;
+type LoginStateReturn = ReturnType<typeof useLoginStore>;
+type DeviceStateReturn = ReturnType<typeof useDeviceStore>;
+type ParticipantStateReturn = ReturnType<typeof useRoomParticipantStore>;
 
 export interface AtomicStateMirror {
-  readonly currentRoomId: string | undefined;
+  readonly currentRoomID: string | undefined;
   readonly currentRoom: RoomInfo | null;
   readonly loginStatus: LoginStatus;
   readonly loginUserId: string | undefined;
   /** Undefined until the local participant is fetched, which happens after the join resolves. */
-  readonly localParticipantRole: RoomParticipantRole | undefined;
+  readonly localParticipantRole: ParticipantRole | undefined;
+  readonly room: RoomStateReturn;
+  readonly login: LoginStateReturn;
+  readonly device: DeviceStateReturn;
+  readonly participant: ParticipantStateReturn;
   /** Fires after any mirrored value changes. */
   subscribe: (listener: () => void) => () => void;
 }
 
-let roomStateRef: { currentRoom: RoomInfo | null } | null = null;
+let roomStateRef: RoomStateReturn | null = null;
+let loginStateRef: LoginStateReturn | null = null;
+let deviceStateRef: DeviceStateReturn | null = null;
+let participantStateRef: ParticipantStateReturn | null = null;
 let loginSnapshot: { loginStatus: LoginStatus; loginUserId: string | undefined } = {
-  loginStatus: LoginStatus.UNKNOWN,
+  loginStatus: LoginStatus.UNLOGIN,
   loginUserId: undefined,
 };
-let lastRoomId: string | undefined;
-let localRoleSnapshot: RoomParticipantRole | undefined;
+let lastRoomID: string | undefined;
+let localRoleSnapshot: ParticipantRole | undefined;
 const mirrorListeners = new Set<() => void>();
 let bridgeRoot: Root | undefined;
 
@@ -36,26 +49,31 @@ function notifyMirror(): void {
 }
 
 function AtomicStateBridge() {
-  const roomState = useRoomState();
-  const { loginStatus, loginUserInfo } = useLoginState();
-  const { localParticipant } = useRoomParticipantState();
-  const roomId = roomState.currentRoom?.roomId;
-  const loginUserId = loginUserInfo?.userId;
-  const localRole = localParticipant?.role;
+  const roomState = useRoomStore();
+  const loginState = useLoginStore();
+  const deviceState = useDeviceStore();
+  const participantState = useRoomParticipantStore();
+  const roomID = roomState.currentRoom?.roomID;
+  const { loginStatus, loginUserInfo } = loginState;
+  const loginUserId = loginUserInfo?.userID;
+  const localRole = participantState.localParticipant?.role;
 
   useLayoutEffect(() => {
     roomStateRef = roomState;
+    loginStateRef = loginState;
+    deviceStateRef = deviceState;
+    participantStateRef = participantState;
     const changed = loginSnapshot.loginStatus !== loginStatus
       || loginSnapshot.loginUserId !== loginUserId
-      || lastRoomId !== roomId
+      || lastRoomID !== roomID
       || localRoleSnapshot !== localRole;
     loginSnapshot = { loginStatus, loginUserId };
-    lastRoomId = roomId;
+    lastRoomID = roomID;
     localRoleSnapshot = localRole;
     if (changed) {
       notifyMirror();
     }
-  }, [loginStatus, loginUserId, roomId, localRole]);
+  });
 
   return null;
 }
@@ -72,15 +90,18 @@ export function releaseAtomicState() {
   bridgeRoot?.unmount();
   bridgeRoot = undefined;
   roomStateRef = null;
-  lastRoomId = undefined;
+  loginStateRef = null;
+  deviceStateRef = null;
+  participantStateRef = null;
+  lastRoomID = undefined;
   localRoleSnapshot = undefined;
-  loginSnapshot = { loginStatus: LoginStatus.UNKNOWN, loginUserId: undefined };
+  loginSnapshot = { loginStatus: LoginStatus.UNLOGIN, loginUserId: undefined };
 }
 
 export const atomicState: AtomicStateMirror = {
-  get currentRoomId() {
+  get currentRoomID() {
     ensureBridge();
-    return roomStateRef?.currentRoom?.roomId;
+    return roomStateRef?.currentRoom?.roomID;
   },
   get currentRoom() {
     ensureBridge();
@@ -97,6 +118,22 @@ export const atomicState: AtomicStateMirror = {
   get localParticipantRole() {
     ensureBridge();
     return localRoleSnapshot;
+  },
+  get room() {
+    ensureBridge();
+    return roomStateRef!;
+  },
+  get login() {
+    ensureBridge();
+    return loginStateRef!;
+  },
+  get device() {
+    ensureBridge();
+    return deviceStateRef!;
+  },
+  get participant() {
+    ensureBridge();
+    return participantStateRef!;
   },
   subscribe(listener: () => void) {
     ensureBridge();

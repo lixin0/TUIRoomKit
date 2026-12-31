@@ -7,15 +7,15 @@
       <PreConferenceView
         v-if="!showConference"
         class="home-preconference"
-        :default-room-id="linkRoomId"
-        :resume-room-id="isReload ? linkRoomId : ''"
+        :defaultRoomID="linkRoomID"
+        :resumeRoomID="isReload ? linkRoomID : ''"
         @create="createMeeting"
         @join="joinMeeting"
         @logout="logout"
-        @resume-dismiss="clearLinkRoomId"
+        @resume-dismiss="setRoomQuery()"
       />
       <div v-show="showConference" ref="roomContainer" class="home-conference" />
-      <RoomInvitation @accept="params => joinMeeting(params.roomId, params.password)" />
+      <RoomInvitation @accept="params => joinMeeting(params.roomID, params.password)" />
     </div>
   </RoomKitProvider>
 </template>
@@ -23,37 +23,36 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { LoginStatus, useDeviceState, useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { LoginStatus, useDeviceStore, useLoginStore } from 'tuikit-atomicx-vue3/room';
 import { PreConferenceView, RoomKitEvent, RoomKitManager, RoomKitProvider, TUIToast, t } from '@tencentcloud/roomkit-web-vue3';
 import { endSession, getSession } from '../../features/Login';
 import type { LoginUserInfo } from '../../features/Login';
 import { RoomInvitation } from '../../features/Invitation';
-import { generateRoomId } from '../../utils/generateRoomId';
+import { generateRoomID } from '../../utils/roomID';
 
 // The router guard only lets a signed-in user reach this page.
 const user = getSession() as LoginUserInfo;
-const credentials = { sdkAppId: user.SDKAppID, userId: user.userID, userSig: user.userSig };
+const credentials = { sdkAppID: user.SDKAppID, userID: user.userID, userSig: user.userSig };
 
 const route = useRoute();
 const router = useRouter();
-const { login, logout: logoutUser, loginStatus, loginUserInfo } = useLoginState();
-const { getRoomInfo } = useRoomState();
-const { isCameraTesting, isMicrophoneTesting } = useDeviceState();
+const { login, logout: logoutUser, loginStatus, loginUserInfo } = useLoginStore();
+const { isCameraTesting, isMicrophoneTesting } = useDeviceStore();
 
 const roomContainer = ref<HTMLElement>();
 const showConference = ref(false);
 
-/** An invite link or a refresh inside a meeting lands here with `?roomId=`. */
-const linkRoomId = computed(() => String(route.query.roomId || ''));
+/** An invite link or a refresh inside a meeting lands here with `?roomID=`. */
+const linkRoomID = computed(() => String(route.query.roomID || ''));
 const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
 const isReload = navigation?.type === 'reload';
 
-function clearLinkRoomId() {
-  router.replace({ query: { ...route.query, roomId: undefined } });
+function setRoomQuery(roomID?: string) {
+  return router.replace({ query: { ...route.query, roomID } });
 }
 
 async function closeConference() {
-  await router.replace({ query: { ...route.query, roomId: undefined } });
+  await setRoomQuery();
   showConference.value = false;
 }
 
@@ -66,18 +65,17 @@ function getMediaPreference() {
 }
 
 async function createMeeting() {
+  const roomID = generateRoomID();
   const mediaPreference = getMediaPreference();
   showConference.value = true;
 
-  const roomId = await generateRoomId(candidate => getRoomInfo({ roomId: candidate }));
-  if (!roomId) {
-    showConference.value = false;
-    return;
-  }
   // Cap the name so a long nickname can't push roomName past the create limit.
-  const name = [...(loginUserInfo.value?.userName || credentials.userId)].slice(0, 10).join('');
+  const nickname = loginUserInfo.value?.nickname?.trim() || '';
+  const name = nickname && nickname !== credentials.userID
+    ? [...nickname].slice(0, 10).join('')
+    : t('Schedule.DefaultUserName', { userID: [...credentials.userID].slice(0, 10).join('') });
   try {
-    await roomKitManager.createAndJoin(roomId, {
+    await roomKitManager.createAndJoin(roomID, {
       roomName: t('Schedule.DefaultTopic', { name }),
       container: { appendTo: roomContainer.value! },
       ...mediaPreference,
@@ -86,20 +84,20 @@ async function createMeeting() {
     await closeConference();
     return;
   }
-  await router.replace({ query: { ...route.query, roomId } });
+  await setRoomQuery(roomID);
 }
 
-async function joinMeeting(roomId: string, password?: string) {
+async function joinMeeting(roomID: string, password?: string) {
   const mediaPreference = getMediaPreference();
   showConference.value = true;
 
   try {
-    await roomKitManager.join(roomId, { password, container: { appendTo: roomContainer.value! }, ...mediaPreference });
+    await roomKitManager.join(roomID, { password, container: { appendTo: roomContainer.value! }, ...mediaPreference });
   } catch {
     await closeConference();
     return;
   }
-  await router.replace({ query: { ...route.query, roomId } });
+  await setRoomQuery(roomID);
 }
 
 async function logout() {

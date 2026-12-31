@@ -1,17 +1,16 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { IconCopy, IconSearch, IconSettings, TUIInput, TUIPopover } from '../../../base';
+import { IconCopy, IconSearch, IconSettings, TUIInput, TUIPopover, TUITooltip } from '../../../base';
 import { useI18n } from '../../../i18n';
+import { useASRState, useRoomAITranscriberState } from '../useASRState';
 import './TranscriptToolbar.scss';
 
 export interface TranscriptToolbarProps {
-  asrOn: boolean;
   mobile?: boolean;
   settingsPressed?: boolean;
   keyword: string;
-  searchOpen: boolean;
   onKeywordChange: (value: string) => void;
-  onToggleSearch: () => void;
-  onCloseSearch: () => void;
+  onClearSearch: () => void;
   onCopy: () => void;
   onSettings: () => void;
   onCloseSettings: () => void;
@@ -20,20 +19,44 @@ export interface TranscriptToolbarProps {
 
 export function TranscriptToolbar(props: TranscriptToolbarProps) {
   const {
-    asrOn,
     mobile = false,
     settingsPressed = false,
     keyword,
-    searchOpen,
     onKeywordChange,
-    onToggleSearch,
-    onCloseSearch,
+    onClearSearch,
     onCopy,
     onSettings,
     onCloseSettings,
     settingsSlot,
   } = props;
   const { t } = useI18n();
+  const { asrOn, asrStarted } = useASRState();
+  const { realtimeMessageList } = useRoomAITranscriberState();
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const hasMessages = realtimeMessageList.some(message => Boolean(message.sourceText));
+  const statusLabel = asrOn
+    ? t('AITools.Transcribing')
+    : t(asrStarted ? 'AITools.TranscriptionStopped' : 'AITools.TranscriptionNotStarted');
+
+  function closeSearch() {
+    setSearchOpen(false);
+    onClearSearch();
+  }
+
+  function toggleSearch() {
+    if (searchOpen) {
+      closeSearch();
+    } else {
+      setSearchOpen(true);
+    }
+  }
+
+  function handleSearchBlur() {
+    if (!keyword.trim()) {
+      setSearchOpen(false);
+    }
+  }
 
   function onSettingsOpenChange(open: boolean) {
     if (open) {
@@ -45,76 +68,106 @@ export function TranscriptToolbar(props: TranscriptToolbarProps) {
 
   return (
     <div className={['transcript-toolbar', mobile ? 'transcript-toolbar-mobile' : ''].filter(Boolean).join(' ')}>
-      {searchOpen
-        ? (
+      <div className="transcript-toolbar-bar">
+        <div className={['transcript-toolbar-status', asrOn ? 'is-running' : ''].filter(Boolean).join(' ')}>
+          <span className="transcript-toolbar-status-dot" />
+          <span className="transcript-toolbar-status-label">{statusLabel}</span>
+        </div>
+
+        <div className="transcript-toolbar-actions">
+          <TUITooltip content={t('AITools.Search')} placement="bottom" disabled={mobile}>
+            <div
+              className={['transcript-toolbar-action', searchOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
+              role="button"
+              tabIndex={0}
+              onMouseDown={event => event.preventDefault()}
+              onClick={toggleSearch}
+            >
+              <IconSearch size={16} />
+            </div>
+          </TUITooltip>
+
+          <TUITooltip
+            content={t(keyword.trim() ? 'AITools.CopySearchResult' : 'AITools.CopyTranscript')}
+            placement="bottom"
+            disabled={mobile || !hasMessages}
+          >
+            <div
+              className="transcript-toolbar-action"
+              role="button"
+              tabIndex={0}
+              aria-disabled={!hasMessages}
+              onClick={() => {
+                if (hasMessages) {
+                  onCopy();
+                }
+              }}
+            >
+              <IconCopy size={16} />
+            </div>
+          </TUITooltip>
+
+          {settingsSlot != null
+            ? (
+              <TUIPopover
+                open={settingsPressed}
+                placement="bottom-end"
+                padded={false}
+                onUpdateOpen={onSettingsOpenChange}
+                contentSlot={settingsSlot}
+              >
+                <TUITooltip
+                  content={t('AITools.Settings')}
+                  placement="bottom"
+                  disabled={mobile || settingsPressed}
+                >
+                  <div
+                    className={['transcript-toolbar-action', settingsPressed ? 'is-on' : ''].filter(Boolean).join(' ')}
+                    role="button"
+                    tabIndex={0}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onSettings();
+                    }}
+                  >
+                    <IconSettings size={16} />
+                  </div>
+                </TUITooltip>
+              </TUIPopover>
+            )
+            : (
+              <div
+                className="transcript-toolbar-action"
+                role="button"
+                tabIndex={0}
+                onClick={onSettings}
+              >
+                <IconSettings size={16} />
+              </div>
+            )}
+        </div>
+      </div>
+
+      {searchOpen ? (
+        <div className="transcript-toolbar-search-row">
           <TUIInput
             className="transcript-toolbar-search"
             modelValue={keyword}
             size="sm"
             autoFocus
+            clearable
             placeholder={t('AITools.SearchPlaceholder')}
             prefixSlot={<IconSearch size={14} />}
             onUpdateModelValue={value => onKeywordChange(String(value ?? ''))}
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
-                onCloseSearch();
+                closeSearch();
               }
             }}
+            onBlur={handleSearchBlur}
           />
-        )
-        : (
-          <span className={['transcript-toolbar-status', !asrOn ? 'is-off' : ''].filter(Boolean).join(' ')}>
-            <i />
-            {asrOn ? t('AITools.RecordStatusOn') : t('AITools.RecordStatusIdle')}
-          </span>
-        )}
-      <div className="transcript-toolbar-actions">
-        <button
-          className={['transcript-toolbar-action', searchOpen ? 'is-on' : ''].filter(Boolean).join(' ')}
-          type="button"
-          aria-pressed={searchOpen}
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggleSearch();
-          }}
-        >
-          <IconSearch size={16} />
-        </button>
-        <button
-          className="transcript-toolbar-action"
-          type="button"
-          onClick={onCopy}
-        >
-          <IconCopy size={16} />
-        </button>
-        {settingsSlot != null
-          ? (
-            <TUIPopover
-              open={settingsPressed}
-              placement="bottom-end"
-              padded={false}
-              onUpdateOpen={onSettingsOpenChange}
-              contentSlot={settingsSlot}
-            >
-              <button
-                className={['transcript-toolbar-action', settingsPressed ? 'is-on' : ''].filter(Boolean).join(' ')}
-                type="button"
-                aria-pressed={settingsPressed}
-              >
-                <IconSettings size={16} />
-              </button>
-            </TUIPopover>
-          )
-          : (
-            <button
-              className="transcript-toolbar-action"
-              type="button"
-              onClick={onSettings}
-            >
-              <IconSettings size={16} />
-            </button>
-          )}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

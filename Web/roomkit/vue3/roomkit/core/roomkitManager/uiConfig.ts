@@ -1,8 +1,8 @@
 import { reactive, toRefs } from 'vue';
 import { setUIConfig as setBaseUIConfig, useUIConfig as useBaseUIConfig } from '../../base';
 import { useRoomKitState } from '../useRoomKitState';
-import type { UIConfig } from '../roomkit/types';
-import type { RoomKitUIConfig } from './types';
+import type { ContactListProvider, UIConfig } from '../roomkit/types';
+import type { RoomKitContact, RoomKitUIConfig } from './types';
 
 const roomKitState = useRoomKitState();
 const uiConfig = reactive({
@@ -12,6 +12,23 @@ const uiConfig = reactive({
   shareLink: roomKitState.shareLink,
   contactList: roomKitState.contactList,
 });
+
+function adaptLegacyContactList(provider?: ContactListProvider): (() => Promise<RoomKitContact[]>) | undefined {
+  if (!provider) {
+    return undefined;
+  }
+  return async () => {
+    const list = await provider();
+    if (!Array.isArray(list)) {
+      return list as unknown as RoomKitContact[];
+    }
+    return list.map(item => (
+      item && typeof item === 'object'
+        ? { userID: item.userId, userName: item.userName, avatarURL: item.avatarUrl }
+        : item as unknown as RoomKitContact
+    ));
+  };
+}
 
 export function applyUIConfig(options: RoomKitUIConfig | UIConfig): void {
   setBaseUIConfig(options);
@@ -25,7 +42,7 @@ export function applyUIConfig(options: RoomKitUIConfig | UIConfig): void {
     roomKitState.setShareLink(options.shareLink);
   }
   if ('contactList' in options) {
-    roomKitState.setContactList(options.contactList);
+    roomKitState.setContactList(adaptLegacyContactList(options.contactList));
   }
 }
 

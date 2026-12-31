@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import {
   IconCalendar, IconChevron, IconExternalLink, IconMore,
-  TUIButton, TUIDropdown, TUIDropdownItem, TUILoading,
+  TUIButton, TUIDropdown, TUIDropdownItem, TUILoading, TUITabExtra,
 } from '../../../base';
 import { useI18n } from '../../../i18n';
 import { useScheduleCalendar } from '../useScheduleList';
@@ -14,7 +14,7 @@ export interface MeetingCalendarProps {
   currentUserId?: string;
   loading?: boolean;
   error?: string;
-  onJoin?: (roomId: string) => void;
+  onJoin?: (roomID: string) => void;
   onRefresh?: () => void;
   onShare?: (meeting: ScheduledRoom) => void;
   onDetail?: (meeting: ScheduledRoom) => void;
@@ -64,7 +64,7 @@ export const MeetingCalendar = forwardRef<MeetingCalendarExpose, MeetingCalendar
       );
     }
     return visibleMeetings.map(meeting => (
-      <article key={meeting.roomId} className={`cal-item is-${meeting.status}`}>
+      <article key={meeting.roomID} className={`cal-item is-${meeting.status}`}>
         <div className="cal-item-time">
           <strong className="cal-item-time-h">{meeting.startTimeText}</strong>
           <span className="cal-item-time-d">{meeting.statusText}</span>
@@ -77,10 +77,10 @@ export const MeetingCalendar = forwardRef<MeetingCalendarExpose, MeetingCalendar
             {meeting.isOwner && <i className="cal-item-meta-sep" aria-hidden="true" />}
             <span className="cal-item-meta-text">{meeting.timeRange}</span>
             <i className="cal-item-meta-sep" aria-hidden="true" />
-            <span className="cal-item-meta-text">{meeting.roomId}</span>
+            <span className="cal-item-meta-text">{meeting.roomID}</span>
           </div>
         </div>
-        {meeting.roomId && meeting.status !== 'ended' && (
+        {meeting.roomID && meeting.status !== 'ended' && (
           <div className="cal-item-actions">
             <TUIDropdown
               placement="bottom"
@@ -107,7 +107,7 @@ export const MeetingCalendar = forwardRef<MeetingCalendarExpose, MeetingCalendar
             >
               <IconExternalLink size={15} />
             </TUIButton>
-            <TUIButton className="cal-item-join" variant="ghost" size="sm" onClick={() => onJoin?.(meeting.roomId)}>
+            <TUIButton className="cal-item-join" variant="ghost" size="sm" onClick={() => onJoin?.(meeting.roomID)}>
               {t('Calendar.Join')}
             </TUIButton>
           </div>
@@ -118,23 +118,21 @@ export const MeetingCalendar = forwardRef<MeetingCalendarExpose, MeetingCalendar
 
   return (
     <section className="calendar-card" aria-label={t('Calendar.Region')}>
-      <header className="cal-header">
-        <h2 className="cal-title">
-          <i className="cal-title-dot" />
-          {t('Calendar.Title')}
-        </h2>
-        <div className={['cal-nav', loading ? 'is-hidden' : ''].filter(Boolean).join(' ')}>
-          <TUIButton className="cal-nav-btn" variant="ghost" size="sm" aria-label={t('Calendar.PreviousWeek')} disabled={!canPrevWeek} onClick={() => moveWeek(-7)}>
-            <IconChevron className="previous" size={14} />
-          </TUIButton>
-          <TUIButton className="cal-nav-btn" variant="ghost" size="sm" aria-label={t('Calendar.NextWeek')} disabled={!canNextWeek} onClick={() => moveWeek(7)}>
-            <IconChevron className="next" size={14} />
-          </TUIButton>
-          <TUIButton className="cal-nav-btn cal-nav-btn-text" variant="ghost" size="sm" onClick={goToday}>
-            {t('Calendar.Today')}
-          </TUIButton>
-        </div>
-      </header>
+      {!loading && (
+        <TUITabExtra>
+          <div className="cal-nav">
+            <TUIButton className="cal-nav-btn" variant="ghost" size="sm" aria-label={t('Calendar.PreviousWeek')} disabled={!canPrevWeek} onClick={() => moveWeek(-7)}>
+              <IconChevron className="previous" size={14} />
+            </TUIButton>
+            <TUIButton className="cal-nav-btn" variant="ghost" size="sm" aria-label={t('Calendar.NextWeek')} disabled={!canNextWeek} onClick={() => moveWeek(7)}>
+              <IconChevron className="next" size={14} />
+            </TUIButton>
+            <TUIButton className="cal-nav-btn cal-nav-btn-text" variant="ghost" size="sm" onClick={goToday}>
+              {t('Calendar.Today')}
+            </TUIButton>
+          </div>
+        </TUITabExtra>
+      )}
       {!loading && (
         <div className="cal-days">
           {days.map(day => (

@@ -11,14 +11,13 @@
           :participant="mainStream.participant"
           :stream-type="mainStream.streamType"
           :fill-mode="FillMode.Fit"
-          :lazy-load="{ enable: false }"
         >
-          <template #participantViewUI="{ isStreamStopped }">
+          <template #participantViewUI>
             <slot
               name="participantViewUI"
               :participant="mainStream.participant"
               :stream-type="mainStream.streamType"
-              :is-stream-stopped="isStreamStopped"
+              :is-stream-stopped="isStreamStopped(mainStream)"
               tile-role="stage"
             />
           </template>
@@ -37,11 +36,11 @@
       </div>
     </div>
 
-    <div class="speaker-layout-list">
-      <div class="speaker-layout-list-content">
+    <div class="speaker-layout-list" @transitionend="handleStripTransitionEnd">
+      <div v-if="!isSidebar || stripMounted" class="speaker-layout-list-content">
         <div
           v-for="streamInfo in stripStreamList"
-          :key="`${streamInfo.participant.userId}_${streamInfo.streamType}`"
+          :key="`${streamInfo.participant.userID}_${streamInfo.streamType}`"
           class="speaker-layout-tile"
           @dblclick.capture="handleStripDoubleClick(streamInfo, $event)"
         >
@@ -52,12 +51,12 @@
             :stream-type="streamInfo.streamType"
             :fill-mode="FillMode.Fit"
           >
-            <template #participantViewUI="{ isStreamStopped }">
+            <template #participantViewUI>
               <slot
                 name="participantViewUI"
                 :participant="streamInfo.participant"
                 :stream-type="streamInfo.streamType"
-                :is-stream-stopped="isStreamStopped"
+                :is-stream-stopped="isStreamStopped(streamInfo)"
                 tile-role="thumb"
               />
             </template>
@@ -69,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import {
   FillMode,
   RoomParticipantView,
@@ -77,7 +76,7 @@ import {
 } from 'tuikit-atomicx-vue3/room';
 import { IconCollapse } from '../../../base';
 import { RoomLayoutTemplate } from '../layoutRules';
-import { useParticipantStreams } from '../useParticipantStreams';
+import { isStreamStopped, useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo } from '../useParticipantStreams';
 
 const props = defineProps<{
@@ -106,6 +105,41 @@ const isSidebar = computed(() => props.layoutTemplate !== RoomLayoutTemplate.Cin
 
 /* Collapsing the member strip is this layout's own display state. */
 const stripCollapsed = ref(false);
+/* Unmount sidebar video tiles once the collapse transition finishes so hidden streams
+   release their SDK view bindings instead of decoding off-screen. */
+const stripMounted = ref(true);
+const STRIP_UNMOUNT_FALLBACK_MS = 320;
+let collapseTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearCollapseTimer() {
+  if (collapseTimer !== null) {
+    clearTimeout(collapseTimer);
+    collapseTimer = null;
+  }
+}
+
+watch([isSidebar, stripCollapsed], ([sidebar, collapsed]) => {
+  clearCollapseTimer();
+  if (sidebar && collapsed) {
+    collapseTimer = setTimeout(() => {
+      collapseTimer = null;
+      if (isSidebar.value && stripCollapsed.value) {
+        stripMounted.value = false;
+      }
+    }, STRIP_UNMOUNT_FALLBACK_MS);
+  } else {
+    stripMounted.value = true;
+  }
+});
+
+onBeforeUnmount(clearCollapseTimer);
+
+function handleStripTransitionEnd(event: TransitionEvent) {
+  if (event.target === event.currentTarget && event.propertyName === 'width' && isSidebar.value && stripCollapsed.value) {
+    clearCollapseTimer();
+    stripMounted.value = false;
+  }
+}
 
 function handleStripDoubleClick(streamInfo: StreamInfo, event: MouseEvent) {
   // Capture runs before a covering whiteboard can stop the click. The more chip
@@ -254,19 +288,26 @@ function handleStripDoubleClick(streamInfo: StreamInfo, event: MouseEvent) {
 
   .speaker-layout-list {
     flex-direction: column;
+    flex-shrink: 0;
+    align-items: flex-start;
 
     /* The strip fills the column height but the tiles stay pinned to the top */
     justify-content: flex-start;
     width: var(--speaker-list-width);
     height: 100%;
+    overflow: hidden;
     transition: width var(--speaker-strip-motion);
   }
 
   /* The inset lives on the scroller, not on the strip, so a speaking tile's halo has
-     somewhere to bleed before the scroller clips it. */
+     somewhere to bleed before the scroller clips it. Fixed width prevents tiles from
+     reflowing or shifting horizontally while the strip width animates. */
   .speaker-layout-list-content {
+    box-sizing: border-box;
     flex-wrap: wrap;
     place-content: flex-start;
+    width: var(--speaker-list-width);
+    max-width: none;
     padding: var(--speaker-list-padding);
     overflow-y: auto;
   }
@@ -277,7 +318,6 @@ function handleStripDoubleClick(streamInfo: StreamInfo, event: MouseEvent) {
 
     .speaker-layout-list {
       width: 0;
-      overflow: hidden;
     }
   }
 }

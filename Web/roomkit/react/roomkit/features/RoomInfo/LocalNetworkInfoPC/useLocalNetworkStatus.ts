@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { TRTCVideoStreamType as Stream } from '@tencentcloud/tuiroom-engine-js';
-import { DeviceStatus, NetworkQuality, useDeviceState, useRoomEngine, useRoomParticipantState, useRoomState } from 'tuikit-atomicx-react/room';
+import TRTCCloud, { TRTCVideoStreamType as Stream } from 'trtc-cloud-js-sdk';
+import { DeviceStatus, NetworkQuality, useDeviceStore, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-react/room';
 
 const NETWORK_STATUS_BY_QUALITY = {
   [NetworkQuality.Excellent]: { level: 'stability', label: 'Network.Stability' },
@@ -17,6 +17,13 @@ function displayMetric(value?: number, digits = 2) {
   return value !== undefined && Number.isFinite(value) ? Number(value.toFixed(digits)) : undefined;
 }
 
+export function formatBitrate(kbps?: number) {
+  if (kbps !== undefined && kbps > 10000) {
+    return { value: displayMetric(kbps / 1000), unit: 'Mbps' };
+  }
+  return { value: displayMetric(kbps), unit: 'kbps' };
+}
+
 function metricTone(kind: 'latency' | 'loss', value: number | undefined): 'warn' | 'bad' | '' {
   if (value === undefined) return '';
   if (kind === 'latency') {
@@ -30,7 +37,7 @@ function metricTone(kind: 'latency' | 'loss', value: number | undefined): 'warn'
 }
 
 export function useLocalNetworkStatus() {
-  const { networkInfo } = useDeviceState();
+  const { networkInfo } = useDeviceStore();
   const info = networkInfo;
   const quality = info?.quality ?? NetworkQuality.Unknown;
   const status = NETWORK_STATUS_BY_QUALITY[quality as keyof typeof NETWORK_STATUS_BY_QUALITY] ?? null;
@@ -63,6 +70,15 @@ function bitrate(bytes: number, previous: number | undefined, elapsed: number) {
   return Math.round((bytes - previous) * 8 / elapsed);
 }
 
+function uploadBitrate(stats: Statistics, previous: Statistics | undefined, elapsed: number) {
+  const total = bitrate(stats.sentBytes, previous?.sentBytes, elapsed);
+  if (total === undefined) return undefined;
+  const small = (stats.localStatisticsArray ?? [])
+    .filter(row => row.streamType === Stream.TRTCVideoStreamTypeSmall && Number.isFinite(row.videoBitrate) && row.videoBitrate > 0)
+    .reduce((sum, row) => sum + row.videoBitrate, 0);
+  return Math.max(0, Math.round(total - small));
+}
+
 function frameRateTone(fps?: number) {
   if (fps === undefined || fps >= 10) return '';
   return fps <= 7 ? 'bad' : 'warn';
@@ -81,25 +97,28 @@ function streamRow(label: string, direction: 'up' | 'down', video?: StreamStats)
 }
 
 export function useQualityMonitor() {
-  const { instance } = useRoomEngine();
-  const { currentRoom } = useRoomState();
-  const roomId = currentRoom?.roomId;
-  const { localParticipant, participantListWithVideo, participantWithScreen } = useRoomParticipantState();
+  const { currentRoom } = useRoomStore();
+  const roomID = currentRoom?.roomID;
+  const { localParticipant, participantListWithVideo, participantWithScreen } = useRoomParticipantStore();
   const localNetwork = useLocalNetworkStatus();
-  const [latest, setLatest] = useState<{ roomId: string; stats: Statistics; upload?: number; download?: number }>();
+  const [latest, setLatest] = useState<{ roomID: string; stats: Statistics; upload?: number; download?: number }>();
 
+  // atomicx gap: only TRTC exposes byte counters and per-stream media statistics.
   useEffect(() => {
     setLatest(undefined);
-    if (!roomId || !instance) return undefined;
-    const cloud = instance.getTRTCCloud();
+    if (!roomID) return undefined;
+    const cloud = TRTCCloud.getTRTCShareInstance({}) as TRTCCloud & {
+      on(event: 'onStatistics', cb: (stats: Statistics) => void): void;
+      off(event: 'onStatistics', cb: (stats: Statistics) => void): void;
+    };
     let previous: Statistics | undefined;
     let lastTime = 0;
     const onStatistics = (stats: Statistics) => {
       const now = performance.now();
       setLatest({
-        roomId,
+        roomID,
         stats,
-        upload: bitrate(stats.sentBytes, previous?.sentBytes, now - lastTime),
+        upload: uploadBitrate(stats, previous, now - lastTime),
         download: bitrate(stats.receivedBytes, previous?.receivedBytes, now - lastTime),
       });
       previous = stats;
@@ -109,14 +128,14 @@ export function useQualityMonitor() {
     return () => {
       cloud?.off('onStatistics', onStatistics);
     };
-  }, [instance, roomId]);
+  }, [roomID]);
 
-  const sample = latest?.roomId === roomId ? latest : undefined;
+  const sample = latest?.roomID === roomID ? latest : undefined;
   const network = {
     ...localNetwork,
     usage: [
-      { label: 'QualityMonitor.UpUsage', value: sample?.upload },
-      { label: 'QualityMonitor.DownUsage', value: sample?.download },
+      { label: 'QualityMonitor.UpUsage', ...formatBitrate(sample?.upload) },
+      { label: 'QualityMonitor.DownUsage', ...formatBitrate(sample?.download) },
     ],
   };
   const local = sample?.stats.localStatisticsArray ?? [];
@@ -124,37 +143,34 @@ export function useQualityMonitor() {
   const audioByUser = new Map(remote.map(row => [row.userId, row.audioBitrate]));
   const total = Array.from(audioByUser.values()).reduce((sum, value) => sum + value, 0);
   const audio = [
-    { label: 'QualityMonitor.AudioUp', direction: 'up', value: displayMetric(local[0]?.audioBitrate) },
-    { label: 'QualityMonitor.AudioDown', direction: 'down', value: audioByUser.size ? displayMetric(total) : undefined },
+    { label: 'QualityMonitor.AudioUp', direction: 'up', ...formatBitrate(local[0]?.audioBitrate) },
+    { label: 'QualityMonitor.AudioDown', direction: 'down', ...formatBitrate(audioByUser.size ? total : undefined) },
   ];
 
   const sub = Stream.TRTCVideoStreamTypeSub;
   const sharing = localParticipant?.screenShareStatus === DeviceStatus.On;
-  const sharerId = participantWithScreen?.userId;
+  const sharerId = participantWithScreen?.userID;
   const sentScreen = sharing ? local.find(row => row.streamType === sub) : undefined;
-  const receivedScreen = !sharing && sharerId && sharerId !== localParticipant?.userId
+  const receivedScreen = !sharing && sharerId && sharerId !== localParticipant?.userID
     ? remote.find(row => row.streamType === sub && row.userId === sharerId)
     : undefined;
-  const cameraUsers = new Set(participantListWithVideo.map(user => user.userId));
+  const cameraUsers = new Set(participantListWithVideo.map(user => user.userID));
   const localCameras = localParticipant?.cameraStatus === DeviceStatus.On ? local : [];
   const cameras = remote.filter(row => row.streamType !== sub && (row.width > 0 || cameraUsers.has(row.userId)));
   const received = cameras.reduce((sum, row) => sum + row.videoBitrate, 0);
+  const shareRows = [
+    ...(sentScreen ? [streamRow('QualityMonitor.Send', 'up', sentScreen)] : []),
+    ...(receivedScreen ? [streamRow('QualityMonitor.Receive', 'down', receivedScreen)] : []),
+  ];
   const tables = [
     {
       title: 'Settings.TabVideo',
       rows: [
-        streamRow('QualityMonitor.MeMain', 'up', localCameras.find(row => row.streamType === Stream.TRTCVideoStreamTypeBig)),
-        streamRow('QualityMonitor.MeSmall', 'up', localCameras.find(row => row.streamType === Stream.TRTCVideoStreamTypeSmall)),
+        streamRow('QualityMonitor.Send', 'up', localCameras.find(row => row.streamType === Stream.TRTCVideoStreamTypeBig)),
         { ...streamRow('QualityMonitor.Receive', 'down'), kbps: cameras.length ? displayMetric(received) : undefined },
       ],
     },
-    {
-      title: 'QualityMonitor.ScreenShare',
-      rows: [
-        streamRow('QualityMonitor.Send', 'up', sentScreen),
-        streamRow('QualityMonitor.Receive', 'down', receivedScreen),
-      ],
-    },
+    ...(shareRows.length ? [{ title: 'QualityMonitor.ScreenShare', rows: shareRows }] : []),
   ];
 
   return { network, audio, tables };

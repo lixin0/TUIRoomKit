@@ -11,10 +11,12 @@
   width: 3px;
   background: currentcolor;
   border-radius: 1px;
+  transition: opacity 0.2s;
 }
 
+/* A dropped connection reads red with all bars nearly out (design [level="off"]). */
 .network-signal-bars-disconnected i {
-  opacity: 0.4;
+  opacity: 0.18;
 }
 
 .network-signal-bars i:nth-child(1) {
@@ -42,7 +44,7 @@
 }
 
 .network-signal-bars-disconnected {
-  color: var(--rk-text-tertiary);
+  color: var(--rk-danger);
 }
 
 /* Lit bars stand for the signal level; the rest stay visible but dim. */
@@ -50,4 +52,20 @@
 .network-signal-bars-lag i:nth-child(2),
 .network-signal-bars-lag i:nth-child(3) {
   opacity: 0.28;
+}
+
+.network-signal-bars.is-compact {
+  height: 10px;
+
+  i:nth-child(1) {
+    height: 3px;
+  }
+
+  i:nth-child(2) {
+    height: 6.5px;
+  }
+
+  i:nth-child(3) {
+    height: 10px;
+  }
 }

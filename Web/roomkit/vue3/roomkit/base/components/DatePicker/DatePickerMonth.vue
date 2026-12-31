@@ -210,7 +210,7 @@ function isSelectable(iso: string): boolean {
 function isMarked(iso: string): boolean {
   const marks = props.markedDays;
   if (!marks) return false;
-  return marks instanceof Set ? marks.has(iso) : marks.includes(iso);
+  return marks instanceof Set ? marks.has(iso) : (marks as readonly string[]).includes(iso);
 }
 
 /** Shows the selected month, or the first selectable one when the value is out of range. */

@@ -92,9 +92,10 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, toRef } from 'vue';
-import type { MessageInfo } from 'tuikit-atomicx-vue3/chat';
-import { MessageStatus, MessageType, useChatContext } from 'tuikit-atomicx-vue3/chat';
-import { useRoomState } from 'tuikit-atomicx-vue3/room';
+import type { MessageInfo } from 'tuikit-atomicx-vue3/room';
+import { MessageStatus, MessageType } from 'tuikit-atomicx-vue3/room';
+import { useChatContext } from '../useChatChannel';
+import { useRoomStore } from 'tuikit-atomicx-vue3/room';
 import { IconAISpark, IconChat, IconCollapse, IconSend, TUIList, TUIToast, t } from '../../../base';
 import { EDU_CLASS_EVENT_ID, parseCustomProtocol } from '../customMessage';
 import { findNoticeEvent, isHiddenProtocolMessage, shouldHideMemberNotice } from '../memberNotice';
@@ -112,7 +113,7 @@ const props = withDefaults(defineProps<{
 }>(), { collapsible: false, placeholderKey: 'Education.Chat.Placeholder' });
 
 const { messageList, sendMessage } = useChatContext(props.channel);
-const { currentRoom } = useRoomState();
+const { currentRoom } = useRoomStore();
 const getMessageSender = useSenderInfo();
 const draft = ref('');
 const listRef = ref<{ scrollToBottom: () => void } | null>(null);
@@ -149,8 +150,8 @@ function noticeText(message: MessageInfo): string {
 }
 
 const lines = computed<BarrageLine[]>(() => {
-  const ownerId = currentRoom.value?.roomOwner?.userId ?? '';
-  return (messageList.value ?? []).flatMap((message) => {
+  const ownerId = currentRoom.value?.roomOwner?.userID ?? '';
+  return (messageList.value ?? []).flatMap<BarrageLine>((message) => {
     if (message.messageType === MessageType.Tips) {
       return [];
     }

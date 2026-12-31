@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import type { MessageInfo } from 'tuikit-atomicx-react/chat';
+import type { MessageInfo } from 'tuikit-atomicx-react/room';
 import {
   TUIAvatar,
   TUIDropdown,

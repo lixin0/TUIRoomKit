@@ -1,8 +1,16 @@
 import { svgFromHtml } from '../createIcon';
 
-/** Two-line document used by the empty transcript list. */
+/** Document cards with an audio-wave badge used by the empty transcript list. */
 export const IconTranscriptEmpty = svgFromHtml(
   'IconTranscriptEmpty',
-  '0 0 24 24',
-  '<rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><line x1="7" y1="9" x2="17" y2="9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><line x1="7" y1="13" x2="14" y2="13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  '0 0 120 96',
+  '<ellipse fill="var(--rk-text-primary)" fill-opacity="0.05" cx="62" cy="88" rx="38" ry="5"/>'
+  + '<rect fill="var(--rk-bg-raised)" stroke="var(--rk-border)" x="22" y="22" width="58" height="54" rx="10" transform="rotate(-10 51 49)"/>'
+  + '<rect fill="color-mix(in srgb, var(--rk-text-primary) 4%, var(--rk-bg-surface))" stroke="var(--rk-border)" x="34" y="14" width="56" height="66" rx="10"/>'
+  + '<rect fill="var(--rk-text-primary)" fill-opacity="0.08" x="44" y="26" width="36" height="5" rx="2.5"/>'
+  + '<rect fill="var(--rk-text-primary)" fill-opacity="0.08" x="44" y="37" width="28" height="5" rx="2.5"/>'
+  + '<rect fill="var(--rk-text-primary)" fill-opacity="0.08" x="44" y="48" width="32" height="5" rx="2.5"/>'
+  + '<rect fill="var(--rk-text-primary)" fill-opacity="0.08" x="44" y="59" width="18" height="5" rx="2.5"/>'
+  + '<circle fill="var(--rk-brand)" cx="90" cy="68" r="13"/>'
+  + '<path fill="none" stroke="var(--rk-on-accent, #fff)" stroke-width="2" stroke-linecap="round" d="M84 68v0M87 64v8M90 61v14M93 64v8M96 68v0"/>',
 );

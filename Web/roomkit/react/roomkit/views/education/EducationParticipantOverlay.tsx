@@ -13,9 +13,11 @@ import {
 } from '../../base';
 import BoardAuthButton from '../../features/EduTools/ClassControls/BoardAuthButton';
 import CameraControlButton from '../../features/EduTools/ClassControls/CameraControlButton';
+import EduStageToggleButton from '../../features/EduTools/ClassControls/EduStageToggleButton';
 import MicControlButton from '../../features/EduTools/ClassControls/MicControlButton';
 import TrophyButton from '../../features/EduTools/ClassControls/TrophyButton';
-import { readBoardAuthorized } from '../../features/EduTools/classroomProtocol';
+import type { EduSmallClassStage } from '../../features/EduTools/useEduSmallClassStage';
+import { useClassroomProtocol } from '../../features/EduTools/classroomProtocol';
 import { readTrophyCount } from '../../features/EduTools/Trophy/trophyActions';
 import { useParticipantStatus } from '../../features/RoomView/useParticipantStatus';
 import type { SeatRole } from './hooks/useClassroom';
@@ -27,7 +29,8 @@ export interface EducationParticipantOverlayProps {
   role: SeatRole;
   faceSize: number;
   /** The viewer is the teacher: a student's tile then carries the teacher's controls on hover. */
-  viewerIsTeacher?: boolean;
+  isTeacher?: boolean;
+  stage?: EduSmallClassStage;
   /** Smaller mic and text; placeholder sizes follow the tile width, as the mobile rail switches between 4:3 and 16:9. */
   isMobile?: boolean;
   /** A green halo around the tile while this participant speaks. */
@@ -46,13 +49,15 @@ export function EducationParticipantOverlay(props: EducationParticipantOverlayPr
     participant,
     role,
     faceSize,
-    viewerIsTeacher = false,
+    isTeacher = false,
+    stage,
     isMobile = false,
     showSpeakingHalo = false,
     hideLabel = false,
   } = props;
   const { t } = useI18n();
   const uiConfig = useRoomKitState();
+  const { isBoardAuthorized } = useClassroomProtocol();
   const {
     displayName,
     isMicOn,
@@ -83,7 +88,7 @@ export function EducationParticipantOverlay(props: EducationParticipantOverlayPr
     return <CustomUI participant={participant} streamType={VideoStreamType.Camera} />;
   }
 
-  const showActions = viewerIsTeacher && role === 'student';
+  const showActions = isTeacher && role === 'student';
   const micSize = isMobile ? 12 : 14;
   /* Trophies are student-only classroom state. */
   const trophyCount = role === 'student' ? readTrophyCount(participant) : 0;
@@ -100,12 +105,12 @@ export function EducationParticipantOverlay(props: EducationParticipantOverlayPr
       {!isCameraOn && (
         <div className="education-participant-overlay-mask">
           <div className="education-participant-overlay-face">
-            <TUIAvatar src={participant.avatarUrl} alt={displayName} size={faceSize} />
+            <TUIAvatar src={participant.avatarURL} alt={displayName} size={faceSize} />
           </div>
         </div>
       )}
 
-      {role === 'student' && readBoardAuthorized(participant) && (
+      {role === 'student' && isBoardAuthorized(participant) && (
         <span className="education-participant-overlay-board">
           <svg viewBox="0 0 16 16" fill="none">
             <path d="M10.6 2.4l3 3-6.9 6.9-3.6.9.9-3.6 6.6-7.2z" fill="currentColor" />
@@ -149,10 +154,11 @@ export function EducationParticipantOverlay(props: EducationParticipantOverlayPr
       {/* Shown on tile hover: this layer lets presses through, so the hover is read off its parent. */}
       {showActions && (
         <div className="education-participant-overlay-actions">
-          <BoardAuthButton className="is-board" participant={participant} viewerIsTeacher size={14} />
-          <TrophyButton participant={participant} viewerIsTeacher size={14} />
-          <MicControlButton participant={participant} viewerIsTeacher size={14} />
-          <CameraControlButton participant={participant} viewerIsTeacher size={14} />
+          {stage && <EduStageToggleButton participant={participant} stage={stage} isTeacher size={14} />}
+          <BoardAuthButton className="is-board" participant={participant} isTeacher size={14} />
+          <TrophyButton participant={participant} isTeacher size={14} />
+          <MicControlButton participant={participant} isTeacher size={14} />
+          <CameraControlButton participant={participant} isTeacher size={14} />
         </div>
       )}
     </div>

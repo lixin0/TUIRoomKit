@@ -2,9 +2,9 @@ import { computed } from 'vue';
 import {
   DeviceStatus,
   NetworkQuality,
-  RoomParticipantRole,
-  useLoginState,
-  useRoomParticipantState,
+  ParticipantRole as RoomParticipantRole,
+  useLoginStore,
+  useRoomParticipantStore,
 } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 import { t } from '../../base';
@@ -19,26 +19,26 @@ const MIC_LEVEL_MIN = 0.3;
  * Shared by the conference overlays and the classroom seats; an empty seat passes no one.
  */
 export function useParticipantStatus(participant: () => RoomParticipant | undefined) {
-  const { speakingUsers, localParticipant, networkQualities } = useRoomParticipantState();
-  const { loginUserInfo } = useLoginState();
+  const { speakingUsers, localParticipant, networkQualities } = useRoomParticipantStore();
+  const { loginUserInfo } = useLoginStore();
 
-  const userId = computed(() => participant()?.userId ?? '');
+  const userID = computed(() => participant()?.userID ?? '');
   const displayName = computed(() => {
     const member = participant();
     return member ? participantDisplayName(member) : '';
   });
   const initial = computed(() => displayName.value.charAt(0).toUpperCase());
-  const isSelf = computed(() => !!userId.value && userId.value === loginUserInfo.value?.userId);
+  const isSelf = computed(() => !!userID.value && userID.value === loginUserInfo.value?.userID);
   const isMicOn = computed(() => participant()?.microphoneStatus === DeviceStatus.On);
   const isCameraOn = computed(() => participant()?.cameraStatus === DeviceStatus.On);
 
   const volume = computed(() => {
-    if (!userId.value) {
+    if (!userID.value) {
       return 0;
     }
-    const reported = speakingUsers.value.get(userId.value) ?? 0;
+    const reported = speakingUsers.value.get(userID.value) ?? 0;
     // The engine reports the local user under "", so a self tile misses its own level.
-    if (userId.value !== localParticipant.value?.userId) {
+    if (userID.value !== localParticipant.value?.userID) {
       return reported;
     }
     return Math.max(reported, speakingUsers.value.get('') ?? 0);
@@ -61,8 +61,8 @@ export function useParticipantStatus(participant: () => RoomParticipant | undefi
   });
 
   const isNetworkPoor = computed(() =>
-    !!userId.value
-    && (networkQualities.value.get(userId.value)?.quality ?? NetworkQuality.Unknown) >= NetworkQuality.Poor,
+    !!userID.value
+    && (networkQualities.value.get(userID.value)?.quality ?? NetworkQuality.Unknown) >= NetworkQuality.Poor,
   );
 
   return {

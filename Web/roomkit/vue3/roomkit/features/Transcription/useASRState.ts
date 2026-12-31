@@ -1,228 +1,253 @@
-import { computed, ref, watch } from 'vue';
-import { TUIErrorCode, useAITranscriberState, useRoomParticipantState, useRoomState, RealtimeTranscriberEvent } from 'tuikit-atomicx-vue3/room';
+import { computed, ref, shallowRef, watch } from 'vue';
+import {
+  useAITranscriberStore,
+  useRoomStore,
+} from 'tuikit-atomicx-vue3/room';
+import type {
+  AITranscriberStoreEvent,
+  ReceiveTranscriberMessageHandler,
+  SourceLanguage,
+  TranscriptionConfig,
+} from 'tuikit-atomicx-vue3/room';
+import { TUIErrorCode } from '../../utils/roomError';
 import { TUIMessageBox, TUIToast, t } from '../../base';
-import { DEFAULT_SOURCE_LANGUAGE, DEFAULT_TARGET_LANGUAGE } from './constants';
+import { formatTimestampToTime } from '../../utils/formatTimestamp';
+import { DEFAULT_SOURCE_LANGUAGE } from './constants';
+import type { CaptionDisplayMode } from './constants';
 import { useSubtitleViewState } from './useSubtitleViewState';
 
-const MESSAGE_INFERENCE_GRACE_MS = 3000;
-
-const sourceLanguage = ref(DEFAULT_SOURCE_LANGUAGE);
-const targetLanguage = ref(DEFAULT_TARGET_LANGUAGE);
-const asrOn = ref(false);
-const asrEverOn = ref(false);
-const isRestarting = ref(false);
-const isStoppingASR = ref(false);
-const startConfirmVisible = ref(false);
-const stopConfirmVisible = ref(false);
-const showCaptionsOnStart = ref(true);
-
-let lastAuthoritativeOffAt = 0;
-
-const {
-  startRealtimeTranscriber,
-  stopRealtimeTranscriber,
-  updateRealTimeTranscriber,
-  subscribeEvent,
-} = useAITranscriberState();
-const { currentRoom } = useRoomState();
-const { localParticipant } = useRoomParticipantState();
-const { showTrans, capViewOpen, emptyDismissed, presentCaptionHint, resetCaptionForNewSession } = useSubtitleViewState();
-
-const resolveSDKSourceLanguage = (value: string) => value || 'auto';
-const canManageASR = computed(() => (
-  currentRoom.value?.roomOwner?.userId === localParticipant.value?.userId
-));
-const isTransNone = computed(() => !targetLanguage.value);
-
-const buildTranscriberConfig = (
-  source = sourceLanguage.value,
-  language = targetLanguage.value,
-) => ({
-  sourceLanguage: resolveSDKSourceLanguage(source),
-  translationLanguages: showTrans.value && language ? [language] : [],
-});
-
-const runTranscriberUpdate = async (config: ReturnType<typeof buildTranscriberConfig>) => {
-  isRestarting.value = true;
-  try {
-    await updateRealTimeTranscriber(config);
-  } finally {
-    isRestarting.value = false;
-  }
+export type TranscriptGap = {
+  key: string;
+  startTime: string;
+  endTime: string;
+  afterSegmentId: string;
 };
 
-const captionDisplayMode = computed(() => (showTrans.value && !isTransNone.value ? 'bilingual' : 'source-only'));
+type AITranscriberStateInstance = ReturnType<typeof useAITranscriberStore>;
 
-const isMemberStopped = computed(() => !canManageASR.value && asrEverOn.value);
+const DEFAULT_TRANSCRIPTION_FLAG = false;
+const EMPTY_TRANSCRIPTION_CONFIG = Object.freeze({
+  enableTranslation: DEFAULT_TRANSCRIPTION_FLAG,
+  enableSummary: DEFAULT_TRANSCRIPTION_FLAG,
+});
 
-const isCaptionEmptyVisible = computed(() => (
-  !asrOn.value
-  && capViewOpen.value
-  && !emptyDismissed.value
-  && isMemberStopped.value
-));
+const { currentRoom } = useRoomStore();
+const activeTranscriber = shallowRef<AITranscriberStateInstance | null>(null);
+const transcriberEventHandlers = new Map<AITranscriberStoreEvent, Set<ReceiveTranscriberMessageHandler>>();
 
-const isCaptionShown = computed(() => (asrOn.value ? capViewOpen.value : isCaptionEmptyVisible.value));
-
-const setASROn = (next: boolean) => {
-  const changed = asrOn.value !== next;
-  asrOn.value = next;
-
-  if (next) {
-    asrEverOn.value = true;
-  } else {
-    lastAuthoritativeOffAt = Date.now();
-  }
-
-  if (!changed) {
+watch(() => currentRoom.value?.roomID, (roomID, _prev, onCleanup) => {
+  const normalizedRoomID = roomID?.trim();
+  if (!normalizedRoomID) {
+    activeTranscriber.value = null;
     return;
   }
 
-  emptyDismissed.value = false;
+  const store = useAITranscriberStore(normalizedRoomID);
+  activeTranscriber.value = store;
+  transcriberEventHandlers.forEach((handlers, event) => {
+    handlers.forEach((handler) => {
+      store.subscribeEvent?.(event, handler);
+    });
+  });
 
-  if (next && !canManageASR.value) {
-    TUIToast.info({ message: t('AITools.RecordStatusOn') });
+  onCleanup(() => {
+    transcriberEventHandlers.forEach((handlers, event) => {
+      handlers.forEach((handler) => {
+        store.unsubscribeEvent?.(event, handler);
+      });
+    });
+    if (activeTranscriber.value === store) {
+      activeTranscriber.value = null;
+    }
+  });
+}, { immediate: true, flush: 'sync' });
+
+const isTranscriptionRunning = computed(() => activeTranscriber.value?.isTranscriptionRunning.value ?? false);
+const transcriptionConfig = computed(
+  () => activeTranscriber.value?.transcriptionConfig.value ?? EMPTY_TRANSCRIPTION_CONFIG,
+);
+const realtimeMessageList = computed(() => activeTranscriber.value?.realtimeMessageList.value ?? []);
+
+const requireTranscriber = (): AITranscriberStateInstance => {
+  if (!activeTranscriber.value) {
+    throw new Error('No active room for AI transcriber');
+  }
+  return activeTranscriber.value;
+};
+
+const startTranscription = (myLanguage: SourceLanguage, config?: TranscriptionConfig) =>
+  requireTranscriber().startTranscription(myLanguage, config);
+
+const updateTranscription = (myLanguage: SourceLanguage, config?: TranscriptionConfig) =>
+  requireTranscriber().updateTranscription(myLanguage, config);
+
+const stopTranscription = () => {
+  if (!activeTranscriber.value) {
+    return Promise.resolve();
+  }
+  return activeTranscriber.value.stopTranscription();
+};
+
+const subscribeEvent = (event: AITranscriberStoreEvent, callback: ReceiveTranscriberMessageHandler) => {
+  let handlers = transcriberEventHandlers.get(event);
+  if (!handlers) {
+    handlers = new Set();
+    transcriberEventHandlers.set(event, handlers);
+  }
+  if (!handlers.has(callback)) {
+    handlers.add(callback);
+    activeTranscriber.value?.subscribeEvent?.(event, callback);
   }
 };
+
+const unsubscribeEvent = (event: AITranscriberStoreEvent, callback: ReceiveTranscriberMessageHandler) => {
+  const handlers = transcriberEventHandlers.get(event);
+  if (handlers) {
+    handlers.delete(callback);
+    if (handlers.size === 0) {
+      transcriberEventHandlers.delete(event);
+    }
+  }
+  activeTranscriber.value?.unsubscribeEvent?.(event, callback);
+};
+
+export function useRoomAITranscriberState() {
+  return {
+    isTranscriptionRunning,
+    transcriptionConfig,
+    realtimeMessageList,
+    startTranscription,
+    updateTranscription,
+    stopTranscription,
+    subscribeEvent,
+    unsubscribeEvent,
+  };
+}
+
+const sourceLanguage = ref(DEFAULT_SOURCE_LANGUAGE);
+const asrOn = ref(false);
+const asrStarted = ref(false);
+const isASRStarting = ref(false);
+const transcriptGaps = ref<TranscriptGap[]>([]);
+let gapSeq = 0;
+
+const {
+  showTrans,
+  showSourceLanguage,
+  capViewOpen,
+  presentCaptionHint,
+  hideCaptionOverlay,
+} = useSubtitleViewState();
+
+const captionDisplayMode = computed<CaptionDisplayMode>(() => {
+  if (!showTrans.value) {
+    return 'source-only';
+  }
+  return showSourceLanguage.value ? 'bilingual' : 'translation-only';
+});
+
+const isCaptionShown = computed(() => capViewOpen.value);
 
 const resetASRState = () => {
   sourceLanguage.value = DEFAULT_SOURCE_LANGUAGE;
-  targetLanguage.value = DEFAULT_TARGET_LANGUAGE;
   asrOn.value = false;
-  asrEverOn.value = false;
-  isRestarting.value = false;
-  isStoppingASR.value = false;
-  startConfirmVisible.value = false;
-  stopConfirmVisible.value = false;
-  showCaptionsOnStart.value = true;
-  lastAuthoritativeOffAt = 0;
+  asrStarted.value = false;
+  isASRStarting.value = false;
+  transcriptGaps.value = [];
 };
 
-const extractErrorCode = (error: unknown): number | undefined => {
-  if (!error || typeof error !== 'object') {
-    return undefined;
+export function getASRStartErrorMessage(error: unknown, fallback = t('AITools.StartFailed')): string {
+  if ((error as { code?: number })?.code === TUIErrorCode.ERR_REQUIRE_PAYMENT) {
+    return t('AITools.StartFailedPackageRequired');
   }
+  return fallback;
+}
 
-  const candidate = error as Record<string, unknown>;
-  const rawCode = candidate.code ?? candidate.errorCode ?? candidate.errCode;
+watch(() => currentRoom.value?.roomID, resetASRState);
 
-  if (typeof rawCode === 'number' && Number.isFinite(rawCode)) {
-    return rawCode;
-  }
-
-  if (typeof rawCode === 'string') {
-    const parsed = Number(rawCode);
-    if (!Number.isNaN(parsed)) {
-      return parsed;
-    }
-  }
-
-  if (typeof candidate.message === 'string') {
-    const match = candidate.message.match(/-?\d{3,6}/);
-    if (match) {
-      const parsed = Number(match[0]);
-      if (!Number.isNaN(parsed)) {
-        return parsed;
-      }
-    }
-  }
-
-  return undefined;
-};
-
-const getASRStartErrorMessage = (error: unknown) => {
-  const errorCode = extractErrorCode(error);
-
-  switch (errorCode) {
-    case TUIErrorCode.ERR_REQUIRE_PAYMENT:
-      return t('AITools.StartFailedPackageRequired');
-    default:
-      return t('AITools.StartFailed');
-  }
-};
-
-subscribeEvent(RealtimeTranscriberEvent.onRealtimeTranscriberStarted, () => {
-  if (isRestarting.value) {
-    return;
-  }
-  if (!canManageASR.value) {
-    resetCaptionForNewSession();
-  }
-  setASROn(true);
-});
-
-subscribeEvent(RealtimeTranscriberEvent.onRealtimeTranscriberStopped, () => {
-  if (isRestarting.value) {
-    return;
-  }
-  setASROn(false);
-});
-
-subscribeEvent(RealtimeTranscriberEvent.onReceiveTranscriberMessage, () => {
-  if (asrOn.value || isRestarting.value) {
-    return;
-  }
-  if (Date.now() - lastAuthoritativeOffAt < MESSAGE_INFERENCE_GRACE_MS) {
-    return;
-  }
-  setASROn(true);
-});
-
-watch(() => currentRoom.value?.roomId, (roomId, previousRoomId) => {
-  if (roomId === previousRoomId) {
-    return;
-  }
-
-  if (!roomId) {
-    resetASRState();
-    return;
-  }
-
-  if (previousRoomId) {
-    resetASRState();
-  }
-}, { immediate: true });
-
-const stopASR = async (options?: { resetState?: boolean }) => {
-  if (!asrOn.value || isStoppingASR.value) {
-    if (options?.resetState) {
-      setASROn(false);
-    }
-    return;
-  }
-
-  try {
-    isStoppingASR.value = true;
-    await stopRealtimeTranscriber();
-    setASROn(false);
+watch(isTranscriptionRunning, (running) => {
+  if (!running && asrOn.value) {
+    asrOn.value = false;
     capViewOpen.value = false;
-  } catch (error) {
-    console.error('[useASRState] failed to stop ASR:', error);
-  } finally {
-    if (options?.resetState) {
-      setASROn(false);
+  }
+});
+
+const stopASR = async () => {
+  if (!asrOn.value) {
+    return;
+  }
+
+  // The meeting summary may still own the transcription task; stopping captions then
+  // only hides them instead of tearing the task the summary runs on.
+  if (!transcriptionConfig.value.enableSummary) {
+    try {
+      await stopTranscription();
+    } catch (error) {
+      console.error('[useASRState] failed to stop ASR:', error);
+      return;
     }
-    isStoppingASR.value = false;
+  }
+
+  asrOn.value = false;
+  capViewOpen.value = false;
+  const lastMessage = realtimeMessageList.value[realtimeMessageList.value.length - 1];
+  const lastGap = transcriptGaps.value[transcriptGaps.value.length - 1];
+  if (lastMessage && lastGap?.afterSegmentId !== lastMessage.segmentId) {
+    transcriptGaps.value.push({
+      key: `gap-${gapSeq += 1}`,
+      startTime: formatTimestampToTime(Date.now(), 'HH:mm:ss'),
+      endTime: '',
+      afterSegmentId: lastMessage.segmentId,
+    });
   }
 };
 
-watch(
-  canManageASR,
-  (canManage, previousCanManage) => {
-    if (previousCanManage && !canManage && asrOn.value) {
-      void stopASR({ resetState: true });
-    }
-  },
-);
+const confirmStopASR = async (): Promise<boolean> => {
+  if (!asrOn.value) {
+    return false;
+  }
+  const confirmed = await TUIMessageBox.danger({
+    title: t('AITools.StopTranscriptionTitle'),
+    message: t('AITools.StopTranscriptionContent'),
+    confirmText: t('AITools.StopTranscriptionConfirm'),
+    cancelText: t('Cancel'),
+  });
+  if (!confirmed || !asrOn.value) {
+    return false;
+  }
+  await stopASR();
+  return true;
+};
 
 const startASR = async (options?: { showCaptions?: boolean }) => {
-  if (!canManageASR.value || asrOn.value) {
+  if (asrOn.value) {
+    if (options?.showCaptions) {
+      presentCaptionHint();
+    }
+    return;
+  }
+  if (isASRStarting.value) {
     return;
   }
 
+  isASRStarting.value = true;
   try {
-    await startRealtimeTranscriber(buildTranscriberConfig());
-    setASROn(true);
+    const config = {
+      enableTranslation: showTrans.value,
+      enableSummary: transcriptionConfig.value.enableSummary,
+    };
+    // The summary may have started the task already; only update when the engine task is running.
+    if (isTranscriptionRunning.value) {
+      await updateTranscription(sourceLanguage.value as SourceLanguage, config);
+    } else {
+      await startTranscription(sourceLanguage.value as SourceLanguage, config);
+    }
+    asrOn.value = true;
+    asrStarted.value = true;
+    const lastGap = transcriptGaps.value[transcriptGaps.value.length - 1];
+    if (lastGap && !lastGap.endTime) {
+      lastGap.endTime = formatTimestampToTime(Date.now(), 'HH:mm:ss');
+    }
     if (options?.showCaptions) {
       presentCaptionHint();
     }
@@ -230,116 +255,57 @@ const startASR = async (options?: { showCaptions?: boolean }) => {
     console.error('[useASRState] failed to start ASR:', error);
     TUIToast.error({ message: getASRStartErrorMessage(error) });
     throw error;
+  } finally {
+    isASRStarting.value = false;
   }
 };
 
-const saveSettings = async (options: {
-  sourceLanguage?: string;
-  targetLanguage?: string;
-}) => {
-  sourceLanguage.value = options.sourceLanguage ?? sourceLanguage.value;
-  targetLanguage.value = options.targetLanguage ?? targetLanguage.value;
-
+const toggleLiveCaptions = () => {
+  if (capViewOpen.value) {
+    hideCaptionOverlay();
+    return;
+  }
+  presentCaptionHint();
   if (!asrOn.value) {
-    return;
+    void startASR().catch(() => hideCaptionOverlay());
   }
-
-  await runTranscriberUpdate(buildTranscriberConfig());
 };
 
-const setShowTrans = async (next: boolean) => {
-  if (showTrans.value === next) {
+const ensureASRStarted = () => {
+  if (!asrOn.value) {
+    void startASR().catch(() => undefined);
+  }
+};
+
+watch([showTrans, sourceLanguage], () => {
+  if (!asrOn.value || !isTranscriptionRunning.value) {
     return;
   }
-
-  const previous = showTrans.value;
-  showTrans.value = next;
-
-  if (!canManageASR.value || !asrOn.value || isStoppingASR.value) {
-    return;
-  }
-
-  try {
-    await runTranscriberUpdate(buildTranscriberConfig());
-  } catch (error) {
-    console.error('[useASRState] failed to update bilingual translation:', error);
-    if (showTrans.value === next) {
-      showTrans.value = previous;
-    }
+  const config = {
+    enableTranslation: showTrans.value,
+    enableSummary: transcriptionConfig.value.enableSummary,
+  };
+  void updateTranscription(
+    sourceLanguage.value as SourceLanguage,
+    config,
+  ).catch((error) => {
+    console.error('[useASRState] failed to update transcription config:', error);
     TUIToast.error({ message: t('AITools.SaveSettingsFailed') });
-  }
-};
-
-const confirmStartASR = () => {
-  showCaptionsOnStart.value = true;
-  startConfirmVisible.value = true;
-};
-
-const submitStartASR = async () => {
-  startConfirmVisible.value = false;
-  await startASR({ showCaptions: showCaptionsOnStart.value }).catch(() => undefined);
-};
-
-const confirmStopASR = () => {
-  stopConfirmVisible.value = true;
-};
-
-const submitStopASR = async () => {
-  stopConfirmVisible.value = false;
-  await stopASR();
-};
-
-const confirmSaveSettings = (options: {
-  sourceLanguage?: string;
-  targetLanguage?: string;
-}) => {
-  if (!canManageASR.value) {
-    return;
-  }
-
-  const isSource = options.sourceLanguage !== undefined;
-  const nextValue = isSource ? options.sourceLanguage : options.targetLanguage;
-  const currentValue = isSource ? sourceLanguage.value : targetLanguage.value;
-  if (nextValue === currentValue) {
-    return;
-  }
-
-  void TUIMessageBox.confirm({
-    title: t(isSource ? 'AITools.ConfirmChangeSourceTitle' : 'AITools.ConfirmChangeTargetTitle'),
-    message: t(isSource ? 'AITools.ConfirmChangeSourceDesc' : 'AITools.ConfirmChangeTargetDesc'),
-    confirmText: t('AITools.ConfirmChangeOk'),
-    cancelText: t('AITools.Cancel'),
-  }).then(async (confirmed) => {
-    if (!confirmed) {
-      return;
-    }
-    try {
-      await saveSettings(options);
-    } catch (error) {
-      console.error('[useASRState] failed to update transcription settings:', error);
-      TUIToast.error({ message: t('AITools.SaveSettingsFailed') });
-    }
   });
-};
+});
 
 export function useASRState() {
   return {
     sourceLanguage,
-    targetLanguage,
-    isTransNone,
     asrOn,
-    canManageASR,
+    asrStarted,
+    transcriptGaps,
     captionDisplayMode,
-    isMemberStopped,
     isCaptionShown,
-    startConfirmVisible,
-    stopConfirmVisible,
-    showCaptionsOnStart,
-    confirmStartASR,
-    submitStartASR,
+    startASR,
+    stopASR,
     confirmStopASR,
-    submitStopASR,
-    confirmSaveSettings,
-    setShowTrans,
+    toggleLiveCaptions,
+    ensureASRStarted,
   };
 }

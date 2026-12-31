@@ -1,20 +1,24 @@
-import { IconBan, IconKick, TUIAvatar, useI18n } from '../../base';
+import { IconBan, IconKick, TUIAvatar, TUIToast, useI18n } from '../../base';
 import type { RoomParticipant } from 'tuikit-atomicx-react/room';
 import BoardAuthButton from '../EduTools/ClassControls/BoardAuthButton';
 import CameraControlButton from '../EduTools/ClassControls/CameraControlButton';
+import EduRosterHandUpButton from '../EduTools/ClassControls/EduRosterHandUpButton';
+import EduStageToggleButton from '../EduTools/ClassControls/EduStageToggleButton';
 import MicControlButton from '../EduTools/ClassControls/MicControlButton';
 import TrophyButton from '../EduTools/ClassControls/TrophyButton';
+import { StageCode, useClassroomProtocol } from '../EduTools/classroomProtocol';
+import type { EduSmallClassStage } from '../EduTools/useEduSmallClassStage';
 import { useParticipantActions } from '../Participants/participantActions';
 import './EduRosterRow.scss';
 
 /** Roster cell columns; each entry renders one cell after the name. */
-export type EduRosterColumnKey = 'mic' | 'cam' | 'trophy' | 'board' | 'mute' | 'kick';
+export type EduRosterColumnKey = 'on-stage' | 'hand-up' | 'mic' | 'cam' | 'trophy' | 'board' | 'mute' | 'kick';
 
 /** One roster row. Offline rows are booked students who have not entered. */
 export interface EduRosterRowData {
   /** Present members only. Offline rows have no room participant. */
   participant?: RoomParticipant;
-  userId: string;
+  userID: string;
   name: string;
   avatarUrl: string;
   isSelf: boolean;
@@ -29,20 +33,34 @@ export interface EduRosterRowProps {
   row: EduRosterRowData;
   columns: EduRosterColumnKey[];
   /** The room owner is the teacher in the onetoone classroom. */
-  viewerIsTeacher: boolean;
+  isTeacher: boolean;
+  stage?: EduSmallClassStage;
 }
 
 /** Columns that make no sense on the teacher row render a plain dash instead of an icon. */
-const DASH_KEYS: EduRosterColumnKey[] = ['trophy', 'board', 'mute', 'kick'];
+const DASH_KEYS: EduRosterColumnKey[] = ['on-stage', 'hand-up', 'trophy', 'board', 'mute', 'kick'];
 
 export function EduRosterRow(props: EduRosterRowProps) {
-  const { row, columns, viewerIsTeacher } = props;
+  const { row, columns, isTeacher, stage } = props;
   const { t } = useI18n();
   const { toggleChat, kick } = useParticipantActions({ education: true });
+  const { getStageCode } = useClassroomProtocol();
 
   const isMuted = Boolean(row.participant?.isMessageDisabled);
+  const offStageStudentLocked = Boolean(stage)
+    && isTeacher
+    && !row.isTeacher
+    && getStageCode(row.participant) !== StageCode.Staged;
   /** Muting and removing are the teacher's, on anyone but themselves. */
-  const canModerate = viewerIsTeacher && !row.isSelf;
+  const canModerate = isTeacher && !row.isSelf;
+
+  function canToggleOwnDevice(): boolean {
+    if (!stage || stage.canUseLocalDevices) {
+      return true;
+    }
+    TUIToast.info(t('Education.Toast.StageForMic'));
+    return false;
+  }
 
   function renderCell(key: EduRosterColumnKey) {
     if (row.isOffline) {
@@ -61,20 +79,45 @@ export function EduRosterRow(props: EduRosterRowProps) {
         </span>
       );
     }
-    const control = { participant, viewerIsTeacher, size: 16 };
+    const control = { participant, isTeacher, size: 16 };
     switch (key) {
       case 'mic':
-        return <MicControlButton key={key} className="edu-roster-cell is-mic" {...control} />;
-      case 'cam':
-        return <CameraControlButton key={key} className="edu-roster-cell is-cam" {...control} />;
-      case 'trophy':
         return (
-          <TrophyButton key={key} className="edu-roster-cell is-trophy" {...control}>
-            {row.trophyCount > 0 && <small className="edu-roster-cell-badge">{row.trophyCount}</small>}
-          </TrophyButton>
+          <MicControlButton
+            key={key}
+            className="edu-roster-cell is-mic"
+            canToggleOwnDevice={canToggleOwnDevice}
+            disabled={offStageStudentLocked}
+            {...control}
+          />
+        );
+      case 'cam':
+        return (
+          <CameraControlButton
+            key={key}
+            className="edu-roster-cell is-cam"
+            canToggleOwnDevice={canToggleOwnDevice}
+            disabled={offStageStudentLocked}
+            {...control}
+          />
+        );
+      case 'trophy':
+        return <TrophyButton key={key} className="edu-roster-cell is-trophy" showCount {...control} />;
+      case 'on-stage':
+        return <EduStageToggleButton key={key} className="edu-roster-cell is-on-stage" stage={stage} {...control} />;
+      case 'hand-up':
+        return (
+          <EduRosterHandUpButton
+            key={key}
+            className="edu-roster-cell is-hand-up"
+            participant={participant}
+            stage={stage}
+            isTeacher={isTeacher}
+            disabled={offStageStudentLocked}
+          />
         );
       case 'board':
-        return <BoardAuthButton key={key} className="edu-roster-cell is-board" {...control} />;
+        return <BoardAuthButton key={key} className="edu-roster-cell is-board" disabled={offStageStudentLocked} {...control} />;
       default:
         break;
     }

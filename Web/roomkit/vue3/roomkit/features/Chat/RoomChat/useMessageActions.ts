@@ -1,10 +1,10 @@
-import { computed } from 'vue';
-import type { MessageInfo } from 'tuikit-atomicx-vue3/chat';
+import { computed, effectScope } from 'vue';
+import type { MessageInfo } from 'tuikit-atomicx-vue3/room';
 import {
   MessageStatus,
   MessageType,
   useMessageActionStore,
-} from 'tuikit-atomicx-vue3/chat';
+} from 'tuikit-atomicx-vue3/room';
 import { TUIToast, t } from '../../../base';
 import { copyTextToClipboard } from '../../../utils/clipboard';
 import { emojiUrlMap } from './emoji';
@@ -25,6 +25,19 @@ function toPlainText(message: MessageInfo): string {
   return text.replace(/\[TUIEmoji_\w+\]/g, match => (emojiUrlMap[match] ? '' : match)).trim() || text;
 }
 
+export async function withMessageActions(
+  message: MessageInfo,
+  run: (actions: ReturnType<typeof useMessageActionStore>) => Promise<void>,
+) {
+  const scope = effectScope(true);
+  try {
+    const actions = scope.run(() => useMessageActionStore(message))!;
+    await run(actions);
+  } finally {
+    scope.stop();
+  }
+}
+
 export function useMessageActions() {
   const handlers: Record<string, (message: MessageInfo) => void | Promise<void>> = {
     copy: (message) => {
@@ -33,24 +46,20 @@ export function useMessageActions() {
         .catch(() => TUIToast.error(t('RoomChat.copy_failed')));
     },
     recall: (message) => {
-      const actionStore = useMessageActionStore(message);
-      return actionStore.revoke()
+      return withMessageActions(message, actions => actions.revoke())
         .catch((err: { code?: number }) => {
           TUIToast.error(
             err.code === 20016 ? t('RoomChat.recall_time_limit') : t('RoomChat.recall_failed'),
           );
           throw err;
-        })
-        .finally(() => actionStore.destroy());
+        });
     },
     delete: (message) => {
-      const actionStore = useMessageActionStore(message);
-      return actionStore.delete()
+      return withMessageActions(message, actions => actions.delete())
         .catch((err: unknown) => {
           TUIToast.error(t('RoomChat.delete_failed'));
           throw err;
-        })
-        .finally(() => actionStore.destroy());
+        });
     },
   };
 

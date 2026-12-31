@@ -16,10 +16,12 @@ export interface CaptionStreamTextProps {
 export function CaptionStreamText(props: CaptionStreamTextProps) {
   const { text, isCompleted = false, showCaret = false } = props;
   const graphemes = useMemo(() => splitGraphemes(text), [text]);
-  const revealedCountRef = useRef(0);
-  const [revealedCount, setRevealedCount] = useState(0);
-  const settledRef = useRef<Set<number>>(new Set());
-  const [settledIndices, setSettledIndices] = useState<Set<number>>(() => new Set());
+  const [revealedCount, setRevealedCount] = useState(() => graphemes.length);
+  const revealedCountRef = useRef(revealedCount);
+  const [settledIndices, setSettledIndices] = useState<Set<number>>(
+    () => new Set(Array.from({ length: graphemes.length }, (_, index) => index)),
+  );
+  const settledRef = useRef(settledIndices);
   const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const settleTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
 

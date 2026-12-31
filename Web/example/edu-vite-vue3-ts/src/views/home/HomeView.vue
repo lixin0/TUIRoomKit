@@ -5,7 +5,7 @@
       v-if="!showClass"
       class="home-preclass"
       :role="classRole"
-      :resume-room-id="resumeRoomId"
+      :resumeRoomID="resumeRoomID"
       @join="enterFromLobby"
       @logout="logout"
       @role-change="switchClassRole"
@@ -15,9 +15,9 @@
     <!-- Pre-join device check: `join` from the lobby only opens this page;
          joinRoom runs when the page emits `enter`. -->
     <DeviceDetect
-      v-if="precheckRoomId"
-      :room-id="precheckRoomId"
-      @close="precheckRoomId = ''"
+      v-if="precheckRoomID"
+      :roomID="precheckRoomID"
+      @close="precheckRoomID = ''"
       @enter="enterFromPrecheck"
     />
   </div>
@@ -26,43 +26,44 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { LoginStatus, useLoginState } from 'tuikit-atomicx-vue3/room';
-import { DeviceDetect, PreClassView, RoomKit, RoomScene } from '@tencentcloud/roomkit-web-vue3';
+import { LoginStatus, useLoginStore } from 'tuikit-atomicx-vue3/room';
+import { DeviceDetect, PreClassView, RoomKitEvent, RoomKitManager, RoomKitScene } from '@tencentcloud/roomkit-web-vue3';
 import type { CoursewareItem } from '@tencentcloud/roomkit-web-vue3';
 import { clearAutoLoginRecord } from '../../features/Login/hooks/useLoginSession';
 import {
   classRole,
   forgetResumeRoom,
   rememberResumeRoom,
-  resumeRoomId,
+  resumeRoomID,
   switchClassRole,
 } from './lobbyState';
 
 const coursewareBase = 'https://web.sdk.qcloud.com/hybrid/room/courseware/';
 
 const coursewareList: CoursewareItem[] = [
-  { coursewareId: 'math', url: `${coursewareBase}math.pdf`, name: '椭圆的数学奥秘.pdf', totalPageCount: 9 },
-  { coursewareId: 'math-static', url: `${coursewareBase}math-static.pptx`, name: '数学静态课件-认识图形.pptx', totalPageCount: 10 },
-  { coursewareId: 'english-dynamic', url: `${coursewareBase}english-dynamic.pptx`, name: '英语动态课件-Animals.pptx', totalPageCount: 10 },
+  { coursewareID: 'math', url: `${coursewareBase}math.pdf`, name: '椭圆的数学奥秘.pdf', totalPageCount: 9 },
+  { coursewareID: 'math-static', url: `${coursewareBase}math-static.pptx`, name: '数学静态课件-认识图形.pptx', totalPageCount: 10 },
+  { coursewareID: 'english-dynamic', url: `${coursewareBase}english-dynamic.pptx`, name: '英语动态课件-Animals.pptx', totalPageCount: 10 },
 ];
 
 const user = JSON.parse(sessionStorage.getItem('tuiRoom-userInfo') || '{}');
-const credentials = { sdkAppId: user.SDKAppID, userId: user.userID, userSig: user.userSig };
+const credentials = { sdkAppID: user.SDKAppID, userID: user.userID, userSig: user.userSig };
 
 const router = useRouter();
-const { login, logout: logoutUser, loginStatus } = useLoginState();
+const { login, logout: logoutUser, loginStatus } = useLoginStore();
 
 const roomContainer = ref<HTMLElement>();
 const showClass = ref(false);
-const precheckRoomId = ref('');
+const precheckRoomID = ref('');
 
-const roomKit = RoomKit.getInstance(credentials);
-// Every exit RoomKit reports is a deliberate end, so only a refresh keeps the record.
-const offExited = roomKit.on('exited', () => {
+const roomKitManager = RoomKitManager.getInstance(credentials);
+roomKitManager.subscribeEvent(RoomKitEvent.onRoomExited, closeClassroom);
+
+function closeClassroom() {
   forgetResumeRoom();
   showClass.value = false;
-  precheckRoomId.value = '';
-});
+  precheckRoomID.value = '';
+}
 
 async function ensureLogin() {
   if (loginStatus.value !== LoginStatus.LOGINED) {
@@ -70,28 +71,29 @@ async function ensureLogin() {
   }
 }
 
-function enterFromLobby(roomId: string) {
-  precheckRoomId.value = roomId;
+function enterFromLobby(roomID: string) {
+  precheckRoomID.value = roomID;
 }
 
 /** The classroom container must be visible while the join runs its loading view. */
 async function enterFromPrecheck(preference: { preferCameraOn: boolean; preferMicrophoneOn: boolean }) {
-  const roomId = precheckRoomId.value;
+  const roomID = precheckRoomID.value;
   showClass.value = true;
-  precheckRoomId.value = '';
-  roomKit.setCoursewareList(coursewareList);
+  precheckRoomID.value = '';
+  roomKitManager.setCoursewareList(coursewareList);
   try {
-    await roomKit.join({
-      roomId,
-      scene: RoomScene.Education,
+    await roomKitManager.join(roomID, {
+      scene: RoomKitScene.education,
       container: { appendTo: roomContainer.value! },
-      mediaPreference: preference,
+      autoOpenCamera: preference.preferCameraOn,
+      autoOpenMicrophone: preference.preferMicrophoneOn,
     });
-    rememberResumeRoom(roomId);
   } catch (error) {
-    // RoomKit already alerts (password, missing class) and emits `exited`; this only keeps the rejection handled.
+    closeClassroom();
     console.error('[Home] Failed to enter the class:', error);
+    return;
   }
+  rememberResumeRoom(roomID);
 }
 
 async function logout() {
@@ -109,8 +111,8 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
-  offExited();
-  RoomKit.destroyInstance();
+  roomKitManager.unsubscribeEvent(RoomKitEvent.onRoomExited, closeClassroom);
+  RoomKitManager.destroyInstance();
 });
 </script>
 

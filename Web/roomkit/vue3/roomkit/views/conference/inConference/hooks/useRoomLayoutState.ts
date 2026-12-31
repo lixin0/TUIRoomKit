@@ -1,10 +1,12 @@
-import { computed, ref, shallowRef, watch } from 'vue';
+import { useScreenShare } from '../../../../features/ScreenShare/useScreenShare';
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
+import type { Ref } from 'vue';
 import {
   RoomParticipantEvent,
   RoomType,
   VideoStreamType,
-  useRoomParticipantState,
-  useRoomState,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-vue3/room';
 import type { RoomUser } from 'tuikit-atomicx-vue3/room';
 import { TUIToast, t } from '../../../../base';
@@ -15,7 +17,7 @@ import type { StreamInfo } from '../../../../features';
 const layoutTemplate = ref<RoomLayoutTemplate>(RoomLayoutTemplate.GridLayout);
 
 /** The stream a double-click put on the speaker stage; resolved against live state on read. */
-const selectedStream = ref<{ userId: string; streamType: VideoStreamType } | null>(null);
+const selectedStream = ref<{ userID: string; streamType: VideoStreamType } | null>(null);
 
 /** Whose camera holds the stage when nothing is picked; kept until that person leaves. */
 const defaultStageUserId = ref('');
@@ -27,29 +29,28 @@ function isSpeakerTemplate(template: RoomLayoutTemplate): boolean {
 /**
  * The conference stage: which template it uses, whether it may change, and what it puts on stage.
  *
- * useRoomParticipantState() constructs CallEventManager, which must not exist before the SDK
+ * useRoomParticipantStore() constructs CallEventManager, which must not exist before the SDK
  * room does (see RoomKit's entry). This hook runs while RoomKit is still entering, so the
- * participant state is only built once there is a roomId, and the whiteboard state, which
- * reads it too, only once the lock is read.
+ * participant and whiteboard states are only built once there is a roomID.
  */
-export function useRoomLayoutState() {
-  const { currentRoom } = useRoomState();
-  const participants = shallowRef<ReturnType<typeof useRoomParticipantState> | null>(null);
+export function useRoomLayoutState(isStageInPip: Readonly<Ref<boolean>>) {
+  const { currentRoom } = useRoomStore();
+  const { displayedSharer: participantWithScreen } = useScreenShare();
+  const participants = shallowRef<ReturnType<typeof useRoomParticipantStore> | null>(null);
 
   watch(
-    () => currentRoom.value?.roomId,
-    (roomId, _previousRoomId, onCleanup) => {
-      if (!roomId) {
+    () => currentRoom.value?.roomID,
+    (roomID, _previousRoomID, onCleanup) => {
+      if (!roomID) {
         selectedStream.value = null;
         defaultStageUserId.value = '';
         return;
       }
-      participants.value ??= useRoomParticipantState();
+      participants.value ??= useRoomParticipantStore();
       const {
         localParticipant,
         participantList,
         participantListWithVideo,
-        participantWithScreen,
         subscribeEvent,
         unsubscribeEvent,
       } = participants.value;
@@ -60,10 +61,10 @@ export function useRoomLayoutState() {
         [participantList, participantListWithVideo, localParticipant],
         () => {
           const holderId = defaultStageUserId.value;
-          if (holderId && participantList.value.some(item => item.userId === holderId)) {
+          if (holderId && participantList.value.some(item => item.userID === holderId)) {
             return;
           }
-          defaultStageUserId.value = (participantListWithVideo.value[0] ?? localParticipant.value)?.userId ?? '';
+          defaultStageUserId.value = (participantListWithVideo.value[0] ?? localParticipant.value)?.userID ?? '';
         },
         { immediate: true },
       );
@@ -102,7 +103,7 @@ export function useRoomLayoutState() {
           return;
         }
         const stale = selected.streamType === VideoStreamType.Screen
-          ? sharer?.userId !== selected.userId
+          ? sharer?.userID !== selected.userID
           : Boolean(sharer);
         if (stale) {
           selectedStream.value = null;
@@ -110,8 +111,8 @@ export function useRoomLayoutState() {
       });
 
       // Someone who left takes the pick with them, so coming back does not reclaim the stage.
-      const handleParticipantLeft = ({ userInfo }: { userInfo: RoomUser }) => {
-        if (userInfo.userId === selectedStream.value?.userId) {
+      const handleParticipantLeft = ({ participant: userInfo }: { participant: RoomUser }) => {
+        if (userInfo.userID === selectedStream.value?.userID) {
           selectedStream.value = null;
         }
       };
@@ -128,8 +129,9 @@ export function useRoomLayoutState() {
     { immediate: true },
   );
 
-  /* Lock: a board or an annotation only runs on the stage tile, and starting one already puts
-     the share there. Holding the layout and the stage keeps it from landing in a thumbnail. */
+  /* Lock: a board or an annotation runs on the stage tile, and starting one already puts the
+     share there, so the layout holds while either runs. The stage stays free: the board canvas
+     and the annotation layer both follow the share's tile, read-only off the stage. */
   let whiteboard: ReturnType<typeof useWhiteboardState> | null = null;
   const layoutLocked = computed(() => {
     whiteboard ??= useWhiteboardState();
@@ -149,15 +151,15 @@ export function useRoomLayoutState() {
     if (!participants.value) {
       return null;
     }
-    const { localParticipant, participantList, participantWithScreen } = participants.value;
+    const { localParticipant, participantList } = participants.value;
     const sharer = participantWithScreen.value;
     const selected = selectedStream.value;
-    if (selected?.streamType === VideoStreamType.Screen && sharer?.userId === selected.userId) {
+    if (selected?.streamType === VideoStreamType.Screen && sharer?.userID === selected.userID) {
       return { participant: sharer, streamType: VideoStreamType.Screen };
     }
     if (selected?.streamType === VideoStreamType.Camera) {
       // Someone who left is no longer in the list, so the pick falls through.
-      const participant = participantList.value.find(item => item.userId === selected.userId);
+      const participant = participantList.value.find(item => item.userID === selected.userID);
       if (participant) {
         return { participant, streamType: VideoStreamType.Camera };
       }
@@ -165,21 +167,29 @@ export function useRoomLayoutState() {
     if (sharer) {
       return { participant: sharer, streamType: VideoStreamType.Screen };
     }
-    const participant = participantList.value.find(item => item.userId === defaultStageUserId.value)
+    const participant = participantList.value.find(item => item.userID === defaultStageUserId.value)
       ?? localParticipant.value;
     return participant ? { participant, streamType: VideoStreamType.Camera } : null;
   });
 
-  /** Only the speaker layouts have a stage to swap; the lock keeps it and says why. */
+  /* A share in a thumbnail is too small to draw on, so its annotation turns read-only there,
+     the way the classroom handles a share in a side seat, and draws again back on the stage. */
+  const canDraw = computed(() => !isStageInPip.value && stageStream.value?.streamType === VideoStreamType.Screen);
+  watch([() => currentRoom.value?.roomID, canDraw], ([roomID, interactive]) => {
+    if (!roomID) return;
+    whiteboard ??= useWhiteboardState();
+    void whiteboard.setInteractive(interactive);
+  }, { immediate: true });
+  onScopeDispose(() => {
+    void whiteboard?.setInteractive(true);
+  });
+
+  /** Only the speaker layouts have a stage to swap. */
   function handleStreamDoubleClick(streamInfo: StreamInfo) {
     if (!isSpeakerTemplate(layoutTemplate.value)) {
       return;
     }
-    if (layoutLocked.value) {
-      TUIToast.info(t('Layout.StageLockedByWhiteboard'));
-      return;
-    }
-    selectedStream.value = { userId: streamInfo.participant.userId, streamType: streamInfo.streamType };
+    selectedStream.value = { userID: streamInfo.participant.userID, streamType: streamInfo.streamType };
   }
 
   return {

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { DeviceStatus, VideoStreamType, useRoomParticipantState } from 'tuikit-atomicx-react/room';
+import { DeviceStatus, VideoStreamType, useRoomParticipantStore } from 'tuikit-atomicx-react/room';
 import type { RoomParticipant } from 'tuikit-atomicx-react/room';
+import { useSortedParticipants } from '../Participants/participantData';
 import { useShareParticipants } from '../Whiteboard/WhiteboardState';
-import { createParticipantComparator, nextSpeakerState } from './layoutRules';
+import { nextSpeakerState } from './layoutRules';
 import type { SpeakerState } from './layoutRules';
 
 export type StreamInfo = {
@@ -21,12 +22,18 @@ export function isCameraOff({ participant, streamType }: StreamInfo): boolean {
   return streamType === VideoStreamType.Camera && participant.cameraStatus !== DeviceStatus.On;
 }
 
+/** Web V2 does not expose playback state; project the stream's advertised device status. */
+export function isStreamStopped({ participant, streamType }: StreamInfo): boolean {
+  const status = streamType === VideoStreamType.Screen ? participant.screenShareStatus : participant.cameraStatus;
+  return status !== DeviceStatus.On;
+}
+
 /** Sorted camera streams + optional screen share, for conference layout surfaces. */
 export function useParticipantStreams() {
-  const { localParticipant, participantList, participantWithScreen } = useShareParticipants();
+  const { participantWithScreen } = useShareParticipants();
+  const sortedParticipants = useSortedParticipants();
 
-  const cameraStreamList: StreamInfo[] = [...participantList]
-    .sort(createParticipantComparator(localParticipant?.userId ?? ''))
+  const cameraStreamList: StreamInfo[] = sortedParticipants
     .map(participant => ({ participant, streamType: VideoStreamType.Camera }));
 
   const screenStream: StreamInfo | null = participantWithScreen
@@ -45,7 +52,7 @@ export function useParticipantStreams() {
  */
 export function useSingleStageStream() {
   const { localParticipant, participantList, participantWithScreen } = useShareParticipants();
-  const { speakingUsers } = useRoomParticipantState();
+  const { speakingUsers } = useRoomParticipantStore();
 
   const [speakerState, setSpeakerState] = useState<SpeakerState>({ speakerId: '', lastHeardAt: 0 });
   const localRef = useRef(localParticipant);
@@ -53,15 +60,15 @@ export function useSingleStageStream() {
 
   useEffect(() => {
     const local = localRef.current;
-    const mutedLocalUserId = local?.microphoneStatus === DeviceStatus.Off ? local.userId : '';
+    const mutedLocalUserId = local?.microphoneStatus === DeviceStatus.Off ? local.userID : '';
     setSpeakerState(state => nextSpeakerState(state, speakingUsers, Date.now(), mutedLocalUserId));
   }, [speakingUsers]);
 
   /** Nothing until someone speaks. */
   const { speakerId } = speakerState;
-  const currentSpeaker = localParticipant?.userId === speakerId
+  const currentSpeaker = localParticipant?.userID === speakerId
     ? localParticipant
-    : participantList.find(item => item.userId === speakerId);
+    : participantList.find(item => item.userID === speakerId);
 
   const speakerParticipant = currentSpeaker ?? localParticipant;
   const speakerStream: StreamInfo | null = speakerParticipant

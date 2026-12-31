@@ -28,3 +28,27 @@ export function normalizeBeautyLevels(levels: Partial<BeautyLevels> | undefined)
     ruddinessLevel: clampBeautyLevel(levels?.ruddinessLevel ?? 0),
   };
 }
+
+export interface BaseBeautyLevels {
+  smoothLevel: number;
+  whitenessLevel: number;
+  ruddyLevel: number;
+}
+
+// BaseBeautyStore accepts integer levels from 0 to 9.
+export function toBaseBeautyState(levels: BeautyLevels): BaseBeautyLevels {
+  const { beautyLevel, whitenessLevel, ruddinessLevel } = normalizeBeautyLevels(levels);
+  return {
+    smoothLevel: Math.round(beautyLevel * 9 / 100),
+    whitenessLevel: Math.round(whitenessLevel * 9 / 100),
+    ruddyLevel: Math.round(ruddinessLevel * 9 / 100),
+  };
+}
+
+export function fromBaseBeautyState(state: Partial<BaseBeautyLevels> | undefined): BeautyLevels {
+  return normalizeBeautyLevels({
+    beautyLevel: Math.round((state?.smoothLevel ?? 0) * 100 / 9),
+    whitenessLevel: Math.round((state?.whitenessLevel ?? 0) * 100 / 9),
+    ruddinessLevel: Math.round((state?.ruddyLevel ?? 0) * 100 / 9),
+  });
+}

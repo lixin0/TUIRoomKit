@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getPlatform } from '@tencentcloud/universal-api';
-import { LoginStatus, useDeviceState, useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
+import { LoginStatus, useDeviceStore, useLoginStore } from 'tuikit-atomicx-react/room';
 import { PreConferenceView, RoomKitEvent, RoomKitManager, RoomKitProvider, TUIToast, t } from '@tencentcloud/roomkit-web-react';
 import { endSession, getSession } from '../../features/Login';
 import type { LoginUserInfo } from '../../features/Login';
 import { RoomInvitation, RoomInvitationMobile, useRoomInvitation } from '../../features/Invitation';
-import { generateRoomId } from '../../utils/generateRoomId';
+import { generateRoomID } from '../../utils/roomID';
 import './HomeView.scss';
 
 /** Same platform check RoomKit uses to pick its PC or H5 scene, so the invite matches it. */
@@ -18,18 +18,17 @@ const isReload = navigation?.type === 'reload';
 function readCredentials() {
   // The router guard only lets a signed-in user reach this page.
   const user = getSession() as LoginUserInfo;
-  return { sdkAppId: user.SDKAppID, userId: user.userID, userSig: user.userSig };
+  return { sdkAppID: user.SDKAppID, userID: user.userID, userSig: user.userSig };
 }
 
-export function HomeView({ testEnv }: { testEnv?: boolean }) {
+export function HomeView() {
   const [credentials] = useState(readCredentials);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  /** An invite link or a refresh inside a meeting lands here with `?roomId=`. */
-  const linkRoomId = searchParams.get('roomId') || '';
-  const { login, logout: logoutUser, loginStatus, loginUserInfo } = useLoginState();
-  const { getRoomInfo } = useRoomState();
-  const { isCameraTesting, isMicrophoneTesting } = useDeviceState();
+  /** An invite link or a refresh inside a meeting lands here with `?roomID=`. */
+  const linkRoomID = searchParams.get('roomID') || '';
+  const { login, logout: logoutUser, loginStatus, loginUserInfo } = useLoginStore();
+  const { isCameraTesting, isMicrophoneTesting } = useDeviceStore();
 
   const roomContainer = useRef<HTMLDivElement>(null);
   const [showConference, setShowConference] = useState(false);
@@ -39,13 +38,13 @@ export function HomeView({ testEnv }: { testEnv?: boolean }) {
   const latestRef = useRef({ setSearchParams });
   latestRef.current = { setSearchParams };
 
-  function setRoomQuery(roomId?: string) {
+  function setRoomQuery(roomID?: string) {
     latestRef.current.setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      if (roomId) {
-        next.set('roomId', roomId);
+      if (roomID) {
+        next.set('roomID', roomID);
       } else {
-        next.delete('roomId');
+        next.delete('roomID');
       }
       return next;
     }, { replace: true });
@@ -62,38 +61,37 @@ export function HomeView({ testEnv }: { testEnv?: boolean }) {
   }
 
   async function createMeeting() {
+    const roomKitManager = manager.current;
+    if (!roomKitManager || !roomContainer.current) return;
+    const roomID = generateRoomID();
     const mediaPreference = getMediaPreference();
     setShowConference(true);
 
-    const roomId = await generateRoomId(candidate => getRoomInfo({ roomId: candidate }));
-    if (!roomId) {
-      setShowConference(false);
-      return;
-    }
     // Cap the name so a long nickname can't push roomName past the create limit.
-    const name = [...(loginUserInfo?.userName || credentials.userId)].slice(0, 10).join('');
-    const roomKitManager = manager.current;
-    if (!roomKitManager || !roomContainer.current) return;
+    const nickname = loginUserInfo?.nickname?.trim() || '';
+    const name = nickname && nickname !== credentials.userID
+      ? [...nickname].slice(0, 10).join('')
+      : t('Schedule.DefaultUserName', { userID: [...credentials.userID].slice(0, 10).join('') });
     try {
-      await roomKitManager.createAndJoin(roomId, {
+      await roomKitManager.createAndJoin(roomID, {
         roomName: t('Schedule.DefaultTopic', { name }),
         container: { appendTo: roomContainer.current },
         ...mediaPreference,
       });
-      if (manager.current === roomKitManager) setRoomQuery(roomId);
+      if (manager.current === roomKitManager) setRoomQuery(roomID);
     } catch {
       if (manager.current === roomKitManager) closeConference();
     }
   }
 
-  async function joinMeeting(roomId: string, password?: string) {
+  async function joinMeeting(roomID: string, password?: string) {
     const roomKitManager = manager.current;
     if (!roomKitManager || !roomContainer.current) return;
     const mediaPreference = getMediaPreference();
     setShowConference(true);
     try {
-      await roomKitManager.join(roomId, { password, container: { appendTo: roomContainer.current }, ...mediaPreference });
-      if (manager.current === roomKitManager) setRoomQuery(roomId);
+      await roomKitManager.join(roomID, { password, container: { appendTo: roomContainer.current }, ...mediaPreference });
+      if (manager.current === roomKitManager) setRoomQuery(roomID);
     } catch {
       if (manager.current === roomKitManager) closeConference();
     }
@@ -106,14 +104,14 @@ export function HomeView({ testEnv }: { testEnv?: boolean }) {
   }
 
   const { incoming, countdown, accept: acceptInvitation, reject: rejectInvitation } = useRoomInvitation({
-    onAcceptCall: params => joinMeeting(params.roomId, params.password),
+    onAcceptCall: params => joinMeeting(params.roomID, params.password),
   });
 
   useEffect(() => {
     let disposed = false;
     // A reload drops the SDK connection but keeps the tab's session.
     if (loginStatus !== LoginStatus.LOGINED) {
-      login({ ...credentials, testEnv }).catch((error) => {
+      login(credentials).catch((error) => {
         if (disposed) {
           return;
         }
@@ -143,8 +141,8 @@ export function HomeView({ testEnv }: { testEnv?: boolean }) {
         {!showConference && (
           <PreConferenceView
             className="home-preconference"
-            defaultRoomId={linkRoomId}
-            resumeRoomId={isReload ? linkRoomId : ''}
+            defaultRoomID={linkRoomID}
+            resumeRoomID={isReload ? linkRoomID : ''}
             onCreate={createMeeting}
             onJoin={joinMeeting}
             onLogout={logout}

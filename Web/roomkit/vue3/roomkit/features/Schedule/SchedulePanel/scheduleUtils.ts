@@ -124,17 +124,17 @@ export function formatScheduleRange(startSeconds: number, endSeconds: number): s
   const end = new Date(endSeconds * 1000);
   return `${dateKey(start)} ${formatClock(start)} - ${dateKey(end)} ${formatClock(end)}`;
 }
-export function roomShareLink(roomId: string): string {
+export function roomShareLink(roomID: string): string {
   if (typeof window === 'undefined') {
-    return roomId;
+    return roomID;
   }
   const url = new URL(window.location.href);
   url.search = '';
   const hashPath = url.hash.split('?')[0];
   if (hashPath.startsWith('#/')) {
-    url.hash = `${hashPath}?roomId=${encodeURIComponent(roomId)}`;
+    url.hash = `${hashPath}?roomID=${encodeURIComponent(roomID)}`;
   } else {
-    url.searchParams.set('roomId', roomId);
+    url.searchParams.set('roomID', roomID);
   }
   return url.toString();
 }

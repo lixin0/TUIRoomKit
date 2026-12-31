@@ -461,12 +461,37 @@
 }
 
 .recent-label {
+  display: flex;
   flex: none;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 4px;
   font-size: var(--rk-fs-md);
   font-weight: 600;
   color: var(--rk-text-tertiary);
   letter-spacing: 0.02em;
+}
+
+.recent-history-room-btn {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+  padding: 2px 0 2px 8px;
+  font-size: var(--rk-fs-sm);
+  font-weight: 500;
+  color: var(--rk-text-secondary);
+  background: none;
+  border: 0;
+
+  &:active {
+    color: var(--rk-brand);
+  }
+}
+
+.recent-history-room-chevron {
+  transform: rotate(-90deg);
 }
 
 .pre-detail {

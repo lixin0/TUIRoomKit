@@ -44,8 +44,11 @@ export function isPictureInPictureSupported() {
 
 // The PiP document starts blank: both the packaged style.css and the
 // dev-time injected styles live in the opener document only.
-function adoptStyles(target: Document) {
+function adoptStyles(target: Document, copied: Set<CSSStyleSheet>) {
   for (const sheet of Array.from(document.styleSheets)) {
+    // eslint-disable-next-line no-continue
+    if (copied.has(sheet)) continue;
+    copied.add(sheet);
     try {
       const style = target.createElement('style');
       style.textContent = Array.from(sheet.cssRules)
@@ -166,7 +169,12 @@ export function useMiniWindow(root?: HTMLElement | null) {
         }
         pipWindow = target;
         target.addEventListener('pagehide', handlePipClosed);
-        adoptStyles(target.document);
+        const copied = new Set<CSSStyleSheet>();
+        adoptStyles(target.document, copied);
+        // The first local preview can install styles after the PiP window opened.
+        target.document.addEventListener('loadstart', () => {
+          adoptStyles(target.document, copied);
+        }, { capture: true, once: true });
         setContainer(createMountPoint(target.document, themeCarrier()));
         setMinimized(true);
       } catch {

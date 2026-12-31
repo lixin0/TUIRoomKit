@@ -1,4 +1,4 @@
-import { useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useRoomStore } from 'tuikit-atomicx-vue3/room';
 import { EDU_CLASS_EVENT_ID } from '../../../features/Chat/customMessage';
 import { announceSelfLeave } from '../../../features/Chat/memberNotice';
 import { toastRoomError } from '../../../utils/roomError';
@@ -20,15 +20,15 @@ if (typeof window !== 'undefined') {
     if (isExiting) {
       return;
     }
-    const { currentRoom } = useRoomState();
-    if (currentRoom.value?.roomId) {
+    const { currentRoom } = useRoomStore();
+    if (currentRoom.value?.roomID) {
       void announceSelfLeave(EDU_CLASS_EVENT_ID);
     }
   });
 }
 
 export function useRoomExit() {
-  const { leaveRoom: leave, endRoom: end } = useRoomState();
+  const { leaveRoom: leave, endRoom: end } = useRoomStore();
 
   async function exitRoom(action: () => Promise<void>, failureKey: string): Promise<void> {
     if (isExiting) {

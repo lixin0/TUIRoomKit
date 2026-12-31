@@ -54,8 +54,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useChatContext } from 'tuikit-atomicx-vue3/chat';
-import { useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useChatContext } from '../useChatChannel';
+import { useRoomStore } from 'tuikit-atomicx-vue3/room';
 import { IconEduNoticeEdit, TUIDialog, TUIInput, t } from '../../../base';
 import { useParticipantPermission } from '../../Participants/participantData';
 import { EDU_CLASS_EVENT_ID, latestProtocolEvent, sendNotice } from '../customMessage';
@@ -81,7 +81,7 @@ const NOTICE_TITLE_MAX = 20;
 /** Content length. The field itself stays a fixed height and scrolls inside it. */
 const NOTICE_CONTENT_MAX = 200;
 
-const { currentRoom } = useRoomState();
+const { currentRoom } = useRoomStore();
 const { messageList } = useChatContext(props.channel);
 const { isHostOrAdmin: canModerate } = useParticipantPermission();
 
@@ -113,9 +113,9 @@ const notice = computed<ClassroomNotice>(() => {
 // Write side: publishing rides the same timeline, so every member,
 // including late joiners, converges on the last notice.
 async function updateNotice(next: ClassroomNotice): Promise<void> {
-  const roomId = currentRoom.value?.roomId || '';
+  const roomID = currentRoom.value?.roomID || '';
   try {
-    await sendNotice(EDU_CLASS_EVENT_ID, roomId, 'notice-update', {
+    await sendNotice(EDU_CLASS_EVENT_ID, roomID, 'notice-update', {
       title: next.title,
       lines: next.lines,
       actor: selfDisplayName(),

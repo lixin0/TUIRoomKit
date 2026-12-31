@@ -7,17 +7,19 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue';
 import { TUIMessageBox, t } from '@tencentcloud/roomkit-web-vue3';
-import { LoginEvent, useLoginState } from 'tuikit-atomicx-vue3/room';
+import { LoginEvent, useLoginStore } from 'tuikit-atomicx-vue3/room';
 import { useRoute, useRouter } from 'vue-router';
+import { suppressAutoLogin } from './features/Login/hooks/useLoginSession';
 
 const EXIT_OVERLAY_TARGET = 'body';
 
-const { subscribeEvent, unsubscribeEvent } = useLoginState();
+const { subscribeEvent, unsubscribeEvent } = useLoginStore();
 const router = useRouter();
 const route = useRoute();
 
 function goToLogin() {
   sessionStorage.removeItem('tuiRoom-userInfo');
+  suppressAutoLogin();
   if (route.path !== '/login') {
     router.replace({ path: '/login' });
   }

@@ -30,50 +30,33 @@
     </template>
 
     <template v-else>
-      <template v-if="canManageASR">
-        <div class="cap-settings-title">
-          {{ t('AITools.GroupTranscription') }}
-        </div>
-        <button
-          class="cap-settings-row is-navigable"
-          type="button"
-          @click="openPicker('source')"
-        >
-          <span class="cap-settings-label">{{ t('AITools.SourceLanguage') }}</span>
-          <span class="cap-settings-value">
-            <span class="cap-settings-value-text">{{ sourceLanguageLabel }}</span>
-            <IconArrowRight :size="12" />
-          </span>
-        </button>
-        <div class="cap-settings-separator" />
-      </template>
+      <div class="cap-settings-title">
+        {{ t('AITools.GroupTranscription') }}
+      </div>
+      <button
+        class="cap-settings-row is-navigable"
+        type="button"
+        @click="openPicker()"
+      >
+        <span class="cap-settings-label">{{ t('AITools.SourceLanguage') }}</span>
+        <span class="cap-settings-value">
+          <span class="cap-settings-value-text">{{ sourceLanguageLabel }}</span>
+          <IconArrowRight :size="12" />
+        </span>
+      </button>
+      <div class="cap-settings-separator" />
 
       <div class="cap-settings-title">
         {{ t('AITools.GroupTranslation') }}
       </div>
       <div class="cap-settings-row is-toggle">
-        <span class="cap-settings-label">{{ t('AITools.SubtitleModeSwitchLabel') }}</span>
-        <span v-if="isTransNone" class="cap-settings-hint">{{ transNoneHint }}</span>
-        <TUISwitch
-          v-else
-          :model-value="showTrans"
-          size="sm"
-          @update:model-value="setShowTrans"
-        />
+        <span class="cap-settings-label">{{ t('AITools.TranslationSwitchLabel') }}</span>
+        <TUISwitch v-model="showTrans" size="sm" />
       </div>
-      <button
-        v-if="canManageASR"
-        class="cap-settings-row is-navigable"
-        :class="{ 'is-dimmed': !showTrans }"
-        type="button"
-        @click="openPicker('target')"
-      >
-        <span class="cap-settings-label">{{ t('AITools.TargetLanguage') }}</span>
-        <span class="cap-settings-value">
-          <span class="cap-settings-value-text">{{ targetLanguageLabel }}</span>
-          <IconArrowRight :size="12" />
-        </span>
-      </button>
+      <div v-if="showTrans" class="cap-settings-row is-toggle">
+        <span class="cap-settings-label">{{ t('AITools.ShowOriginalSwitchLabel') }}</span>
+        <TUISwitch v-model="showSourceLanguage" size="sm" />
+      </div>
 
       <div class="cap-settings-separator" />
       <div class="cap-settings-title">
@@ -101,29 +84,21 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { IconArrowRight, IconCheck, TUISwitch, t } from '../../../base';
-import { useASRState } from '../useASRState';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 import { useSubtitleSettings } from './useSubtitleSettings';
 
-const { isTransNone, canManageASR, setShowTrans } = useASRState();
-const { showTrans, fontSize } = useSubtitleViewState();
+const { showTrans, showSourceLanguage, fontSize } = useSubtitleViewState();
 const {
   pickerType,
   sourceLanguageLabel,
-  targetLanguageLabel,
   fontSizeOptions,
-  transNoneHint,
   pickerValue,
   pickerOptions,
   applyPickedLanguage,
   openPicker,
 } = useSubtitleSettings();
 
-const pickerTitle = computed(() => (
-  pickerType.value === 'source'
-    ? t('AITools.SourceLanguage')
-    : t('AITools.TargetLanguage')
-));
+const pickerTitle = computed(() => t('AITools.SourceLanguage'));
 </script>
 
 <style scoped lang="scss">

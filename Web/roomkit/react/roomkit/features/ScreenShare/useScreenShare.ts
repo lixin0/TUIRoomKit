@@ -1,15 +1,14 @@
 import { createContext, useEffect, useState, useSyncExternalStore } from 'react';
 import type { ComponentType } from 'react';
-import { TRTCVideoResolution, TRTCVideoResolutionMode, TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
+import { TUIErrorCode } from '../../utils/roomError';
 import {
   DeviceError,
   DeviceStatus,
-  RoomParticipantRole,
-  useDeviceState,
-  useLoginState,
-  useRoomEngine,
-  useRoomParticipantState,
-  useRoomState,
+  ParticipantRole,
+  useDeviceStore,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import { TUIMessageBox, TUIToast } from '../../base';
 import type { IconProps } from '../../base';
@@ -19,14 +18,6 @@ import { useDeviceFault } from '../Device/useDeviceFault';
 
 /** Webinar speaker-count ceiling from RoomEngine; kept named so it is not a magic number. */
 const ERROR_SPEAKER_LIMIT_EXCEEDED = 100253;
-
-/** Screen share encoding; the engine reads it only when a share starts. Bitrate is in kbps. */
-const SCREEN_SHARE_ENCODER_PARAM = {
-  videoResolution: TRTCVideoResolution.TRTCVideoResolution_1920_1080,
-  resMode: TRTCVideoResolutionMode.TRTCVideoResolutionModeLandscape,
-  videoFps: 15,
-  videoBitrate: 3000,
-};
 
 /**
  * Who holds the share slot. A room carries one share at a time, and a local board takes the
@@ -202,17 +193,16 @@ function ensureCanStart(): boolean {
  */
 export function useScreenShare(beforeStart?: () => Promise<boolean> | undefined) {
   const [pickerOpen, setPickerOpen] = useState(false);
-  const { currentRoom } = useRoomState();
-  const { loginUserInfo } = useLoginState();
+  const { currentRoom } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
   const {
     screenStatus,
     screenLastError,
     startScreenShare: startEngine,
     stopScreenShare: stopEngine,
-  } = useDeviceState();
-  const { localParticipant, participantWithScreen } = useRoomParticipantState();
+  } = useDeviceStore();
+  const { localParticipant, participantWithScreen } = useRoomParticipantStore();
   const { handleScreenShareError } = useDeviceFault();
-  const roomEngine = useRoomEngine();
   const busy = useSyncExternalStore(subscribeBusy, getBusy, getBusy);
   useSyncExternalStore(subscribeBoard, getBoardActive, getBoardActive);
 
@@ -225,20 +215,20 @@ export function useScreenShare(beforeStart?: () => Promise<boolean> | undefined)
     if (!currentRoom?.isAllScreenShareDisabled) {
       return true;
     }
-    const userId = loginUserInfo?.userId;
-    if (!userId) {
+    const userID = loginUserInfo?.userID;
+    if (!userID) {
       return false;
     }
-    if (currentRoom.roomOwner?.userId === userId) {
+    if (currentRoom.roomOwner?.userID === userID) {
       return true;
     }
-    return localParticipant?.role === RoomParticipantRole.Admin;
+    return localParticipant?.role === ParticipantRole.Admin;
   })();
 
   room.screenStatus = screenStatus;
   room.screenLastError = screenLastError;
-  room.sharerId = participantWithScreen?.userId ?? '';
-  room.localUserId = loginUserInfo?.userId ?? '';
+  room.sharerId = participantWithScreen?.userID ?? '';
+  room.localUserId = loginUserInfo?.userID ?? '';
   room.canShare = canShare;
   const holder = resolveHolder();
 
@@ -327,11 +317,6 @@ export function useScreenShare(beforeStart?: () => Promise<boolean> | undefined)
        * dropped. Silence means success; the active button state is the feedback.
        */
       try {
-        await roomEngine.instance?.getTRTCCloud().setSubStreamEncoderParam(SCREEN_SHARE_ENCODER_PARAM);
-      } catch (error) {
-        console.warn('[RoomKit.startScreenShare] Failed to set the screen share encoder param:', error);
-      }
-      try {
         await startEngine({ screenAudio: shareSystemAudio.value });
       } catch (error) {
         // A capture fault raises its own dialog; a closed picker is the user's own cancel.
@@ -343,7 +328,7 @@ export function useScreenShare(beforeStart?: () => Promise<boolean> | undefined)
         if (err.code === TUIErrorCode.ERR_OPEN_SCREEN_SHARE_NEED_PERMISSION_FROM_ADMIN) {
           // The ban can land between our check and the engine's.
           TUIToast.warning(t('ScreenShare.Failure.not-allowed'));
-        } else if (err.code === TUIErrorCode.ERR_FREQ_LIMIT) {
+        } else if (err.code === TUIErrorCode.ERR_FREQ_LIMIT || err.code === 100012) {
           TUIToast.warning(t('ScreenShare.Failure.frequency-limit'));
         } else if (err.code === ERROR_SPEAKER_LIMIT_EXCEEDED) {
           TUIToast.warning(t('ScreenShare.Failure.speaker-limit'));

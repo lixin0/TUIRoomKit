@@ -7,8 +7,8 @@
       <aside class="login-page-stage">
         <div class="login-page-stage-inner">
           <div class="login-page-mark">
-            <img class="login-page-logo" :src="logoUrl" alt="" width="28" height="21" draggable="false">
-            <span>TUIRoomKit</span>
+            <img class="login-page-logo" :src="eduIconUrl" alt="" width="36" height="36" draggable="false">
+            <span>RoomKit <em>· EDU</em></span>
           </div>
           <p class="login-page-brand">
             {{ t('Login.BrandLine') }}
@@ -19,15 +19,11 @@
         </div>
       </aside>
       <section class="login-page-card">
-        <div class="login-page-mark login-page-card-mark">
-          <img class="login-page-logo" :src="logoUrl" alt="" width="28" height="21" draggable="false">
-          <span>TUIRoomKit</span>
-        </div>
         <h1 class="login-page-title">
           {{ t('Login.Title') }}
         </h1>
         <p class="login-page-lead">
-          {{ lead || t('Login.LeadUserId') }}
+          {{ lead || t('Login.LeadUserID') }}
         </p>
         <div class="login-page-body">
           <slot />
@@ -40,7 +36,7 @@
 <script setup lang="ts">
 import { RoomKitProvider, TUIButton, i18n, useI18n } from '@tencentcloud/roomkit-web-vue3';
 import loginArtSvg from '../../assets/login-art.svg?raw';
-import logoUrl from '../../assets/logo.png';
+import eduIconUrl from '../../assets/roomkit-edu-icon.svg';
 
 defineProps<{
   /** Line under the title; defaults to the UserID-only copy. */
@@ -107,8 +103,14 @@ function toggleLanguage() {
 
 .login-page-logo {
   display: block;
-  width: 28px;
-  height: 21px;
+  width: 36px;
+  height: 36px;
+}
+
+.login-page-mark em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--rk-brand);
 }
 
 .login-page-brand {
@@ -144,10 +146,6 @@ function toggleLanguage() {
   padding: max(64px, calc(50vh - 260px)) 56px 48px;
 }
 
-.login-page-card-mark {
-  display: none;
-}
-
 .login-page-title,
 .login-page-lead,
 .login-page-body {
@@ -176,65 +174,5 @@ function toggleLanguage() {
 
 .login-page-body {
   margin-top: 28px;
-}
-
-@media (width <= 767px) {
-  .login-page {
-    flex-direction: column;
-    padding: 72px 0 0;
-  }
-
-  /* In flow after the card, so a keyboard-shortened page scrolls instead of lifting the art over the form */
-  .login-page-stage {
-    flex: none;
-    justify-content: flex-end;
-    order: 1;
-    padding: 0 16px 22px;
-    pointer-events: none;
-    background: none;
-
-    .login-page-mark {
-      display: none;
-    }
-  }
-
-  .login-page-stage-inner {
-    width: min(228px, 64%);
-  }
-
-  .login-page-brand {
-    display: none;
-  }
-
-  .login-page-art {
-    width: 100%;
-    margin: 0;
-  }
-
-  .login-page-card {
-    flex: 1 0 auto;
-    align-items: stretch;
-    padding: 0 28px 24px;
-  }
-
-  /* Same top inset and height as the language button, so both sit on one line */
-  .login-page-card-mark {
-    position: absolute;
-    top: 24px;
-    left: 24px;
-    display: flex;
-    height: var(--rk-control-sm);
-  }
-
-  .login-page-title,
-  .login-page-lead,
-  .login-page-body {
-    width: auto;
-  }
-
-  .login-page-title {
-    margin-top: 100px;
-    font-size: var(--rk-fs-2xl);
-  }
 }
 </style>

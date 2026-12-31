@@ -113,8 +113,8 @@ const TABS: SettingsTabConfig[] = [
   { id: 'video', icon: IconCam, labelKey: 'Settings.TabVideo', titleKey: 'Settings.VideoTitle', component: VideoSettings },
   { id: 'videoEffect', icon: IconImage, labelKey: 'Settings.TabVideoEffect', titleKey: 'Settings.VideoEffectTitle', component: VideoEffectSettings },
   { id: 'share', icon: IconShare, labelKey: 'Settings.TabShare', titleKey: 'Settings.ShareTitle', component: ShareSettings },
-  { id: 'general', icon: IconSettings, labelKey: 'Settings.TabGeneral', titleKey: 'Settings.GeneralTitle', component: GeneralSettings },
   { id: 'qualityMonitor', icon: IconNet, labelKey: 'Settings.TabQualityMonitor', titleKey: 'Settings.TabQualityMonitor', component: QualityMonitor },
+  { id: 'general', icon: IconSettings, labelKey: 'Settings.TabGeneral', titleKey: 'Settings.GeneralTitle', component: GeneralSettings },
 ];
 
 const props = withDefaults(defineProps<{
@@ -224,7 +224,7 @@ const { x, y } = useVisibleCenter(host, panelRef, openRef);
   display: flex;
   width: min(720px, calc(100% - 48px));
   min-width: 0;
-  height: min(580px, calc(100% - 48px));
+  height: min(656px, calc(100% - 48px));
   min-height: 0;
   overflow: hidden;
   container-name: settings-dialog;

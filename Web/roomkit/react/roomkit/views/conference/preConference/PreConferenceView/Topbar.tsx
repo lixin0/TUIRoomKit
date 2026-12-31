@@ -14,7 +14,7 @@ import './Topbar.scss';
 
 export interface TopbarProps {
   userName?: string;
-  userId?: string;
+  userID?: string;
   avatarUrl?: string;
   compact?: boolean;
   previewOpen?: boolean;
@@ -23,7 +23,7 @@ export interface TopbarProps {
 }
 
 export function Topbar(props: TopbarProps) {
-  const { userName, userId, avatarUrl, onLogout } = props;
+  const { userName, userID, avatarUrl, onLogout } = props;
   const { t } = useI18n();
 
   const [profileOpen, setProfileOpen] = useState(false);
@@ -79,7 +79,7 @@ export function Topbar(props: TopbarProps) {
                   {userName || t('Preconference.Welcome')}
                 </div>
               </div>
-              {userId && <ProfileUserId userId={userId} size="sm" />}
+              {userID && <ProfileUserId userID={userID} size="sm" />}
               <button
                 type="button"
                 className="profile-pop-logout"

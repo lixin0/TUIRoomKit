@@ -1,28 +1,26 @@
 import { useEffect, useRef } from 'react';
-import type { CSSProperties } from 'react';
 import {
   RecordingStatus,
-  RoomParticipantRole,
-  useLoginState,
-  useRoomParticipantState,
-  useRoomState,
+  ParticipantRole,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import { TUIMessageBox, TUIToast } from '../../../base';
 import { useI18n } from '../../../i18n';
+import TopbarStatusButton from '../../../layouts/TopbarStatusButton/TopbarStatusButton';
 import { getRoomErrorKey } from '../../../utils/roomError';
-import './CloudRecordingStatusPC.scss';
 
 export interface CloudRecordingStatusPCProps {
-  className?: string;
-  style?: CSSProperties;
+  compact?: boolean;
 }
 
 export function CloudRecordingStatusPC(props: CloudRecordingStatusPCProps) {
-  const { className, style } = props;
+  const { compact } = props;
   const { t } = useI18n();
-  const { currentRoom, stopRecording } = useRoomState();
-  const { loginUserInfo } = useLoginState();
-  const { localParticipant } = useRoomParticipantState();
+  const { currentRoom, stopRecording } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
+  const { localParticipant } = useRoomParticipantStore();
 
   const isBusyRef = useRef(false);
 
@@ -30,14 +28,14 @@ export function CloudRecordingStatusPC(props: CloudRecordingStatusPCProps) {
 
   /** Same fail-closed rule as CloudRecordingButton: owner from the room record, admin from the local row. */
   const canRecord = (() => {
-    const userId = loginUserInfo?.userId;
-    if (!userId) {
+    const userID = loginUserInfo?.userID;
+    if (!userID) {
       return false;
     }
-    if (currentRoom?.roomOwner?.userId === userId) {
+    if (currentRoom?.roomOwner?.userID === userID) {
       return true;
     }
-    return localParticipant?.role === RoomParticipantRole.Admin;
+    return localParticipant?.role === ParticipantRole.Admin;
   })();
 
   const stopConfirmRef = useRef<ReturnType<typeof TUIMessageBox.confirm> | null>(null);
@@ -88,21 +86,15 @@ export function CloudRecordingStatusPC(props: CloudRecordingStatusPCProps) {
   }
 
   return (
-    <div
-      className={[
-        'cloud-recording-status',
-        canRecord ? 'is-clickable' : '',
-        className ?? '',
-      ].filter(Boolean).join(' ')}
-      style={style}
-      role="status"
+    <TopbarStatusButton
+      label={t('CloudRecording.StatusLabel')}
+      tone="danger"
+      compact={compact}
+      clickable={canRecord}
       onClick={() => {
         void handleClick();
       }}
-    >
-      <span className="cloud-recording-status-dot" aria-hidden="true" />
-      <span>{t('CloudRecording.StatusLabel')}</span>
-    </div>
+    />
   );
 }
 

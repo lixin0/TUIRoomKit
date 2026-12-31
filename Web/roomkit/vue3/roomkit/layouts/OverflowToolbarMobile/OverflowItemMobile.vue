@@ -104,11 +104,10 @@ onBeforeUnmount(() => {
 
 .overflow-item-mobile-label {
   max-width: 100%;
-  overflow: hidden;
   font-size: 12px;
   line-height: 1.2;
   color: var(--rk-text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 </style>

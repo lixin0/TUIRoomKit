@@ -61,7 +61,7 @@
           </div>
           <div v-if="joinedExpanded" class="participant-list-mobile-section-body">
             <TUIEmptyState v-if="joinedRows.length === 0" compact :title="t('Participants.Empty')" />
-            <ParticipantRow v-for="row in joinedRows" :key="row.userId" :row="row" @select="openMemberSheet" />
+            <ParticipantRow v-for="row in joinedRows" :key="row.userID" :row="row" @select="openMemberSheet" />
           </div>
         </section>
 
@@ -91,7 +91,7 @@
           </div>
           <div v-if="pendingExpanded" class="participant-list-mobile-section-body">
             <TUIEmptyState v-if="pendingRows.length === 0" compact :title="t('Participants.Empty')" />
-            <PendingRow v-for="row in pendingRows" :key="row.userId" :row="row" />
+            <PendingRow v-for="row in pendingRows" :key="row.userID" :row="row" />
           </div>
         </section>
       </div>
@@ -121,7 +121,7 @@
       </div>
     </footer>
 
-    <ParticipantMemberSheet v-model:open="memberSheetOpen" :user-id="selectedUserId" />
+    <ParticipantMemberSheet v-model:open="memberSheetOpen" :userID="selectedUserId" />
     <ParticipantActionSheet
       v-model:open="moreSheetOpen"
       :groups="[[screenShareControl]]"
@@ -182,8 +182,8 @@ const { canManageMembers, microphoneControl, cameraControl, screenShareControl }
 const { toggleAllMicrophone, toggleAllCamera, toggleAllScreenShare } = useRoomControlActions();
 const { invitePickerOpen, openInvitePicker, callAll, inviteContacts } = useParticipantCall();
 
-function openMemberSheet(userId: string) {
-  selectedUserId.value = userId;
+function openMemberSheet(userID: string) {
+  selectedUserId.value = userID;
   memberSheetOpen.value = true;
 }
 </script>

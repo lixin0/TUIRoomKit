@@ -1,4 +1,4 @@
-import type { ContactListProvider } from '../../../core';
+import type { RoomKitContactListProvider } from '../../../core';
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -19,7 +19,7 @@ import { useScheduleAttendees } from '../useScheduleAttendees';
 import './ScheduleAttendeeField.scss';
 
 export interface ScheduleAttendeeFieldProps {
-  contactList?: ContactListProvider;
+  contactList?: RoomKitContactListProvider;
   modelValue: string[];
   knownNames?: Record<string, string>;
   onUpdateModelValue?: (value: string[]) => void;
@@ -109,7 +109,7 @@ export const ScheduleAttendeeField = forwardRef<ScheduleAttendeeFieldExpose, Sch
                 <TUIEmptyState compact title={attendeeEmptyText} />
               )}
               {attendeeHits.map(hit => (
-                <div key={hit.userId} className="sch-attendee-hit" onClick={() => pickAttendee(hit.userId)}>
+                <div key={hit.userID} className="sch-attendee-hit" onClick={() => pickAttendee(hit.userID)}>
                   <TUIAvatar className="sch-attendee-hit-av" size={15} src={hit.avatarUrl} alt={hit.displayName} />
                   <span className="sch-attendee-hit-name">{hit.displayName}</span>
                 </div>
@@ -121,7 +121,7 @@ export const ScheduleAttendeeField = forwardRef<ScheduleAttendeeFieldExpose, Sch
                     : (
                       <p className="sch-attendee-uid-hint">
                         <IconInfo size={12} />
-                        <span>{t('UserPicker.UserIdNotInContacts', { id: typedUserId })}</span>
+                        <span>{t('UserPicker.UserIDNotInContacts', { id: typedUserId })}</span>
                       </p>
                     )}
                   <div
@@ -139,14 +139,14 @@ export const ScheduleAttendeeField = forwardRef<ScheduleAttendeeFieldExpose, Sch
                     <span className="sch-attendee-uid-icon"><IconUserPlus size={18} /></span>
                     <span className="sch-attendee-uid-text">
                       <span className="sch-attendee-uid-title">
-                        {t('UserPicker.UserIdAddTitle')}
+                        {t('UserPicker.UserIDAddTitle')}
                         <code>{typedUserId}</code>
                       </span>
-                      <span className="sch-attendee-uid-desc">{t('UserPicker.UserIdAddDesc')}</span>
+                      <span className="sch-attendee-uid-desc">{t('UserPicker.UserIDAddDesc')}</span>
                     </span>
                     <span className="sch-attendee-uid-btn">
                       <IconPlus size={10} />
-                      {t('UserPicker.UserIdAdd')}
+                      {t('UserPicker.UserIDAdd')}
                     </span>
                   </div>
                 </>
@@ -157,15 +157,15 @@ export const ScheduleAttendeeField = forwardRef<ScheduleAttendeeFieldExpose, Sch
           {scheduleAttendees.length > 0 && (
             <div className="sch-attendee-chips">
               {scheduleAttendees.map(attendee => (
-                <span key={attendee.userId} className="sch-attendee-chip">
+                <span key={attendee.userID} className="sch-attendee-chip">
                   <TUIAvatar className="sch-attendee-chip-av" size={20} src={attendee.avatarUrl} alt={attendee.displayName} />
                   <span className="sch-attendee-chip-name">{attendee.displayName}</span>
                   <TUIButton
                     className="sch-attendee-chip-x"
                     variant="ghost"
                     size="sm"
-                    aria-label={t('Schedule.RemoveParticipant', { userId: attendee.displayName })}
-                    onClick={() => removeAttendee(attendee.userId)}
+                    aria-label={t('Schedule.RemoveParticipant', { userID: attendee.displayName })}
+                    onClick={() => removeAttendee(attendee.userID)}
                   >
                     <IconClose size={10} />
                   </TUIButton>

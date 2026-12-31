@@ -39,6 +39,22 @@
   height: 100%;
 }
 
+.mini-window-picture-host {
+  display: none;
+}
+
+.mini-window-picture-content,
+.mini-window-picture-content > * {
+  width: 100%;
+  height: 100%;
+}
+
+/* When the main speaker view moves in, only its stage tile fits the mini window. */
+.mini-window-picture .speaker-layout-list,
+.mini-window-picture .speaker-strip-rail {
+  display: none;
+}
+
 /* The share plays whole (fit), letterboxed on black like the share stage. */
 .mini-window-picture .is-screen {
   background: #000;

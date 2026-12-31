@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
+import { useLoginStore, useRoomStore } from 'tuikit-atomicx-react/room';
+import { useHistoryRoomState } from '../../../../features/HistoryRoom/useHistoryRoomState';
 
 /** Module scoped so every exit entry point shares one guard, not one per component. */
 let isExiting = false;
@@ -23,8 +24,9 @@ function getExiting(): boolean {
 
 /** Exiting is a permission, not a role: widening who may end a room stays a Room-only change. */
 export function useRoomExit() {
-  const { currentRoom, leaveRoom: leave, endRoom: end } = useRoomState();
-  const { loginUserInfo } = useLoginState();
+  const { currentRoom, leaveRoom: leave, endRoom: end } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
+  const { createEndedMeetingRecord, saveEndedMeeting } = useHistoryRoomState();
   const exiting = useSyncExternalStore(subscribeExiting, getExiting, getExiting);
 
   /**
@@ -32,8 +34,8 @@ export function useRoomExit() {
    * empty until something calls getParticipantList(), and the local user is never
    * added by the enter-room events.
    */
-  const ownerId = currentRoom?.roomOwner?.userId;
-  const canEndRoom = Boolean(ownerId) && ownerId === loginUserInfo?.userId;
+  const ownerId = currentRoom?.roomOwner?.userID;
+  const canEndRoom = Boolean(ownerId) && ownerId === loginUserInfo?.userID;
 
   async function exitRoom(action: () => Promise<void>): Promise<void> {
     if (isExiting) {
@@ -55,7 +57,11 @@ export function useRoomExit() {
     isExiting: exiting,
     /** Leaving keeps the room running for the remaining participants. */
     leaveRoom: () => exitRoom(() => leave()),
-    /** Ending closes the room for everyone. */
-    endRoom: () => exitRoom(() => end()),
+    /** Snapshot before the SDK clears participants, but commit only after a successful end. */
+    endRoom: () => exitRoom(async () => {
+      const record = createEndedMeetingRecord(currentRoom);
+      await end();
+      saveEndedMeeting(record);
+    }),
   };
 }

@@ -1,19 +1,19 @@
 <template>
-  <div
-    class="current-room-info-mobile"
-    :class="{ 'is-open': isOpen }"
-    role="button"
-    tabindex="0"
-    :aria-label="t('RoomInfo.Details')"
-    aria-haspopup="dialog"
-    :aria-expanded="isOpen"
-    @click="isOpen = !isOpen"
-    @keydown.enter.prevent="isOpen = !isOpen"
-    @keydown.space.prevent="isOpen = !isOpen"
-  >
-    <span class="current-room-info-mobile-title">{{ displayRoomName }}</span>
-    <span class="current-room-info-mobile-time">{{ elapsedTime }}</span>
-    <IconChevron class="current-room-info-mobile-caret" :size="11" />
+  <div class="current-room-info-mobile" :class="{ 'is-open': isOpen }">
+    <div
+      class="current-room-info-mobile-trigger"
+      tabindex="0"
+      @click="isOpen = !isOpen"
+      @keydown.enter.prevent="isOpen = !isOpen"
+      @keydown.space.prevent="isOpen = !isOpen"
+    >
+      <span class="current-room-info-mobile-title">{{ displayRoomName }}</span>
+      <IconChevron class="current-room-info-mobile-caret" :size="14" />
+    </div>
+    <div class="current-room-info-mobile-meta">
+      <span class="current-room-info-mobile-time" @click="isOpen = !isOpen">{{ elapsedTime }}</span>
+      <slot name="meta" />
+    </div>
   </div>
 
   <TUIPopup v-model:open="isOpen" height="auto">
@@ -58,7 +58,7 @@
           size="lg"
           block
           :icon="copiedKeys.has('invitation') ? IconCheck : undefined"
-          :disabled="!roomId"
+          :disabled="!roomID"
           @click="copyInvitation"
         >
           {{ t(copiedKeys.has('invitation') ? 'RoomInfo.Copied' : 'RoomInfo.Invitation') }}
@@ -80,7 +80,7 @@ const props = defineProps<{
 
 const isOpen = ref(false);
 const {
-  roomId,
+  roomID,
   displayRoomName,
   ownerName,
   fields,
@@ -91,7 +91,7 @@ const {
 } = useMeetingInfo(toRef(props, 'shareLink'), toRef(props, 'roomName'));
 const elapsedTime = useRoomElapsed();
 
-watch(roomId, () => {
+watch(roomID, () => {
   isOpen.value = false;
 });
 </script>
@@ -99,51 +99,71 @@ watch(roomId, () => {
 <style scoped lang="scss">
 @use '../../../base/styles/mixins' as mixins;
 
-/* The chip sits flush with the topbar's 16px inset; the negative margin keeps the
-   text aligned while the pressed tint still has room around it. */
 .current-room-info-mobile {
-  display: inline-flex;
-  flex: 0 1 auto;
-  gap: 7px;
-  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  align-items: flex-start;
   min-width: 0;
-  padding: 4px 6px;
+}
+
+.current-room-info-mobile-trigger {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  max-width: calc(100% + 6px);
+  padding: 1px 4px 1px 6px;
   margin-left: -6px;
   color: var(--rk-text-primary);
   cursor: pointer;
   user-select: none;
   border-radius: 8px;
   outline: none;
-}
 
-.current-room-info-mobile:active {
-  background: var(--rk-bg-hover);
+  &:active {
+    background: var(--rk-bg-hover);
+  }
 }
 
 .current-room-info-mobile-title {
   @include mixins.ellipsis;
 
-  min-width: 0;
-  font-size: var(--rk-fs-md);
+  font-size: var(--rk-fs-lg);
   font-weight: 600;
-}
-
-.current-room-info-mobile-time {
-  flex-shrink: 0;
-  padding-left: 7px;
-  font-size: var(--rk-fs-md);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--rk-text-secondary);
-  border-left: 1px solid color-mix(in srgb, var(--rk-text-primary) 22%, transparent);
+  line-height: 20px;
+  letter-spacing: -0.01em;
 }
 
 .current-room-info-mobile-caret {
   @include mixins.caret;
+
+  margin-left: 1px;
+  color: var(--rk-text-secondary);
 }
 
 .current-room-info-mobile.is-open .current-room-info-mobile-caret {
-  transform: rotate(180deg);
+  @include mixins.caret-open;
+}
+
+.current-room-info-mobile-meta {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  height: 20px;
+}
+
+.current-room-info-mobile-time {
+  flex-shrink: 0;
+  font-size: var(--rk-fs-sm);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  color: var(--rk-text-tertiary);
+  letter-spacing: 0.02em;
+  cursor: pointer;
 }
 
 .room-info-sheet-head {

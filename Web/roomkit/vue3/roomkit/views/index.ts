@@ -29,7 +29,7 @@ export const SCHEDULE_VIEW: Component = ScheduleView;
 
 /**
  * The education lobby, loaded on demand like the education scene so conference-only hosts never
- * download it. Props: `role`, `resumeRoomId`; events: `join`, `logout`, `roleChange`, `resumeDismiss`,
+ * download it. Props: `role`, `resumeRoomID`; events: `join`, `logout`, `roleChange`, `resumeDismiss`,
  * `booked` (a new class was booked, PC only) and `invite` (an invite text or class link was copied).
  * H5 is student-only: the mobile lobby has no `role` prop and never shows teacher actions.
  */

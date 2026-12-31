@@ -1,5 +1,5 @@
 import { computed, reactive, ref, toRefs, watch } from 'vue';
-import { RoomType } from 'tuikit-atomicx-vue3/room';
+import { RoomType, useLoginStore } from 'tuikit-atomicx-vue3/room';
 import type { RoomInfo } from 'tuikit-atomicx-vue3/room';
 import { TUIToast, t } from '../../base';
 import {
@@ -21,21 +21,22 @@ export function useScheduleForm(
   },
   emit: {
     (event: 'update:open', open: boolean): void;
-    (event: 'scheduled', roomId: string, input: ScheduleRoomInput): void;
+    (event: 'scheduled', roomID: string, input: ScheduleRoomInput): void;
   },
   flushInput: () => void,
 ) {
+  const { loginUserInfo } = useLoginStore();
   const form = reactive({
     roomName: '', date: '', time: '', duration: DEFAULT_DURATION, timezone: localTimezone(),
     scheduleAttendees: [] as string[], password: '', isPasswordProtected: false,
     hasPasswordError: false, isAllMicrophoneDisabled: false, isAllCameraDisabled: false,
   });
   const isSubmitting = ref(false);
-  const isEditing = computed(() => !!props.meeting?.roomId);
+  const isEditing = computed(() => !!props.meeting?.roomID);
   const isShareOpen = ref(false);
   const shareMeeting = ref<RoomInfo>();
   const knownAttendeeNames = computed(() => Object.fromEntries(
-    (props.meeting?.scheduleAttendees ?? []).map(user => [user.userId, user.userName]),
+    (props.meeting?.scheduleAttendees ?? []).map(user => [user.userID, user.userName]),
   ));
   watch(() => props.open, (isOpen) => {
     if (!isOpen) {
@@ -52,13 +53,17 @@ export function useScheduleForm(
         time: `${String(nextStart.getHours()).padStart(2, '0')}:${String(Math.floor(nextStart.getMinutes() / 15) * 15).padStart(2, '0')}`,
       };
     const duration = meeting ? Math.round(((meeting.scheduledEndTime ?? start) - start) / 60) : DEFAULT_DURATION;
+    const rawName = props.userName.trim();
+    const loginUserID = loginUserInfo.value?.userID?.trim() ?? '';
+    const topicOwner = rawName && rawName !== loginUserID
+      ? [...rawName].slice(0, 10).join('')
+      : (loginUserID ? t('Schedule.DefaultUserName', { userID: [...loginUserID].slice(0, 10).join('') }) : '');
     Object.assign(form, wall, {
       timezone,
       roomName: meeting?.roomName
-        ?? (props.defaultRoomName?.trim()
-          || t('Schedule.DefaultTopic', { name: [...props.userName.trim()].slice(0, 10).join('') })),
+        ?? (props.defaultRoomName?.trim() || t('Schedule.DefaultTopic', { name: topicOwner })),
       duration: (DURATION_MINUTES as readonly number[]).includes(duration) ? duration : DEFAULT_DURATION,
-      scheduleAttendees: (meeting?.scheduleAttendees ?? []).map(user => user.userId),
+      scheduleAttendees: (meeting?.scheduleAttendees ?? []).map(user => user.userID),
       isPasswordProtected: !!meeting?.password,
       password: meeting?.password || '',
       hasPasswordError: false,
@@ -84,11 +89,11 @@ export function useScheduleForm(
       return props.schedule(input);
     }
     const { meeting } = props;
-    if (!meeting?.roomId) {
+    if (!meeting?.roomID) {
       return scheduleRoom(input);
     }
-    const previousAttendeeIds = (meeting.scheduleAttendees ?? []).map(user => user.userId);
-    return updateScheduledRoom(meeting.roomId, input, previousAttendeeIds);
+    const previousAttendeeIds = (meeting.scheduleAttendees ?? []).map(user => user.userID);
+    return updateScheduledRoom(meeting.roomID, input, previousAttendeeIds);
   }
   async function submit() {
     if (isSubmitting.value) {
@@ -135,20 +140,20 @@ export function useScheduleForm(
         return;
       }
       const wasEditing = isEditing.value;
-      emit('scheduled', outcome.roomId, input);
+      emit('scheduled', outcome.roomID, input);
       emit('update:open', false);
       if (wasEditing) {
         TUIToast.success(t('Schedule.Updated'));
       } else {
         shareMeeting.value = {
-          roomId: outcome.roomId,
+          roomID: outcome.roomID,
           roomType: RoomType.Standard,
           roomName: input.roomName,
-          roomOwner: { userId: '', userName: '', avatarUrl: '' },
+          roomOwner: { userID: '', userName: '', avatarURL: '' },
           scheduledStartTime: input.scheduledStartTime,
           scheduledEndTime: input.scheduledEndTime,
           password: input.password,
-          scheduleAttendees: input.scheduleAttendees.map(userId => ({ userId, userName: '', avatarUrl: '' })),
+          scheduleAttendees: input.scheduleAttendees.map(userID => ({ userID, userName: '', avatarURL: '' })),
         };
         isShareOpen.value = true;
       }

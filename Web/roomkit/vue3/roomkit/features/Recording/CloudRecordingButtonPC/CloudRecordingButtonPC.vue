@@ -12,10 +12,10 @@
 import { computed, ref, watch } from 'vue';
 import {
   RecordingStatus,
-  RoomParticipantRole,
-  useLoginState,
-  useRoomParticipantState,
-  useRoomState,
+  ParticipantRole as RoomParticipantRole,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-vue3/room';
 import { IconRecord, IconRecording, TUIMessageBox, TUIToast, t } from '../../../base';
 import { getRoomErrorKey } from '../../../utils/roomError';
@@ -33,9 +33,9 @@ const STOP_RECORDING_ERROR = {
   fallback: 'CloudRecording.StopError',
 };
 
-const { currentRoom, startRecording, stopRecording } = useRoomState();
-const { loginUserInfo } = useLoginState();
-const { localParticipant } = useRoomParticipantState();
+const { currentRoom, startRecording, stopRecording } = useRoomStore();
+const { loginUserInfo } = useLoginStore();
+const { localParticipant } = useRoomParticipantStore();
 
 const isBusy = ref(false);
 
@@ -49,11 +49,11 @@ const isRecording = computed(
  * missing local row has to fail closed instead of handing out the control.
  */
 const canRecord = computed(() => {
-  const userId = loginUserInfo.value?.userId;
-  if (!userId) {
+  const userID = loginUserInfo.value?.userID;
+  if (!userID) {
     return false;
   }
-  if (currentRoom.value?.roomOwner?.userId === userId) {
+  if (currentRoom.value?.roomOwner?.userID === userID) {
     return true;
   }
   return localParticipant.value?.role === RoomParticipantRole.Admin;

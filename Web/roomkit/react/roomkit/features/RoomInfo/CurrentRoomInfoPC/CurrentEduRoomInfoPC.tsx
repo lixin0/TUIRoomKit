@@ -15,7 +15,7 @@ import './CurrentEduRoomInfoPC.scss';
 export function CurrentEduRoomInfoPC(props: { shareLink?: ShareLink }) {
   const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
-  const { roomId, displayRoomName } = useRoomIdentity();
+  const { roomID, displayRoomName } = useRoomIdentity();
 
   /* Class timer shared with the Mobile chip: a booked class counts from the
      booked start, so an early entry shows no timer until the booked time
@@ -24,7 +24,7 @@ export function CurrentEduRoomInfoPC(props: { shareLink?: ShareLink }) {
 
   useEffect(() => {
     setIsOpen(false);
-  }, [roomId]);
+  }, [roomID]);
 
   return (
     /* Offset 5 drops the card onto the topbar's bottom edge (34px chip in a 44px bar). */

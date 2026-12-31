@@ -1,6 +1,5 @@
 import { forwardRef, useImperativeHandle } from 'react';
-import { useAITranscriberState } from 'tuikit-atomicx-react/room';
-import { TUIAvatar, TUIEmptyState, TUIList, TUIListItem } from '../../../base';
+import { IconSearchEmpty, IconTranscriptEmpty, TUIAvatar, TUIList } from '../../../base';
 import { useI18n } from '../../../i18n';
 import { formatTimestampToTime } from '../../../utils/formatTimestamp';
 import {
@@ -9,11 +8,13 @@ import {
   getRecordLines,
   useCaptionParticipants,
 } from '../display';
+import { useASRState, useRoomAITranscriberState } from '../useASRState';
 import TypingDots from './TypingDots';
 import type { CaptionDisplayMode } from '../constants';
 import './TranscriptLog.scss';
 
-interface RecordEntry {
+interface MessageRow {
+  kind: 'message';
   key: string;
   avatarUrl: string;
   speakerName: string;
@@ -23,11 +24,17 @@ interface RecordEntry {
   isLive: boolean;
 }
 
+interface GapRow {
+  kind: 'gap';
+  key: string;
+  label: string;
+}
+
+type TranscriptRow = MessageRow | GapRow;
+
 export interface TranscriptLogProps {
-  targetLanguage?: string;
   captionMode?: CaptionDisplayMode;
   keyword?: string;
-  /** H5 sheet: tighter padding and name line, dark jump button. */
   mobile?: boolean;
 }
 
@@ -38,84 +45,99 @@ export interface TranscriptLogHandle {
 export const TranscriptLog = forwardRef<TranscriptLogHandle, TranscriptLogProps>(
   (props, ref) => {
     const {
-      targetLanguage = '',
       captionMode = 'bilingual',
       keyword = '',
       mobile = false,
     } = props;
     useCaptionParticipants();
     const { t } = useI18n();
-    const { realtimeMessageList } = useAITranscriberState();
+    const { asrOn, transcriptGaps } = useASRState();
+    const { realtimeMessageList } = useRoomAITranscriberState();
     const keywordLabel = keyword.trim();
 
-    const visibleGroups = ((): RecordEntry[] => {
-      const entries: RecordEntry[] = [];
-      realtimeMessageList
-        .filter(message => (
-          Boolean(message.sourceText)
+    const visibleItems = ((): TranscriptRow[] => {
+      const needle = keywordLabel.toLowerCase();
+      const rows: TranscriptRow[] = [];
+      const gapsAfterSegment = new Map(
+        transcriptGaps.map(gap => [gap.afterSegmentId, gap]),
+      );
+
+      realtimeMessageList.forEach((message) => {
+        if (
+          message.sourceText
           && typeof message.timestamp === 'number'
           && Number.isFinite(message.timestamp)
-        ))
-        .sort((a, b) => a.timestamp - b.timestamp)
-        .forEach((message, messageIndex) => {
+        ) {
           const speakerUserId = message.speakerUserId || 'unknown';
           const speakerName = getDisplayName(speakerUserId);
-          const isLive = message.isCompleted === false;
-          const { source, translation } = getRecordLines(
-            message,
-            targetLanguage,
-            captionMode,
-          );
-          if (!source) {
-            return;
+          const { source, translation } = getRecordLines(message, captionMode);
+          if (!needle || [speakerName, source, translation].join('\n').toLowerCase().includes(needle)) {
+            rows.push({
+              kind: 'message',
+              key: message.segmentId,
+              avatarUrl: getDisplayAvatar(speakerUserId),
+              speakerName,
+              time: formatTimestampToTime(message.timestamp, 'HH:mm:ss'),
+              sourceText: source,
+              translationText: translation,
+              isLive: message.isCompleted === false,
+            });
           }
+        }
 
-          const searchableTexts = [speakerName, source, translation];
-          if (keyword && !searchableTexts.join('\n').toLowerCase().includes(keyword.toLowerCase())) {
-            return;
-          }
-
-          entries.push({
-            key: message.segmentId || `${speakerUserId}-${message.timestamp}-${messageIndex}`,
-            avatarUrl: getDisplayAvatar(speakerUserId),
-            speakerName,
-            time: formatTimestampToTime(message.timestamp, 'HH:mm:ss'),
-            sourceText: source,
-            translationText: translation,
-            isLive,
+        const gap = gapsAfterSegment.get(message.segmentId);
+        if (gap && !needle) {
+          rows.push({
+            kind: 'gap',
+            key: gap.key,
+            label: t('AITools.TranscriptionGap', {
+              start: gap.startTime,
+              end: gap.endTime || t('AITools.Now'),
+            }),
           });
-        });
-      return entries;
+        }
+      });
+
+      return rows;
     })();
 
-    const isSearchEmpty = Boolean(keywordLabel) && visibleGroups.length === 0;
-    const isIdleEmpty = !keywordLabel && visibleGroups.length === 0;
+    const isSearchEmpty = Boolean(keywordLabel) && visibleItems.length === 0;
+    const isIdleEmpty = !keywordLabel && visibleItems.length === 0;
 
     useImperativeHandle(ref, () => ({
       getLogSnapshot() {
-        const text = visibleGroups.map((entry) => {
-          const translation = entry.translationText ? `\n${entry.translationText}` : '';
-          return `[${entry.time}] ${entry.speakerName}：${entry.sourceText}${translation}`;
+        let count = 0;
+        const text = visibleItems.map((row) => {
+          if (row.kind === 'gap') {
+            return `—— ${row.label} ——`;
+          }
+          count += 1;
+          const translation = row.translationText ? `\n${row.translationText}` : '';
+          return `[${row.time}] ${row.speakerName}：${row.sourceText}${translation}`;
         }).join('\n');
-        return { text, count: visibleGroups.length };
+        return { text, count };
       },
-    }), [visibleGroups]);
+    }), [visibleItems]);
 
     return (
       <div className={['transcript-list', mobile ? 'transcript-list-mobile' : ''].filter(Boolean).join(' ')}>
-        {isSearchEmpty && (
-          <TUIEmptyState
-            kind="search"
-            title={t('AITools.SearchNoResult', { keyword: keywordLabel })}
-          />
-        )}
-        {!isSearchEmpty && isIdleEmpty && (
-          <TUIEmptyState
-            kind="transcript"
-            title={t('AITools.TranscriptEmpty')}
-          />
-        )}
-        {!isSearchEmpty && !isIdleEmpty && (
+        {isSearchEmpty ? (
+          <div className="transcript-empty">
+            <IconSearchEmpty className="transcript-empty-icon" />
+            <p className="transcript-empty-title">
+              {t('AITools.SearchNoResult', { keyword: keywordLabel })}
+            </p>
+          </div>
+        ) : null}
+        {!isSearchEmpty && isIdleEmpty ? (
+          <div className="transcript-empty">
+            <IconTranscriptEmpty className="transcript-empty-icon" />
+            <p className="transcript-empty-title">
+              {t(asrOn ? 'AITools.TranscriptEmpty' : 'AITools.TranscriptNoContent')}
+            </p>
+          </div>
+        ) : null}
+        {!isSearchEmpty && !isIdleEmpty ? (
           <div className="transcript-scroll">
             <TUIList
               className="transcript-log"
@@ -130,48 +152,49 @@ export const TranscriptLog = forwardRef<TranscriptLogHandle, TranscriptLogProps>
               jumpToEnd
               jumpLabel={t('RoomChat.jump_to_latest')}
             >
-              {visibleGroups.map(group => (
-                <TUIListItem
-                  key={group.key}
-                  className="transcript-entry"
+              {visibleItems.map((item, index) => (
+                <div
+                  key={item.key}
+                  className={[
+                    item.kind === 'gap' ? 'transcript-gap' : 'transcript-entry',
+                    index === 0 ? 'is-first' : '',
+                  ].filter(Boolean).join(' ')}
                 >
-                  <TUIAvatar
-                    className="transcript-entry-avatar"
-                    src={group.avatarUrl}
-                    alt={group.speakerName}
-                    size={24}
-                  />
-                  <div className="transcript-entry-main">
-                    <div className="transcript-entry-head">
-                      <span className="transcript-entry-name">
-                        {group.speakerName}
-                      </span>
-                      <span className="transcript-entry-time">{group.time}</span>
-                    </div>
-                    <div className="transcript-entry-bubble">
-                      <div className="transcript-entry-text">
-                        {group.sourceText}
-                        {group.isLive
-                          ? <TypingDots className="transcript-typing" />
-                          : null}
-                      </div>
-                      {group.translationText
-                        ? (
-                          <div className="transcript-entry-trans">
-                            {group.translationText}
-                            {group.isLive
-                              ? <TypingDots className="transcript-typing" />
-                              : null}
+                  {item.kind === 'gap' ? (
+                    <span className="transcript-gap-text">{item.label}</span>
+                  ) : (
+                    <>
+                      <TUIAvatar
+                        className="transcript-entry-avatar"
+                        src={item.avatarUrl}
+                        alt={item.speakerName}
+                        size={24}
+                      />
+                      <div className="transcript-entry-main">
+                        <div className="transcript-entry-head">
+                          <span className="transcript-entry-name">{item.speakerName}</span>
+                          <span className="transcript-entry-time">{item.time}</span>
+                        </div>
+                        <div className="transcript-entry-bubble">
+                          <div className="transcript-entry-text">
+                            {item.sourceText}
+                            {item.isLive ? <TypingDots className="transcript-typing" /> : null}
                           </div>
-                        )
-                        : null}
-                    </div>
-                  </div>
-                </TUIListItem>
+                          {item.translationText ? (
+                            <div className="transcript-entry-trans">
+                              {item.translationText}
+                              {item.isLive ? <TypingDots className="transcript-typing" /> : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
               ))}
             </TUIList>
           </div>
-        )}
+        ) : null}
       </div>
     );
   },

@@ -1,7 +1,7 @@
 /* eslint-disable no-await-in-loop */
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { Ref } from 'vue';
-import { RoomStatus, useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { RoomStatus, useLoginStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import type { RoomInfo, RoomUser } from 'tuikit-atomicx-vue3/room';
 import { TUIToast, t } from '../../base';
 import { copyTextToClipboard, formatCopyFields } from '../../utils/clipboard';
@@ -15,42 +15,40 @@ import {
   roomShareLink,
   timezoneLabel,
 } from './SchedulePanel/scheduleUtils';
-function patchRoom(roomId: string, patch: Partial<RoomInfo>) {
-  const { scheduledRoomList } = useRoomState();
-  scheduledRoomList.value = scheduledRoomList.value
-    .map(room => (room.roomId === roomId ? { ...room, ...patch } : room));
-}
+
+type ScheduleDetail = Pick<RoomInfo, 'roomID' | 'password' | 'scheduleAttendees'>;
+
 export async function getScheduledRoomDetail(
-  roomId: string,
+  roomID: string,
   withAttendees = true,
-  currentRoomId?: () => string,
+  currentRoomID?: () => string,
 ) {
-  const roomState = useRoomState();
+  const roomState = useRoomStore();
+  const detail: ScheduleDetail = { roomID };
   try {
     const attendees: RoomUser[] = [];
     if (withAttendees) {
       let cursor = '';
       do {
-        const page = await roomState.getScheduledAttendees({ roomId, cursor });
+        const page = await roomState.getScheduledAttendees({ roomID, cursor });
         attendees.push(...page.attendees);
         ({ cursor } = page);
       } while (cursor);
-      if (!currentRoomId) patchRoom(roomId, { scheduleAttendees: attendees });
+      if (!currentRoomID) detail.scheduleAttendees = attendees;
     }
-    const info = await roomState.getRoomInfo({ roomId });
-    if (!currentRoomId || roomId === currentRoomId()) {
-      patchRoom(roomId, {
-        ...(currentRoomId && withAttendees ? { scheduleAttendees: attendees } : {}),
-        password: info.password || '',
-      });
+    const info = await roomState.getRoomInfo({ roomID });
+    if (!currentRoomID || roomID === currentRoomID()) {
+      if (currentRoomID && withAttendees) detail.scheduleAttendees = attendees;
+      detail.password = info.password || '';
     }
   } catch (err) {
     console.error('[Schedule] Failed to load meeting detail:', err);
   }
+  return detail;
 }
-export async function cancelScheduledRoom({ roomId }: { roomId: string }): Promise<boolean> {
+export async function cancelScheduledRoom({ roomID }: { roomID: string }): Promise<boolean> {
   try {
-    await useRoomState().cancelScheduledRoom({ roomId });
+    await useRoomStore().cancelScheduledRoom({ roomID });
     TUIToast.success(t('Schedule.Cancelled'));
     return true;
   } catch (err) {
@@ -63,24 +61,29 @@ export function useScheduledRoomActions(
   onEdit: (meeting: RoomInfo) => void,
   scheduledRoomList: Readonly<Ref<RoomInfo[]>>,
 ) {
-  const { loginUserInfo } = useLoginState();
-  const hostName = computed(() => loginUserInfo.value?.userName?.trim() || loginUserInfo.value?.userId || '');
+  const { loginUserInfo } = useLoginStore();
+  const hostName = computed(() => loginUserInfo.value?.nickname?.trim() || loginUserInfo.value?.userID || '');
   const isShareOpen = ref(false);
   const shareMode = ref<'invite' | 'detail'>('invite');
-  const shareRoomId = ref('');
-  const shareMeeting = computed(() => scheduledRoomList.value.find(room => room.roomId === shareRoomId.value));
+  const shareDetail = ref<ScheduleDetail>();
+  const shareMeeting = computed(() => {
+    const detail = shareDetail.value;
+    if (!detail) return undefined;
+    const room = scheduledRoomList.value.find(item => item.roomID === detail.roomID);
+    return room && { ...room, ...detail };
+  });
   const isCancelOpen = ref(false);
   const cancelMeeting = ref<RoomInfo>();
   const isCancelling = ref(false);
   async function openShare(meeting: RoomInfo, mode: 'invite' | 'detail') {
-    await getScheduledRoomDetail(meeting.roomId, mode === 'detail');
-    shareRoomId.value = meeting.roomId;
+    shareDetail.value = await getScheduledRoomDetail(meeting.roomID, mode === 'detail');
     shareMode.value = mode;
     isShareOpen.value = true;
   }
   async function editScheduledRoom(meeting: RoomInfo) {
-    await getScheduledRoomDetail(meeting.roomId);
-    onEdit(scheduledRoomList.value.find(room => room.roomId === meeting.roomId) ?? meeting);
+    const detail = await getScheduledRoomDetail(meeting.roomID);
+    const room = scheduledRoomList.value.find(room => room.roomID === meeting.roomID);
+    onEdit(room ? { ...room, ...detail } : meeting);
   }
   function openCancel(meeting: RoomInfo) {
     cancelMeeting.value = meeting;
@@ -90,7 +93,7 @@ export function useScheduledRoomActions(
     if (!cancelMeeting.value || isCancelling.value) return;
     isCancelling.value = true;
     try {
-      if (await cancelScheduledRoom({ roomId: cancelMeeting.value.roomId })) {
+      if (await cancelScheduledRoom({ roomID: cancelMeeting.value.roomID })) {
         isCancelOpen.value = false;
         cancelMeeting.value = undefined;
       }
@@ -118,46 +121,54 @@ function useCopyFeedback(resetAfterMs: number) {
 }
 function getScheduleAttendees(meeting?: RoomInfo | null) {
   return (meeting?.scheduleAttendees ?? [])
-    .filter(user => user.userId && !/#|not[_-]?found/i.test(user.userId))
-    .map(user => ({ ...user, userName: user.userName.trim() || user.userId }));
+    .filter(user => user.userID && !/#|not[_-]?found/i.test(user.userID))
+    .map(user => ({ ...user, userName: user.userName.trim() || user.userID }));
 }
-function getScheduleCopyFields(roomId: string, password: string, passwordLabel: string) {
+function getScheduleCopyFields(roomID: string, password: string, passwordLabel: string) {
   return [
-    { key: 'roomId', label: t('Invitation.RoomId'), value: roomId, copyLabel: t('Schedule.CopyRoomId') },
+    { key: 'roomID', label: t('Invitation.RoomID'), value: roomID, copyLabel: t('Schedule.CopyRoomID') },
     ...(password ? [{ key: 'password', label: passwordLabel, value: password, copyLabel: t('Schedule.CopyPassword') }] : []),
-    { key: 'link', label: t('Invitation.Link'), value: roomShareLink(roomId), copyLabel: t('Schedule.CopyLink') },
+    { key: 'link', label: t('Invitation.Link'), value: roomShareLink(roomID), copyLabel: t('Schedule.CopyLink') },
   ];
 }
 export function useScheduleDetail(
-  props: { roomId: string },
-  emit: { (event: 'back'): void; (event: 'cancelled', roomId: string): void },
+  props: { roomID: string },
+  emit: { (event: 'back'): void; (event: 'cancelled', roomID: string): void },
 ) {
-  const roomState = useRoomState();
-  const { loginUserInfo } = useLoginState();
+  const roomState = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
   const page = ref<'detail' | 'members'>('detail');
   const attendeeQuery = ref('');
   const { copiedFieldKey, showCopyFeedback } = useCopyFeedback(1800);
   const isCancelOpen = ref(false);
   const isCancelling = ref(false);
   const isClosedLocally = ref(false);
-  const meeting = computed<RoomInfo | undefined>(
-    () => roomState.scheduledRoomList.value.find(room => room.roomId === props.roomId),
-  );
-  const currentUserId = computed(() => loginUserInfo.value?.userId ?? '');
-  const isSelfHost = computed(() => !!currentUserId.value && meeting.value?.roomOwner?.userId === currentUserId.value);
+  const loadedMeeting = ref<ScheduleDetail>();
+  const meeting = computed<RoomInfo | undefined>(() => {
+    const room = roomState.scheduledRoomList.value.find(item => item.roomID === props.roomID);
+    if (!room) return undefined;
+    const detail = loadedMeeting.value;
+    return {
+      ...room,
+      password: detail?.password ?? room.password,
+      scheduleAttendees: detail?.scheduleAttendees ?? room.scheduleAttendees?.slice(),
+    };
+  });
+  const currentUserId = computed(() => loginUserInfo.value?.userID ?? '');
+  const isSelfHost = computed(() => !!currentUserId.value && meeting.value?.roomOwner?.userID === currentUserId.value);
   const host = computed(() => {
     const owner = meeting.value?.roomOwner;
-    const userId = owner?.userId ?? '';
-    const attendee = meeting.value?.scheduleAttendees?.find(user => user.userId === userId);
+    const userID = owner?.userID ?? '';
+    const attendee = meeting.value?.scheduleAttendees?.find(user => user.userID === userID);
     const self = isSelfHost.value ? loginUserInfo.value : undefined;
     return {
-      userId,
-      userName: owner?.userName || self?.userName || attendee?.userName || userId,
-      avatarUrl: owner?.avatarUrl || self?.avatarUrl || attendee?.avatarUrl || '',
+      userID,
+      userName: owner?.userName || self?.nickname || attendee?.userName || userID,
+      avatarUrl: owner?.avatarURL || self?.avatarURL || attendee?.avatarURL || '',
     };
   });
   const scheduleAttendees = computed(() => getScheduleAttendees(meeting.value)
-    .map(user => ({ ...user, isHost: user.userId === host.value.userId })));
+    .map(user => ({ ...user, isHost: user.userID === host.value.userID })));
   const filteredAttendees = computed(() => {
     const keyword = attendeeQuery.value.trim().toLowerCase();
     return keyword ? scheduleAttendees.value.filter(user => user.userName.toLowerCase().includes(keyword)) : scheduleAttendees.value;
@@ -182,8 +193,8 @@ export function useScheduleDetail(
     { label: t('Schedule.Timezone'), value: timezoneText.value },
   ]);
   const password = computed(() => meeting.value?.password?.trim() ?? '');
-  const copyFields = computed(() => getScheduleCopyFields(props.roomId, password.value, t('Schedule.Password'))
-    .map(field => ({ ...field, display: field.key === 'roomId' ? field.value.replace(/(\d{3})(?=\d)/g, '$1 ') : field.value })));
+  const copyFields = computed(() => getScheduleCopyFields(props.roomID, password.value, t('Schedule.Password'))
+    .map(field => ({ ...field, display: field.key === 'roomID' ? field.value.replace(/(\d{3})(?=\d)/g, '$1 ') : field.value })));
   async function copyField(key: string, value: string) {
     try {
       await copyTextToClipboard(value);
@@ -218,9 +229,9 @@ export function useScheduleDetail(
     isCancelling.value = true;
     isClosedLocally.value = true;
     try {
-      if (await cancelScheduledRoom({ roomId: props.roomId })) {
+      if (await cancelScheduledRoom({ roomID: props.roomID })) {
         isCancelOpen.value = false;
-        emit('cancelled', props.roomId);
+        emit('cancelled', props.roomID);
       } else {
         isClosedLocally.value = false;
       }
@@ -233,11 +244,14 @@ export function useScheduleDetail(
     TUIToast.info(t('Schedule.NotFound'));
     emit('back');
   });
-  watch(() => props.roomId, (roomId) => {
+  watch(() => props.roomID, async (roomID) => {
+    loadedMeeting.value = undefined;
     page.value = 'detail';
     attendeeQuery.value = '';
     copiedFieldKey.value = '';
-    if (roomId) void getScheduledRoomDetail(roomId, true, () => props.roomId);
+    if (!roomID) return;
+    const detail = await getScheduledRoomDetail(roomID, true, () => props.roomID);
+    if (props.roomID === roomID) loadedMeeting.value = detail;
   }, { immediate: true });
   return {
     page, attendeeQuery, copiedFieldKey, isCancelOpen, isCancelling, meeting, host,
@@ -258,7 +272,7 @@ export function useScheduleShare(props: ScheduleShareProps) {
     props.meeting?.scheduledStartTime ?? 0, props.meeting?.scheduledEndTime ?? 0,
   ));
   const copyFields = computed(() => (props.meeting
-    ? getScheduleCopyFields(props.meeting.roomId, props.meeting.password || '', t('Invitation.Password'))
+    ? getScheduleCopyFields(props.meeting.roomID, props.meeting.password || '', t('Invitation.Password'))
     : []));
   const title = computed(() => {
     if (mode.value === 'detail') {

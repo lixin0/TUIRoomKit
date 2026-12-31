@@ -51,7 +51,11 @@ export function OverflowSubmenuPanel(props: OverflowSubmenuPanelProps) {
         return (
           <button
             key={key}
-            className={['overflow-menu-sub-item', item.checked ? 'is-checked' : ''].filter(Boolean).join(' ')}
+            className={[
+              'overflow-menu-sub-item',
+              item.checked ? 'is-checked' : '',
+              item.danger ? 'is-danger' : '',
+            ].filter(Boolean).join(' ')}
             type="button"
             disabled={item.disabled}
             onClick={() => run(item.command)}

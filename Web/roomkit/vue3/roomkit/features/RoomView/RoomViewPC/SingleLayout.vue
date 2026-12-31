@@ -7,14 +7,13 @@
         :participant="stream.participant"
         :stream-type="stream.streamType"
         :fill-mode="stream.streamType === VideoStreamType.Screen ? FillMode.Fit : FillMode.Fill"
-        :lazy-load="{ enable: false }"
       >
-        <template #participantViewUI="{ isStreamStopped }">
+        <template #participantViewUI>
           <slot
             name="participantViewUI"
             :participant="stream.participant"
             :stream-type="stream.streamType"
-            :is-stream-stopped="isStreamStopped"
+            :is-stream-stopped="isStreamStopped(stream)"
             tile-role="stage"
           />
         </template>
@@ -30,7 +29,7 @@ import {
   RoomParticipantView,
   VideoStreamType,
 } from 'tuikit-atomicx-vue3/room';
-import { useParticipantStreams } from '../useParticipantStreams';
+import { isStreamStopped, useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo } from '../useParticipantStreams';
 
 const props = defineProps<{

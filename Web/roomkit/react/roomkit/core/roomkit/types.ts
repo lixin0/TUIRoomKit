@@ -1,13 +1,19 @@
 import type { ComponentType } from 'react';
 import type { ThemeName, ThemeOptions, UIConfig as BaseUIConfig } from '../../base';
 import type { CreateRoomOptions, RoomParticipant, VideoStreamType } from 'tuikit-atomicx-react/room';
-import type { RoomKitContainer, RoomKitCredentials, RoomKitInterceptorHandler, RoomKitContact, RoomKitShareLink, WidgetVisible } from '../roomkitManager/types';
+import type { RoomKitContainer, RoomKitInterceptorHandler, WidgetVisible } from '../roomkitManager/types';
 
 export { RoomWidget } from '../roomkitManager/types';
 export type { CoursewareItem, WidgetVisible } from '../roomkitManager/types';
 
-export type ContactListProvider = () => RoomKitContact[] | Promise<RoomKitContact[]>;
-export type ShareLink = RoomKitShareLink;
+export interface LegacyRoomKitContact {
+  userId: string;
+  userName?: string;
+  avatarUrl?: string;
+}
+
+export type ContactListProvider = () => LegacyRoomKitContact[] | Promise<LegacyRoomKitContact[]>;
+export type ShareLink = string | ((roomId: string) => string);
 
 export interface UIConfig extends BaseUIConfig {
   theme?: ThemeName | ThemeOptions;
@@ -49,7 +55,7 @@ export type RoomContainer = RoomKitContainer;
  * Devices the local user prefers on after entering. A preference, not a guarantee: it is
  * applied after the entry resolves, skipped while the room disables the device for everyone
  * (unless the user is the host or an admin), and capture failures never fail the entry.
- * Read the actual state from `useDeviceState()`.
+ * Read the actual state from `useDeviceStore()`.
  */
 export interface MediaPreference {
   preferMicrophoneOn?: boolean;
@@ -71,7 +77,13 @@ export enum ExitReason {
   UserSigExpired = 'UserSigExpired',
 }
 
-export type Credentials = RoomKitCredentials;
+export interface Credentials {
+  sdkAppId: number;
+  userId: string;
+  userSig: string;
+  userName?: string;
+  avatarUrl?: string;
+}
 
 export interface LegacyRoomKitJoinOptions {
   roomId: string;

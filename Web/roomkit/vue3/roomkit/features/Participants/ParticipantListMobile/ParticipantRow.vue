@@ -4,7 +4,7 @@
     :class="{ 'is-tappable': row.hasMenu }"
     :role="row.hasMenu ? 'button' : undefined"
     :tabindex="row.hasMenu ? 0 : undefined"
-    @click="row.hasMenu && emit('select', row.userId)"
+    @click="row.hasMenu && emit('select', row.userID)"
   >
     <TUIAvatar :size="32" :src="row.avatarUrl" :alt="row.name" />
     <div class="participant-list-mobile-info">
@@ -53,7 +53,7 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  select: [userId: string];
+  select: [userID: string];
 }>();
 </script>
 

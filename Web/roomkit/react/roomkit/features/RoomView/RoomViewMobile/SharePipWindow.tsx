@@ -3,6 +3,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from
 import { FillMode, RoomParticipantView, VideoStreamType } from 'tuikit-atomicx-react/room';
 import type { RoomParticipant } from 'tuikit-atomicx-react/room';
 import { participantDisplayName } from '../../Participants/participantData';
+import { isStreamStopped } from '../useParticipantStreams';
 import './SharePipWindow.scss';
 
 export interface SharePipWindowProps {
@@ -103,15 +104,14 @@ export function SharePipWindow({ participant, participantViewUISlot }: SharePipW
     >
       <div className="share-pip-window-video">
         <RoomParticipantView
-          key={participant.userId}
+          key={participant.userID}
           participant={participant}
           streamType={VideoStreamType.Camera}
           fillMode={FillMode.Fill}
-          lazyLoad={{ enable: false }}
-          renderParticipantView={({ isStreamStopped }) => participantViewUISlot?.({
+          renderParticipantView={() => participantViewUISlot?.({
             participant,
             streamType: VideoStreamType.Camera,
-            isStreamStopped,
+            isStreamStopped: isStreamStopped({ participant, streamType: VideoStreamType.Camera }),
             inPip: true,
           })}
         />

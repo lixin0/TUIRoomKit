@@ -1,23 +1,22 @@
 import { effectScope } from 'vue';
 import type { EffectScope } from 'vue';
-import { loginActions, LoginStatus, useLoginState } from 'tuikit-atomicx-vue3/room';
-import type { LoginStateReturn } from 'tuikit-atomicx-vue3/room';
+import { LoginStatus, useLoginStore } from 'tuikit-atomicx-vue3/room';
 import type { RoomKitCredentials } from '../types';
 
 export function createRoomLogin(credentials: RoomKitCredentials) {
-  let subscription: { scope: EffectScope; state: LoginStateReturn } | undefined;
+  let subscription: { scope: EffectScope; state: ReturnType<typeof useLoginStore> } | undefined;
 
-  function getLoginState(): LoginStateReturn {
+  function getLoginState(): ReturnType<typeof useLoginStore> {
     if (!subscription) {
       const scope = effectScope(true);
-      subscription = { scope, state: scope.run(useLoginState)! };
+      subscription = { scope, state: scope.run(useLoginStore)! };
     }
     return subscription.state;
   }
 
   function isCurrentUserLoggedIn(): boolean {
     const { loginStatus, loginUserInfo } = getLoginState();
-    return loginStatus.value === LoginStatus.LOGINED && loginUserInfo.value?.userId === credentials.userId;
+    return loginStatus.value === LoginStatus.LOGINED && loginUserInfo.value?.userID === credentials.userID;
   }
 
   async function ensureLoggedIn(signal: AbortSignal): Promise<void> {
@@ -26,7 +25,7 @@ export function createRoomLogin(credentials: RoomKitCredentials) {
       return;
     }
     try {
-      await loginActions.login(credentials);
+      await getLoginState().login(credentials);
     } catch (error) {
       signal.throwIfAborted();
       if (!isCurrentUserLoggedIn()) {
@@ -36,16 +35,16 @@ export function createRoomLogin(credentials: RoomKitCredentials) {
   }
 
   async function syncUserProfile(): Promise<void> {
-    const { userName, avatarUrl } = credentials;
-    if (userName !== undefined || avatarUrl !== undefined) {
-      await loginActions.setSelfInfo({ userName, avatarUrl });
+    const { userName, avatarURL } = credentials;
+    if (userName !== undefined || avatarURL !== undefined) {
+      await getLoginState().setSelfInfo({ userID: credentials.userID, nickname: userName, avatarURL });
     }
   }
 
   async function logout(): Promise<void> {
     try {
       if (isCurrentUserLoggedIn()) {
-        await loginActions.logout();
+        await getLoginState().logout();
       }
     } finally {
       subscription?.scope.stop();
@@ -54,8 +53,9 @@ export function createRoomLogin(credentials: RoomKitCredentials) {
   }
 
   return {
+    getLoginState,
     get currentUserId() {
-      return getLoginState().loginUserInfo.value?.userId;
+      return getLoginState().loginUserInfo.value?.userID;
     },
     ensureLoggedIn,
     syncUserProfile,

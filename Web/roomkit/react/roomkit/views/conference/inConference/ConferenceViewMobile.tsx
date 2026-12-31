@@ -1,6 +1,6 @@
 import { useRoomKitState } from '../../../core/useRoomKitState';
-import { useEffect, useState } from 'react';
-import { useRoomState } from 'tuikit-atomicx-react/room';
+import { useEffect, useRef, useState } from 'react';
+import { useLoginStore, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import {
   IconPhone,
   RoomKitProvider,
@@ -11,21 +11,21 @@ import {
   TUIMessageBox,
   TUIPopover,
   TUIPopup,
+  TUIWatermark,
 } from '../../../base';
 import { useI18n } from '../../../i18n';
 import { useRoomEntry } from '../../hooks/useRoomEntry';
 import {
   AnnotationButtonMobile,
   CameraButtonMobile,
-  CaptionConfirmDialog,
-  CaptionEntryMobile,
-  CaptionMenuMobile,
   CaptionOverlayMobile,
   CaptionSettingsMobile,
   ChatButtonMobile,
   CloudRecordingButtonMobile,
   CloudRecordingStatusMobile,
   CurrentRoomInfoMobile,
+  LiveCaptionButtonMobile,
+  LiveSummary,
   LocalNetworkInfoMobile,
   MicButtonMobile,
   ParticipantButtonMobile,
@@ -35,13 +35,18 @@ import {
   RoomViewMobile,
   SettingButtonMobile,
   SettingsDialogMobile,
+  SummaryButtonMobile,
+  SummaryStatusMobile,
+  TranscriptButtonMobile,
   TranscriptListMobile,
+  TranscriptionStatusMobile,
   useASRState,
   useQualityMonitor,
   useSingleStageStream,
-  useSubtitleViewState,
+  useSummaryState,
 } from '../../../features';
 import OverflowToolbarMobile from '../../../layouts/OverflowToolbarMobile';
+import { useStatusOverflow } from '../../../layouts/TopbarStatusButton/useStatusOverflow';
 import { useAutoPlayDialog } from './hooks/useAutoPlayDialog';
 import { useRoomExit } from './hooks/useRoomExit';
 import { useRoomTips } from './hooks/useRoomTips';
@@ -67,7 +72,14 @@ export function ConferenceViewMobile(props: ConferenceViewMobileProps) {
 
   const uiConfig = useRoomKitState();
   const ParticipantViewUI = uiConfig.participantViewUI;
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
+  const { localParticipant } = useRoomParticipantStore();
+  const watermarkName = localParticipant?.nameCard || localParticipant?.userName || loginUserInfo?.nickname || '';
+  const watermarkUserID = localParticipant?.userID || loginUserInfo?.userID || '';
+  const watermarkText = watermarkName && watermarkUserID && watermarkName !== watermarkUserID
+    ? `${watermarkName} ${watermarkUserID}`
+    : (watermarkName || watermarkUserID);
   const [annotating, setAnnotating] = useState(false);
   // The share page's corner window follows the speaker, like the desktop mini window.
   const { speakerStream } = useSingleStageStream();
@@ -95,11 +107,16 @@ export function ConferenceViewMobile(props: ConferenceViewMobileProps) {
     onLeave?.();
   }
 
+  const topbarRef = useRef<HTMLElement | null>(null);
+  const statusCompact = useStatusOverflow(
+    () => topbarRef.current?.querySelector<HTMLElement>('.current-room-info-mobile-meta') ?? null,
+  );
+
   const [activePanel, setActivePanel] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [captionSettingsOpen, setCaptionSettingsOpen] = useState(false);
   const { isCaptionShown } = useASRState();
-  const { capViewOpen } = useSubtitleViewState();
+  const { isSummaryOn } = useSummaryState();
 
   useEffect(() => {
     if (activePanel !== 'transcript') {
@@ -107,14 +124,30 @@ export function ConferenceViewMobile(props: ConferenceViewMobileProps) {
     }
   }, [activePanel]);
 
-  function togglePanel(id: string) {
+  useEffect(() => {
+    if (!isSummaryOn) {
+      closePanel('minutes');
+    }
+  }, [isSummaryOn]);
+
+  function togglePanel(id: string, open?: boolean) {
+    if (open === true) {
+      setActivePanel(id);
+      return;
+    }
+    if (open === false) {
+      closePanel(id);
+      return;
+    }
     setActivePanel(activePanel === id ? null : id);
   }
 
   function closePanel(id: string) {
-    if (activePanel === id) {
-      setActivePanel(null);
-    }
+    setActivePanel(current => (current === id ? null : current));
+  }
+
+  function toggleMinutesPanel(open: boolean) {
+    togglePanel('minutes', open);
   }
 
   return (
@@ -122,10 +155,23 @@ export function ConferenceViewMobile(props: ConferenceViewMobileProps) {
       <div className="conference-mobile">
         {!isEnteringRoom && (
           <>
-            <header className="conference-mobile-topbar">
-              <CurrentRoomInfoMobile shareLink={uiConfig.shareLink} roomName={roomName} />
-              <LocalNetworkInfoMobile />
-              <CloudRecordingStatusMobile />
+            <header ref={topbarRef} className="conference-mobile-topbar">
+              <CurrentRoomInfoMobile
+                shareLink={uiConfig.shareLink}
+                roomName={roomName}
+                metaSlot={(
+                  <>
+                    <LocalNetworkInfoMobile compact />
+                    <CloudRecordingStatusMobile compact={statusCompact} />
+                    {uiConfig.widgetVisible.SummaryWidget !== false && (
+                      <SummaryStatusMobile compact={statusCompact} />
+                    )}
+                    {uiConfig.widgetVisible.AIToolsWidget !== false && (
+                      <TranscriptionStatusMobile compact={statusCompact} />
+                    )}
+                  </>
+                )}
+              />
               {uiConfig.widgetVisible.LeaveRoomWidget !== false && (
                 <div className="conference-mobile-leave">
                   <TUIPopover
@@ -168,20 +214,22 @@ export function ConferenceViewMobile(props: ConferenceViewMobileProps) {
             </header>
 
             <main className="conference-mobile-stage">
-              <RoomViewMobile
-                hideOverlay={Boolean(ParticipantViewUI)}
-                shareLocked={annotating}
-                pipParticipant={speakerStream?.participant}
-                participantViewUISlot={ParticipantViewUI
-                  ? ({ participant, streamType }) => (
-                    <ParticipantViewUI participant={participant} streamType={streamType} />
-                  )
-                  : undefined}
-              />
+              <TUIWatermark content={watermarkText} font={{ fontSize: 14 }} gap={[84, 63]} maxWidth={150}>
+                <RoomViewMobile
+                  hideOverlay={Boolean(ParticipantViewUI)}
+                  shareLocked={annotating}
+                  pipParticipant={speakerStream?.participant}
+                  participantViewUISlot={ParticipantViewUI
+                    ? ({ participant, streamType }) => (
+                      <ParticipantViewUI participant={participant} streamType={streamType} />
+                    )
+                    : undefined}
+                />
+              </TUIWatermark>
               {isCaptionShown && (
                 <CaptionOverlayMobile
                   className="conference-mobile-caption"
-                  onOpenTranscript={() => togglePanel('transcript')}
+                  onOpenSettings={() => setCaptionSettingsOpen(true)}
                 />
               )}
             </main>
@@ -189,7 +237,20 @@ export function ConferenceViewMobile(props: ConferenceViewMobileProps) {
             <footer className="conference-mobile-toolbar">
               {uiConfig.widgetVisible.MicWidget !== false && <MicButtonMobile />}
               {uiConfig.widgetVisible.CameraWidget !== false && <CameraButtonMobile />}
-              <OverflowToolbarMobile className="conference-mobile-toolbar-overflow">
+              <OverflowToolbarMobile
+                className="conference-mobile-toolbar-overflow"
+                moreSlot={(
+                  <>
+                    {uiConfig.widgetVisible.AIToolsWidget !== false && <LiveCaptionButtonMobile />}
+                    {uiConfig.widgetVisible.AIToolsWidget !== false && (
+                      <TranscriptButtonMobile
+                        transcriptOpen={activePanel === 'transcript'}
+                        onToggle={() => togglePanel('transcript')}
+                      />
+                    )}
+                  </>
+                )}
+              >
                 {uiConfig.widgetVisible.MemberWidget !== false && (
                   <ParticipantButtonMobile
                     active={activePanel === 'participants'}
@@ -203,13 +264,13 @@ export function ConferenceViewMobile(props: ConferenceViewMobileProps) {
                     onClick={() => togglePanel('chat')}
                   />
                 )}
-                {uiConfig.widgetVisible.AIToolsWidget !== false && (
-                  <CaptionEntryMobile
-                    active={capViewOpen}
-                    onClick={() => togglePanel('captions')}
+                {uiConfig.widgetVisible.RecordingWidget !== false && <CloudRecordingButtonMobile />}
+                {uiConfig.widgetVisible.SummaryWidget !== false && (
+                  <SummaryButtonMobile
+                    panelOpen={activePanel === 'minutes'}
+                    onTogglePanel={toggleMinutesPanel}
                   />
                 )}
-                {uiConfig.widgetVisible.RecordingWidget !== false && <CloudRecordingButtonMobile />}
                 {uiConfig.widgetVisible.AnnotationWidget !== false && <AnnotationButtonMobile onUpdateActive={setAnnotating} />}
                 {uiConfig.widgetVisible.SettingsWidget !== false && <SettingButtonMobile onClick={() => setSettingsOpen(true)} />}
               </OverflowToolbarMobile>
@@ -240,23 +301,6 @@ export function ConferenceViewMobile(props: ConferenceViewMobileProps) {
               <ParticipantListMobile contactList={uiConfig.contactList} className="conference-mobile-panel" />
             </TUIPopup>
             <TUIPopup
-              open={activePanel === 'captions'}
-              height="auto"
-              title={t('AITools.Entry')}
-              onUpdateOpen={(open) => {
-                if (!open) {
-                  closePanel('captions');
-                }
-              }}
-            >
-              <CaptionMenuMobile
-                className="conference-mobile-caption-menu"
-                transcriptOpen={activePanel === 'transcript'}
-                onTranscription={() => closePanel('captions')}
-                onOpenTranscript={() => setActivePanel('transcript')}
-              />
-            </TUIPopup>
-            <TUIPopup
               open={activePanel === 'transcript'}
               height="84%"
               title={t('AITools.RealtimeMessageList')}
@@ -271,8 +315,19 @@ export function ConferenceViewMobile(props: ConferenceViewMobileProps) {
                 onOpenSettings={() => setCaptionSettingsOpen(true)}
               />
             </TUIPopup>
+            <TUIPopup
+              open={activePanel === 'minutes'}
+              height="78%"
+              title={t('Summary.InMeetingTitle')}
+              onUpdateOpen={(open) => {
+                if (!open) {
+                  closePanel('minutes');
+                }
+              }}
+            >
+              <LiveSummary className="conference-mobile-panel" mobile />
+            </TUIPopup>
             <CaptionSettingsMobile open={captionSettingsOpen} onClose={() => setCaptionSettingsOpen(false)} />
-            <CaptionConfirmDialog />
 
             <SettingsDialogMobile
               open={settingsOpen}

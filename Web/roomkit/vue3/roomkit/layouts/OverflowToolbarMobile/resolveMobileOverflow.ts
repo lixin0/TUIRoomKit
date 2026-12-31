@@ -15,9 +15,10 @@ export function resolveMobileOverflow(
   availableWidth: number,
   itemWidth: number,
   gap: number,
+  hasFixedMore = false,
 ): MobileOverflow {
   const rowWidth = (count: number) => (count > 0 ? count * itemWidth + (count - 1) * gap : 0);
-  if (rowWidth(itemCount) <= availableWidth) {
+  if (!hasFixedMore && rowWidth(itemCount) <= availableWidth) {
     return { visible: itemCount, more: false };
   }
   const slots = Math.floor((Math.max(0, availableWidth) + gap) / (itemWidth + gap));

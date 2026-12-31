@@ -1,5 +1,6 @@
 import { IconArrowRight, IconCam, IconMic, IconNet, IconShare } from '../../../base';
 import { useI18n } from '../../../i18n';
+import { formatBitrate } from './useLocalNetworkStatus';
 import type { useLocalNetworkStatus, useQualityMonitor } from './useLocalNetworkStatus';
 import './NetworkMetricList.scss';
 
@@ -56,10 +57,15 @@ const STATUS_LABELS = {
 
 type QualityMonitorProps = ReturnType<typeof useQualityMonitor> & { mobile?: boolean };
 
+function bitrateText(kbps?: number) {
+  const { value, unit } = formatBitrate(kbps);
+  return value == null ? '--' : `${value} ${unit}`;
+}
+
 export function QualityMonitor({ network, audio, tables, mobile }: QualityMonitorProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   return (
-    <div className={mobile ? 'quality-monitor is-mobile' : 'quality-monitor'}>
+    <div className={mobile ? 'quality-monitor is-mobile' : 'quality-monitor'} lang={language}>
       <section>
         <div className="stats-heading">
           <IconNet />
@@ -94,7 +100,7 @@ export function QualityMonitor({ network, audio, tables, mobile }: QualityMonito
               {t(item.label)}
               <div className="stats-value">
                 {item.value ?? '--'}
-                {item.value != null && <small>kbps</small>}
+                {item.value != null && <small>{item.unit}</small>}
               </div>
             </div>
           ))}
@@ -112,7 +118,7 @@ export function QualityMonitor({ network, audio, tables, mobile }: QualityMonito
               <div className="stats-value">
                 <span className={item.direction}>{item.direction === 'up' ? '↑' : '↓'}</span>
                 {item.value ?? '--'}
-                {item.value != null && <small>kbps</small>}
+                {item.value != null && <small>{item.unit}</small>}
               </div>
             </div>
           ))}
@@ -141,8 +147,12 @@ export function QualityMonitor({ network, audio, tables, mobile }: QualityMonito
                     {t(row.label)}
                   </td>
                   <td className={row.resolution ? undefined : 'muted'}>{row.resolution ?? '--'}</td>
-                  <td className={row.fps == null ? 'muted' : row.fpsTone}>{row.fps == null ? '--' : `${row.fps} fps`}</td>
-                  <td className={row.kbps == null ? 'muted' : undefined}>{row.kbps == null ? '--' : `${row.kbps} kbps`}</td>
+                  <td className={row.fps == null ? 'muted' : row.fpsTone}>
+                    {row.fps == null ? '--' : <span className="stats-num stats-fps">{`${row.fps} fps`}</span>}
+                  </td>
+                  <td className={row.kbps == null ? 'muted' : undefined}>
+                    {row.kbps == null ? '--' : <span className="stats-num stats-bitrate">{bitrateText(row.kbps)}</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>

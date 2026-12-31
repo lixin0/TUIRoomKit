@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useDeviceState } from 'tuikit-atomicx-react/room';
+import { useDeviceStore } from 'tuikit-atomicx-react/room';
 import { IconCheck, TUIToast } from '../../../base';
 import { useI18n } from '../../../i18n';
 import './index.scss';
@@ -24,7 +24,7 @@ export function AudioDeviceMenu() {
     getSpeakerList,
     setCurrentMicrophone,
     setCurrentSpeaker,
-  } = useDeviceState();
+  } = useDeviceStore();
 
   async function selectMicrophone(deviceId: string) {
     try {

@@ -1,6 +1,6 @@
 import { useMemo, useReducer, useState } from 'react';
 import type { ReactNode } from 'react';
-import { DeviceError, useDeviceState } from 'tuikit-atomicx-react/room';
+import { DeviceError, useDeviceStore } from 'tuikit-atomicx-react/room';
 import { IconShare, TUIDropdown, TUIDropdownItem } from '../../../base';
 import { useI18n } from '../../../i18n';
 import type { OverflowBehavior } from '../../../layouts/OverflowToolbarPC/overflowItem';
@@ -41,7 +41,7 @@ export function ScreenShareButton(props: ScreenShareButtonProps) {
     pickerProps,
     stopScreenShare,
   } = useScreenShare(props.beforeStart);
-  const { screenLastError } = useDeviceState();
+  const { screenLastError } = useDeviceStore();
 
   const hasScreenFault = screenLastError !== DeviceError.NoError;
   const activeEntry = entries.find(entry => entry.active);

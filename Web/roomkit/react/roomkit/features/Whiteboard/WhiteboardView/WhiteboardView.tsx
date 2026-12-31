@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   DeviceStatus,
   VideoStreamType,
-  useDeviceState,
-  useLoginState,
+  useDeviceStore,
+  useLoginStore,
 } from 'tuikit-atomicx-react/room';
 import type { RoomParticipant } from 'tuikit-atomicx-react/room';
 import { TUILoading } from '../../../base';
@@ -20,8 +20,8 @@ export interface WhiteboardViewProps {
 export function WhiteboardView(props: WhiteboardViewProps) {
   const { participant, streamType } = props;
   const { t } = useI18n();
-  const { loginUserInfo } = useLoginState();
-  const { screenStatus } = useDeviceState();
+  const { loginUserInfo } = useLoginStore();
+  const { screenStatus } = useDeviceStore();
   const { isWhiteboardOn } = useWhiteboardState();
   const { isOpening, isLoading, bindView } = useWhiteboardViewBinding();
 
@@ -33,7 +33,7 @@ export function WhiteboardView(props: WhiteboardViewProps) {
   const visible = (isWhiteboardOn || isOpening)
     && screenStatus === DeviceStatus.Off
     && streamType === VideoStreamType.Screen
-    && participant.userId === loginUserInfo?.userId;
+    && participant.userID === loginUserInfo?.userID;
 
   const showLoading = visible && isLoading;
 

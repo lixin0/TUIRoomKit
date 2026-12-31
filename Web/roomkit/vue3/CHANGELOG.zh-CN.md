@@ -4,6 +4,17 @@
 
 ---
 
+## [7.4.0] - 2026-12-31
+
+- 新增 AI 会议纪要、历史会议、小班课举手和内容水印。
+- 升级 `tuikit-atomicx-vue3` 至 7.0.1，`trtc-cloud-js-sdk` 至 2.16.3。
+
+### 不兼容变更
+
+- `RoomKitManager` 改用 `sdkAppID`、`userID`、`avatarURL` 和 `roomID`，联系人选择器改用 `userID`。旧版 `RoomKit` 登录和进退房字段不变。
+- 两个入口的课件字段均改为 `coursewareID` 和 `previewImageURL`。
+- 邀请链接和预约结果改用 `roomID`，会前属性改为 `defaultRoomID` 和 `resumeRoomID`。请重新生成旧邀请链接。
+
 ## [7.3.0] - 2026-12-18
 
 ### 新增

@@ -30,7 +30,7 @@
             >
               <div
                 v-for="(streamInfo, index) in pageView.items"
-                :key="`${pageView.page}_${streamInfo.participant.userId}_${streamInfo.streamType}`"
+                :key="`${pageView.page}_${streamInfo.participant.userID}_${streamInfo.streamType}`"
                 :ref="(tile) => bindScreenTile(tile as HTMLElement, streamInfo, pageView.page === view.page)"
                 class="grid-layout-mobile-tile"
                 :class="{
@@ -40,19 +40,19 @@
                 }"
               >
                 <RoomParticipantView
+                  :active="Math.abs(pageView.page - view.page) <= 1"
                   class="grid-layout-mobile-video"
                   :class="{ 'is-screen': streamInfo.streamType === VideoStreamType.Screen }"
                   :participant="streamInfo.participant"
                   :stream-type="streamInfo.streamType"
                   :fill-mode="streamInfo.streamType === VideoStreamType.Screen ? FillMode.Fit : FillMode.Fill"
-                  :lazy-load="tileLazyLoad(pageView.page)"
                 >
-                  <template #participantViewUI="{ isStreamStopped }">
+                  <template #participantViewUI>
                     <slot
                       name="participantViewUI"
                       :participant="streamInfo.participant"
                       :stream-type="streamInfo.streamType"
-                      :is-stream-stopped="isStreamStopped"
+                      :is-stream-stopped="isStreamStopped(streamInfo)"
                     />
                   </template>
                 </RoomParticipantView>
@@ -111,12 +111,12 @@ import {
   FillMode,
   RoomParticipantView,
   VideoStreamType,
-  useLoginState,
+  useLoginStore,
 } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 import { IconChevron, IconShare, TUISwiper, TUISwiperItem, t, usePinchZoom, useTap } from '../../../base';
 import { participantDisplayName } from '../../Participants/participantData';
-import { useParticipantStreams } from '../useParticipantStreams';
+import { isStreamStopped, useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo } from '../useParticipantStreams';
 import SharePipWindow from './SharePipWindow.vue';
 import {
@@ -137,7 +137,7 @@ const GAP = 4;
 /** Width over height of a phone tile. */
 const TILE_RATIO = 9 / 16;
 
-const { loginUserInfo } = useLoginState();
+const { loginUserInfo } = useLoginStore();
 const { cameraStreamList, screenStream } = useParticipantStreams();
 
 const requestedPage = ref(0);
@@ -148,8 +148,8 @@ const chromeVisible = ref(false);
 
 /** Empty for no share or a local share; the sharer's id for a remote share. */
 const remoteSharerId = computed(() => {
-  const sharerId = screenStream.value?.participant.userId ?? '';
-  return sharerId === loginUserInfo.value?.userId ? '' : sharerId;
+  const sharerId = screenStream.value?.participant.userID ?? '';
+  return sharerId === loginUserInfo.value?.userID ? '' : sharerId;
 });
 
 function buildPage(page: number) {
@@ -180,16 +180,6 @@ function tileStyle(pageView: MobilePage<StreamInfo>) {
     'gridTemplateRows': `repeat(${pageView.rows}, ${height}px)`,
     'gap': `${GAP}px`,
   };
-}
-
-/* The current page and its neighbours pull streams, so a swipe never lands on a blank grid.
-   Every lazy tile must share the stage as its root: the player keeps one observer, and
-   a tile asking for another root drops every tile observed before it. */
-function tileLazyLoad(page: number) {
-  if (Math.abs(page - view.value.page) > 1) {
-    return { enable: true, viewport: stageRef.value ?? undefined };
-  }
-  return { enable: false };
 }
 
 const screenTileRef = ref<HTMLElement | null>(null);

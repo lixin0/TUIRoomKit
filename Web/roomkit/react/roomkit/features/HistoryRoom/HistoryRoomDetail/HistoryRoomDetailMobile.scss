@@ -1,0 +1,91 @@
+@use '../../../base/styles/mixins' as mixins;
+@use '../../Summary/mixin' as *;
+
+.history-room-page {
+  @include summary-column;
+
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  background: var(--rk-bg-page);
+  outline: none;
+}
+
+.history-room-detail {
+  z-index: 25;
+}
+
+.history-room-page-header {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: 50px;
+}
+
+.history-room-page-back {
+  @include mixins.icon-button(44px);
+
+  position: absolute;
+  inset-inline-start: 4px;
+  color: inherit;
+
+  &:active {
+    color: var(--rk-brand);
+  }
+}
+
+.history-room-page-back-icon {
+  transform: rotate(90deg);
+}
+
+.history-room-page-title {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.history-room-page-body {
+  @include summary-column;
+
+  flex: 1;
+  min-height: 0;
+}
+
+.history-room-content {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 12px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  > * + * {
+    margin-top: 12px;
+  }
+}
+
+.history-room-sheet-title {
+  flex: 1;
+  font-size: var(--rk-fs-lg);
+  font-weight: 600;
+}
+
+.history-room-sheet-close {
+  flex: none;
+  padding: 4px 2px;
+  font: inherit;
+  font-size: var(--rk-fs-md);
+  font-weight: 500;
+  color: var(--rk-text-secondary);
+  cursor: pointer;
+  background: none;
+  border: 0;
+
+  &:active {
+    color: var(--rk-brand);
+  }
+}
+
+.history-room-sheet-body {
+  padding-bottom: 16px;
+  margin: 0 -16px;
+}

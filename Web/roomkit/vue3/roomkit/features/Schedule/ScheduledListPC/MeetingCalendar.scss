@@ -4,45 +4,17 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 28px;
   overflow: hidden;
-  background: var(--rk-bg-surface);
-  border-radius: var(--rk-radius-xl);
-}
-.cal-header {
-  display: flex;
-  flex: none;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 28px;
-  margin-bottom: 14px;
-}
-.cal-title {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 28px;
-  margin: 0;
-  font-size: var(--rk-fs-lg);
-  font-weight: 600;
-  color: var(--rk-text-primary);
-}
-.cal-title-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  background: var(--rk-brand);
-  border-radius: 50%;
 }
 .cal-nav {
   display: flex;
+  flex: none;
   gap: 4px;
   align-items: center;
+  justify-content: flex-end;
 }
-.cal-nav.is-hidden {
-  pointer-events: none;
-  visibility: hidden;
+.calendar-card > .cal-nav {
+  margin-bottom: 10px;
 }
 .cal-nav .cal-nav-btn {
   @include mixins.icon-button(28px);
@@ -363,15 +335,7 @@
 :global(.rk-root[data-rk-theme='dark']) .cal-item.is-live .cal-item-bar {
   box-shadow: 0 0 10px color-mix(in srgb, var(--rk-brand) 45%, transparent);
 }
-@media (width <= 900px) {
-  .calendar-card {
-    min-height: 400px;
-  }
-}
 @media (width <= 520px) {
-  .calendar-card {
-    padding: 20px;
-  }
   .cal-item {
     gap: 8px;
     padding: 11px 8px;

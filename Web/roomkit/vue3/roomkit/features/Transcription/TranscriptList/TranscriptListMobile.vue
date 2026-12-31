@@ -2,17 +2,13 @@
   <div class="transcript-mobile">
     <TranscriptToolbar
       v-model:keyword="keyword"
-      v-model:search-open="isSearchOpen"
       mobile
-      :asr-on="asrOn"
-      @toggle-search="toggleSearch"
-      @close-search="closeSearch"
+      @clear-search="clearSearch"
       @copy="copyLog"
       @settings="emit('open-settings')"
     />
     <TranscriptLog
       ref="listRef"
-      :target-language="targetLanguage"
       :caption-mode="captionDisplayMode"
       :keyword="keyword"
       mobile
@@ -21,6 +17,7 @@
 </template>
 
 <script setup lang="ts">
+import { onMounted } from 'vue';
 import { useASRState } from '../useASRState';
 import TranscriptLog from './TranscriptLog.vue';
 import TranscriptToolbar from './TranscriptToolbar.vue';
@@ -30,16 +27,17 @@ const emit = defineEmits<{
   'open-settings': [];
 }>();
 
-const { targetLanguage, asrOn, captionDisplayMode } = useASRState();
-
+const { captionDisplayMode, ensureASRStarted } = useASRState();
 const {
   keyword,
-  isSearchOpen,
   listRef,
-  toggleSearch,
-  closeSearch,
+  clearSearch,
   copyLog,
 } = useTranscriptToolbar();
+
+onMounted(() => {
+  ensureASRStarted();
+});
 </script>
 
 <style scoped lang="scss">

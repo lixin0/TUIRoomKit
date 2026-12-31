@@ -1,10 +1,9 @@
 import { computed, onScopeDispose, ref, toValue, watch } from 'vue';
 import type { MaybeRefOrGetter, Ref } from 'vue';
-import { useContactListState, useContactStore } from 'tuikit-atomicx-vue3/chat';
-import { useLoginState } from 'tuikit-atomicx-vue3/room';
+import { useContactStore, useLoginStore } from 'tuikit-atomicx-vue3/room';
 import { t } from '../../base';
 
-type Contact = { userId: string; userName?: string; avatarUrl?: string };
+type Contact = { userID: string; userName?: string; avatarURL?: string };
 type ContactProvider = () => Contact[] | Promise<Contact[]>;
 export type ContactLoader = () => Promise<Contact[] | undefined>;
 
@@ -20,7 +19,7 @@ export function useContactLoader(contactList: Ref<ContactProvider | undefined>):
         console.error('[RoomKit.contactList] The contactList function must return an array of contacts.');
         return [];
       }
-      return list.filter(item => typeof item?.userId === 'string' && item.userId.trim() !== '');
+      return list.filter(item => typeof item?.userID === 'string' && item.userID.trim() !== '');
     } catch (error) {
       console.error('[RoomKit.contactList] The contactList function failed.', error);
       return [];
@@ -29,14 +28,14 @@ export function useContactLoader(contactList: Ref<ContactProvider | undefined>):
 }
 
 export interface PickerContact {
-  userId: string;
+  userID: string;
   userName: string;
   occupied: boolean;
   avatarUrl: string;
 }
 
 export interface PickedContact {
-  userId: string;
+  userID: string;
   userName: string;
 }
 
@@ -53,8 +52,8 @@ function firstText(item: Record<string, unknown>, keys: readonly string[], skip 
   return '';
 }
 
-export function isResolvableUserId(userId: string): boolean {
-  const next = userId.trim();
+export function isResolvableUserId(userID: string): boolean {
+  const next = userID.trim();
   if (!next || /\s/.test(next)) {
     return false;
   }
@@ -62,9 +61,9 @@ export function isResolvableUserId(userId: string): boolean {
   return !/#/.test(next) && !/not[_-]?found/i.test(next);
 }
 
-/** IM userId format: letters, digits, `_` and `-`, up to 32 characters. */
-export function isValidUserId(userId: string): boolean {
-  return /^[A-Za-z0-9_-]{1,32}$/.test(userId);
+/** IM userID format: letters, digits, `_` and `-`, up to 32 characters. */
+export function isValidUserId(userID: string): boolean {
+  return /^[A-Za-z0-9_-]{1,32}$/.test(userID);
 }
 
 export type UserIdLookupStatus = 'idle' | 'invalid' | 'checking' | 'found' | 'missing';
@@ -74,13 +73,13 @@ export interface PickerEmptyState {
   title: string;
 }
 
-/** The empty row for a list without matches; a malformed userId explains itself instead. */
+/** The empty row for a list without matches; a malformed userID explains itself instead. */
 export function listEmptyState(
   lookupStatus: UserIdLookupStatus,
   query: string,
 ): PickerEmptyState {
   if (lookupStatus === 'invalid') {
-    return { kind: 'search', title: t('UserPicker.UserIdInvalid') };
+    return { kind: 'search', title: t('UserPicker.UserIDInvalid') };
   }
   if (query.trim()) {
     return { kind: 'search', title: t('Schedule.AttendeeEmpty') };
@@ -90,14 +89,14 @@ export function listEmptyState(
 
 const USER_ID_LOOKUP_DELAY = 300;
 
-/** Checks with the IM profile service whether a typed userId is a real account. */
-export function useUserIdLookup(userId: MaybeRefOrGetter<string>) {
+/** Checks with the IM profile service whether a typed userID is a real account. */
+export function useUserIdLookup(userID: MaybeRefOrGetter<string>) {
   const { getContactInfo } = useContactStore();
   const lookupStatus = ref<UserIdLookupStatus>('idle');
   let lookupToken = 0;
   let lookupTimer: ReturnType<typeof setTimeout> | undefined;
 
-  watch(() => toValue(userId).trim(), (nextUserId) => {
+  watch(() => toValue(userID).trim(), (nextUserId) => {
     lookupToken += 1;
     clearTimeout(lookupTimer);
     if (!nextUserId) {
@@ -137,7 +136,7 @@ export function keepResolvedContacts(
     return contacts;
   }
   const allowed = new Set(resolvedIds);
-  return contacts.filter(item => allowed.has(item.userId));
+  return contacts.filter(item => allowed.has(item.userID));
 }
 
 /** Username first. A name that is only the user id is not a name. */
@@ -150,14 +149,14 @@ export function mapFriendContacts(
   const excluded = new Set(excludeIds);
   return (list ?? []).map((raw) => {
     const item = raw as Record<string, unknown>;
-    const userId = String(item.userID ?? item.userId ?? '');
+    const userID = String(item.userID ?? '');
     return {
-      userId,
-      userName: firstText(item, DISPLAY_NAME_KEYS, userId) || userId,
-      occupied: occupied.has(userId),
+      userID,
+      userName: firstText(item, DISPLAY_NAME_KEYS, userID) || userID,
+      occupied: occupied.has(userID),
       avatarUrl: firstText(item, AVATAR_KEYS),
     };
-  }).filter(item => isResolvableUserId(item.userId) && !excluded.has(item.userId));
+  }).filter(item => isResolvableUserId(item.userID) && !excluded.has(item.userID));
 }
 
 export function filterContacts(contacts: PickerContact[], query: string): PickerContact[] {
@@ -167,23 +166,23 @@ export function filterContacts(contacts: PickerContact[], query: string): Picker
   }
   return contacts.filter(item =>
     item.userName.toLowerCase().includes(keyword)
-    || item.userId.toLowerCase().includes(keyword),
+    || item.userID.toLowerCase().includes(keyword),
   );
 }
 
 export function toggleSelectedId(
   selectedIds: Set<string>,
-  userId: string,
+  userID: string,
   occupied: boolean,
 ): Set<string> {
   if (occupied) {
     return selectedIds;
   }
   const next = new Set(selectedIds);
-  if (next.has(userId)) {
-    next.delete(userId);
+  if (next.has(userID)) {
+    next.delete(userID);
   } else {
-    next.add(userId);
+    next.add(userID);
   }
   return next;
 }
@@ -194,8 +193,7 @@ export function useResolvedContacts(
   excludeIds: MaybeRefOrGetter<Iterable<string>> = [],
   loadContactList?: ContactLoader,
 ) {
-  const { friendList } = useContactListState();
-  const { loadFriends, getContactInfo } = useContactStore();
+  const { friendList, loadFriends, getContactInfo } = useContactStore();
   const resolvedIds = ref<Set<string> | null>(null);
   /** Set when the host supplies `contactList`; those contacts bypass the IM friend list. */
   const hostContacts = ref<Contact[] | null>(null);
@@ -221,7 +219,7 @@ export function useResolvedContacts(
     } catch {
       /* FRIEND_LIST_UPDATED may still fill the list. */
     }
-    const ids = mapFriendContacts(friendList.value).map(item => item.userId);
+    const ids = mapFriendContacts(friendList.value).map(item => item.userID);
     if (ids.length === 0) {
       resolvedIds.value = new Set();
       return;
@@ -241,10 +239,10 @@ export function useResolvedContacts(
 
 /** Search and multi-select over the resolved friends, minus the local user. */
 export function useContactPicker(occupiedIds: MaybeRefOrGetter<Iterable<string>> = [], loadContactList?: ContactLoader) {
-  const { loginUserInfo } = useLoginState();
+  const { loginUserInfo } = useLoginStore();
   const excludeIds = computed(() => {
-    const userId = loginUserInfo.value?.userId;
-    return userId ? [userId] : [];
+    const userID = loginUserInfo.value?.userID;
+    return userID ? [userID] : [];
   });
   const { contacts, refreshContacts } = useResolvedContacts(occupiedIds, excludeIds, loadContactList);
 
@@ -254,25 +252,25 @@ export function useContactPicker(occupiedIds: MaybeRefOrGetter<Iterable<string>>
   const visibleContacts = computed(() => filterContacts(contacts.value, searchKeyword.value));
   /** Selection order, so a newly picked contact lands at the end. Ids outside the contacts show as themselves. */
   const picked = computed<PickerContact[]>(() => {
-    const byId = new Map(contacts.value.map(item => [item.userId, item]));
-    return [...pickedIds.value].map(userId => byId.get(userId)
-      ?? { userId, userName: userId, occupied: false, avatarUrl: '' });
+    const byId = new Map(contacts.value.map(item => [item.userID, item]));
+    return [...pickedIds.value].map(userID => byId.get(userID)
+      ?? { userID, userName: userID, occupied: false, avatarUrl: '' });
   });
 
-  function isPicked(userId: string): boolean {
-    return pickedIds.value.has(userId);
+  function isPicked(userID: string): boolean {
+    return pickedIds.value.has(userID);
   }
 
-  function toggle(userId: string) {
-    const contact = contacts.value.find(item => item.userId === userId);
-    if (contact || pickedIds.value.has(userId)) {
-      pickedIds.value = toggleSelectedId(pickedIds.value, userId, contact?.occupied ?? false);
+  function toggle(userID: string) {
+    const contact = contacts.value.find(item => item.userID === userID);
+    if (contact || pickedIds.value.has(userID)) {
+      pickedIds.value = toggleSelectedId(pickedIds.value, userID, contact?.occupied ?? false);
     }
   }
 
-  /** Picks an account that is not in the contacts, by its userId. */
-  function addUserId(userId: string) {
-    pickedIds.value = new Set([...pickedIds.value, userId]);
+  /** Picks an account that is not in the contacts, by its userID. */
+  function addUserId(userID: string) {
+    pickedIds.value = new Set([...pickedIds.value, userID]);
   }
 
   /** Starts a fresh pick: clears the search, preselects ids, and reloads friends. */
@@ -288,8 +286,8 @@ export function useContactPicker(occupiedIds: MaybeRefOrGetter<Iterable<string>>
 
   /** Preselected ids may be missing from the friend list; they fall back to the user id. */
   function pickedContacts(): PickedContact[] {
-    const names = new Map(contacts.value.map(item => [item.userId, item.userName.trim()]));
-    return [...pickedIds.value].map(userId => ({ userId, userName: names.get(userId) || userId }));
+    const names = new Map(contacts.value.map(item => [item.userID, item.userName.trim()]));
+    return [...pickedIds.value].map(userID => ({ userID, userName: names.get(userID) || userID }));
   }
 
   return {

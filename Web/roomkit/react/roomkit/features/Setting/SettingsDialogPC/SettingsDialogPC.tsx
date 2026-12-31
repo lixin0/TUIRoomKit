@@ -69,13 +69,19 @@ export function SettingsDialogPC(props: SettingsDialogPCProps) {
   const compactNavRef = useRef(false);
   const visibleTabs = TABS.filter(tab => !hiddenItems.includes(tab.id as SettingsItem));
   if (qualityMonitor && !hiddenItems.includes('qualityMonitor')) {
-    visibleTabs.push({
+    const generalIndex = visibleTabs.findIndex(tab => tab.id === 'general');
+    const qualityTab: SettingsTabConfig = {
       id: 'qualityMonitor',
       icon: IconNet,
       labelKey: 'Settings.TabQualityMonitor',
       titleKey: 'Settings.TabQualityMonitor',
       component: qualityMonitor,
-    });
+    };
+    if (generalIndex >= 0) {
+      visibleTabs.splice(generalIndex, 0, qualityTab);
+    } else {
+      visibleTabs.push(qualityTab);
+    }
   }
   const currentTab = visibleTabs.find(tab => tab.id === activeTab) ?? visibleTabs[0];
 

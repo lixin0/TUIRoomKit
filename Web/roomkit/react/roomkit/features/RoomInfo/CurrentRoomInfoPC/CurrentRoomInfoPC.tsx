@@ -24,7 +24,7 @@ export function CurrentRoomInfoPC(props: CurrentRoomInfoPCProps) {
   const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const {
-    roomId,
+    roomID,
     displayRoomName,
     owner,
     ownerName,
@@ -39,7 +39,7 @@ export function CurrentRoomInfoPC(props: CurrentRoomInfoPCProps) {
 
   useEffect(() => {
     setIsOpen(false);
-  }, [roomId]);
+  }, [roomID]);
 
   return (
     <TUIPopover
@@ -92,7 +92,7 @@ export function CurrentRoomInfoPC(props: CurrentRoomInfoPCProps) {
               ))}
             </div>
             <div className="room-info-card-host">
-              <TUIAvatar src={owner?.avatarUrl} alt={owner?.userName || owner?.userId} size={22} />
+              <TUIAvatar src={owner?.avatarURL} alt={owner?.userName || owner?.userID} size={22} />
               <div className="room-info-card-host-info">
                 <div className="room-info-card-host-name" title={ownerName}>
                   {ownerName}
@@ -105,7 +105,7 @@ export function CurrentRoomInfoPC(props: CurrentRoomInfoPCProps) {
             <button
               className={['room-info-card-copy', isInvitationCopied ? 'is-copied' : ''].filter(Boolean).join(' ')}
               type="button"
-              disabled={!roomId}
+              disabled={!roomID}
               onClick={() => {
                 void copyInvitation();
               }}

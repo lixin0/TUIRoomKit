@@ -1,0 +1,35 @@
+@mixin edu-handup-countdown($font-size, $gap: 0) {
+  &.has-handup-countdown {
+    align-content: center;
+
+    @if $gap != 0 {
+      gap: $gap;
+    }
+  }
+
+  .edu-handup-countdown {
+    font-size: $font-size;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+}
+
+@mixin edu-control-active-tint($color, $alpha: 18%) {
+  color: $color;
+  background: color-mix(in srgb, $color $alpha, transparent);
+}
+
+@mixin edu-board-trophy-control-states {
+  &.is-on.is-board {
+    @include edu-control-active-tint(#ba68c8);
+  }
+
+  &.is-trophy {
+    color: #f5c14a;
+
+    &.is-on {
+      @include edu-control-active-tint(#f5c14a, 16%);
+    }
+  }
+}

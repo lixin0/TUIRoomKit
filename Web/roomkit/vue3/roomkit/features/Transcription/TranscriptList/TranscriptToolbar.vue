@@ -3,96 +3,156 @@
     class="transcript-toolbar"
     :class="{ 'transcript-toolbar-mobile': mobile }"
   >
-    <TUIInput
-      v-if="searchOpen"
-      v-model="keyword"
-      class="transcript-toolbar-search"
-      size="sm"
-      auto-focus
-      :placeholder="t('AITools.SearchPlaceholder')"
-      @keydown.esc="emit('close-search')"
-    >
-      <template #prefix>
-        <IconSearch :size="14" />
-      </template>
-    </TUIInput>
-    <span v-else class="transcript-toolbar-status" :class="{ 'is-off': !asrOn }">
-      <i />
-      {{ asrOn ? t('AITools.RecordStatusOn') : t('AITools.RecordStatusIdle') }}
-    </span>
-    <div class="transcript-toolbar-actions">
-      <button
-        class="transcript-toolbar-action"
-        type="button"
-        :class="{ 'is-on': searchOpen }"
-        :aria-pressed="searchOpen"
-        @click.stop="emit('toggle-search')"
-      >
-        <IconSearch :size="16" />
-      </button>
-      <button
-        class="transcript-toolbar-action"
-        type="button"
-        @click="emit('copy')"
-      >
-        <IconCopy :size="16" />
-      </button>
-      <TUIPopover
-        v-if="$slots.settings"
-        :open="settingsPressed"
-        placement="bottom-end"
-        :padded="false"
-        @update:open="onSettingsOpenChange"
-      >
+    <div class="transcript-toolbar-bar">
+      <div class="transcript-toolbar-status" :class="{ 'is-running': asrOn }">
+        <span class="transcript-toolbar-status-dot" />
+        <span class="transcript-toolbar-status-label">{{ statusLabel }}</span>
+      </div>
+
+      <div class="transcript-toolbar-actions">
+        <TUITooltip
+          :content="t('AITools.Search')"
+          placement="bottom"
+          :disabled="mobile"
+        >
+          <button
+            class="transcript-toolbar-action"
+            type="button"
+            :class="{ 'is-on': searchOpen }"
+            @mousedown.prevent
+            @click="toggleSearch"
+          >
+            <IconSearch :size="16" />
+          </button>
+        </TUITooltip>
+
+        <TUITooltip
+          :content="t(keyword.trim() ? 'AITools.CopySearchResult' : 'AITools.CopyTranscript')"
+          placement="bottom"
+          :disabled="mobile || !hasMessages"
+        >
+          <button
+            class="transcript-toolbar-action"
+            type="button"
+            :disabled="!hasMessages"
+            @click="emit('copy')"
+          >
+            <IconCopy :size="16" />
+          </button>
+        </TUITooltip>
+
+        <TUIPopover
+          v-if="$slots.settings"
+          :open="settingsPressed"
+          placement="bottom-end"
+          :padded="false"
+          @update:open="open => (open ? emit('settings') : emit('close-settings'))"
+        >
+          <TUITooltip
+            :content="t('AITools.Settings')"
+            placement="bottom"
+            :disabled="mobile || settingsPressed"
+          >
+            <button
+              class="transcript-toolbar-action"
+              type="button"
+              :class="{ 'is-on': settingsPressed }"
+              @click.stop="emit('settings')"
+            >
+              <IconSettings :size="16" />
+            </button>
+          </TUITooltip>
+          <template #content>
+            <slot name="settings" />
+          </template>
+        </TUIPopover>
         <button
+          v-else
           class="transcript-toolbar-action"
           type="button"
-          :class="{ 'is-on': settingsPressed }"
-          :aria-pressed="settingsPressed"
+          @click="emit('settings')"
         >
           <IconSettings :size="16" />
         </button>
-        <template #content>
-          <slot name="settings" />
-        </template>
-      </TUIPopover>
-      <button
-        v-else
-        class="transcript-toolbar-action"
-        type="button"
-        @click="emit('settings')"
+      </div>
+    </div>
+
+    <div v-if="searchOpen" class="transcript-toolbar-search-row">
+      <TUIInput
+        v-model="keyword"
+        class="transcript-toolbar-search"
+        size="sm"
+        auto-focus
+        clearable
+        :placeholder="t('AITools.SearchPlaceholder')"
+        @keydown.esc="closeSearch"
+        @blur="handleSearchBlur"
       >
-        <IconSettings :size="16" />
-      </button>
+        <template #prefix>
+          <IconSearch :size="14" />
+        </template>
+      </TUIInput>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { IconCopy, IconSearch, IconSettings, TUIInput, TUIPopover, t } from '../../../base';
+import { computed, ref } from 'vue';
+import {
+  IconCopy,
+  IconSearch,
+  IconSettings,
+  TUIInput,
+  TUIPopover,
+  TUITooltip,
+  t,
+} from '../../../base';
+import { useASRState, useRoomAITranscriberState } from '../useASRState';
 
 defineProps<{
-  asrOn: boolean;
   mobile?: boolean;
   settingsPressed?: boolean;
 }>();
 
 const keyword = defineModel<string>('keyword', { required: true });
-const searchOpen = defineModel<boolean>('searchOpen', { required: true });
 
 const emit = defineEmits<{
-  'toggle-search': [];
-  'close-search': [];
+  'clear-search': [];
   'copy': [];
   'settings': [];
   'close-settings': [];
 }>();
 
-function onSettingsOpenChange(open: boolean) {
-  if (open) {
-    emit('settings');
+const { asrOn, asrStarted } = useASRState();
+const { realtimeMessageList } = useRoomAITranscriberState();
+
+const searchOpen = ref(false);
+
+const hasMessages = computed(() => realtimeMessageList.value.some(message => Boolean(message.sourceText)));
+
+const statusLabel = computed(() => {
+  if (asrOn.value) {
+    return t('AITools.Transcribing');
+  }
+  return t(asrStarted.value ? 'AITools.TranscriptionStopped' : 'AITools.TranscriptionNotStarted');
+});
+
+function closeSearch() {
+  searchOpen.value = false;
+  emit('clear-search');
+}
+
+function toggleSearch() {
+  if (searchOpen.value) {
+    closeSearch();
   } else {
-    emit('close-settings');
+    searchOpen.value = true;
+  }
+}
+
+function handleSearchBlur() {
+  if (!keyword.value.trim()) {
+    searchOpen.value = false;
   }
 }
 </script>
@@ -101,25 +161,34 @@ function onSettingsOpenChange(open: boolean) {
 @use '../../../base/styles/mixins' as *;
 
 .transcript-toolbar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  background: var(--rk-bg-surface);
+}
+
+.transcript-toolbar-mobile {
+  background: transparent;
+}
+
+.transcript-toolbar-bar {
   box-sizing: border-box;
   display: flex;
   flex: none;
   gap: 8px;
   align-items: center;
-  height: 46px;
-  padding: 0 10px 0 16px;
-  background: var(--rk-bg-surface);
+  min-height: 46px;
+  padding-inline: 16px 10px;
 }
 
-.transcript-toolbar-mobile {
-  height: 44px;
-  background: transparent;
+.transcript-toolbar-mobile .transcript-toolbar-bar {
+  min-height: 44px;
+  padding-inline-end: 8px;
 }
 
 .transcript-toolbar-status {
   display: inline-flex;
-  flex: 1;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
   min-width: 0;
   font-size: 12px;
@@ -127,25 +196,20 @@ function onSettingsOpenChange(open: boolean) {
   color: var(--rk-text-secondary);
 }
 
-.transcript-toolbar-mobile .transcript-toolbar-status {
-  font-size: var(--rk-fs-sm);
-  line-height: 16px;
-}
-
-.transcript-toolbar-status i {
+.transcript-toolbar-status-dot {
   flex: none;
-  width: 7px;
-  height: 7px;
-  background: var(--rk-danger);
+  width: 6px;
+  height: 6px;
+  background: var(--rk-text-tertiary);
   border-radius: 50%;
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--rk-danger) 55%, transparent);
-  animation: transcript-toolbar-pulse 2s ease-out infinite;
 }
 
-.transcript-toolbar-status.is-off i {
-  background: var(--rk-text-tertiary);
-  box-shadow: none;
-  animation: none;
+.transcript-toolbar-status.is-running .transcript-toolbar-status-dot {
+  background: var(--rk-danger);
+}
+
+.transcript-toolbar-status-label {
+  @include ellipsis;
 }
 
 .transcript-toolbar-actions {
@@ -153,6 +217,7 @@ function onSettingsOpenChange(open: boolean) {
   flex: none;
   gap: 4px;
   align-items: center;
+  margin-inline-start: auto;
 }
 
 .transcript-toolbar-mobile .transcript-toolbar-actions {
@@ -164,6 +229,11 @@ function onSettingsOpenChange(open: boolean) {
 
   color: var(--rk-text-secondary);
   border-radius: 8px;
+}
+
+.transcript-toolbar-action:disabled {
+  pointer-events: none;
+  opacity: var(--rk-disabled-opacity);
 }
 
 .transcript-toolbar-mobile .transcript-toolbar-action {
@@ -189,43 +259,26 @@ function onSettingsOpenChange(open: boolean) {
   background: transparent;
 }
 
-.transcript-toolbar-search {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 0;
-  height: 32px;
+.transcript-toolbar-search-row {
+  padding: 0 16px 8px;
+}
 
-  /* Without this the sm variant's 34px min-height wins over the 32px pill. */
+.transcript-toolbar-search {
+  height: 32px;
   min-height: 0;
+  font-size: var(--rk-fs-sm);
   border-radius: var(--rk-radius-pill);
 }
 
-/* Matches the design's `.rk-cap-search input { font-size: var(--fs-md) }`. */
-.transcript-toolbar-search :deep(.rk-input-field) {
-  font-size: var(--rk-fs-md);
-}
-
-.transcript-toolbar-mobile .transcript-toolbar-search :deep(.rk-input-field) {
-  font-size: var(--rk-fs-sm);
-}
-
-@keyframes transcript-toolbar-pulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--rk-danger) 55%, transparent);
-  }
-
-  70% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--rk-danger) 0%, transparent);
-  }
-
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--rk-danger) 0%, transparent);
+@media (prefers-reduced-motion: no-preference) {
+  .transcript-toolbar-status.is-running .transcript-toolbar-status-dot {
+    animation: transcript-toolbar-status-pulse 2.8s ease-in-out infinite;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .transcript-toolbar-status i {
-    animation: none;
+@keyframes transcript-toolbar-status-pulse {
+  50% {
+    opacity: 0.68;
   }
 }
 </style>

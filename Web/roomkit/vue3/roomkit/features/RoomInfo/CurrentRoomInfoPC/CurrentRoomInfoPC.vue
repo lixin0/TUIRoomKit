@@ -56,7 +56,7 @@
             </div>
           </div>
           <div class="room-info-card-host">
-            <TUIAvatar :src="owner?.avatarUrl" :alt="owner?.userName || owner?.userId" :size="22" />
+            <TUIAvatar :src="owner?.avatarURL" :alt="owner?.userName || owner?.userID" :size="22" />
             <div class="room-info-card-host-info">
               <div class="room-info-card-host-name" :title="ownerName">
                 {{ ownerName }}
@@ -70,7 +70,7 @@
             class="room-info-card-copy"
             :class="{ 'is-copied': copiedKeys.has('invitation') }"
             type="button"
-            :disabled="!roomId"
+            :disabled="!roomID"
             @click="copyInvitation"
           >
             <IconCheck
@@ -118,7 +118,7 @@ const props = defineProps<{
 
 const isOpen = ref(false);
 const {
-  roomId,
+  roomID,
   displayRoomName,
   owner,
   ownerName,
@@ -130,7 +130,7 @@ const {
 } = useMeetingInfo(toRef(props, 'shareLink'));
 const elapsedTime = useRoomElapsed();
 
-watch(roomId, () => {
+watch(roomID, () => {
   isOpen.value = false;
 });
 </script>

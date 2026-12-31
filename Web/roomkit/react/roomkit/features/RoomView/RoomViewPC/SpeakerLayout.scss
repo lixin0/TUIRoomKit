@@ -141,19 +141,26 @@
 
   .speaker-layout-list {
     flex-direction: column;
+    flex-shrink: 0;
+    align-items: flex-start;
 
     /* The strip fills the column height but the tiles stay pinned to the top */
     justify-content: flex-start;
     width: var(--speaker-list-width);
     height: 100%;
+    overflow: hidden;
     transition: width var(--speaker-strip-motion);
   }
 
   /* The inset lives on the scroller, not on the strip, so a speaking tile's halo has
-     somewhere to bleed before the scroller clips it. */
+     somewhere to bleed before the scroller clips it. Fixed width prevents tiles from
+     reflowing or shifting horizontally while the strip width animates. */
   .speaker-layout-list-content {
+    box-sizing: border-box;
     flex-wrap: wrap;
     place-content: flex-start;
+    width: var(--speaker-list-width);
+    max-width: none;
     padding: var(--speaker-list-padding);
     overflow-y: auto;
   }
@@ -164,7 +171,6 @@
 
     .speaker-layout-list {
       width: 0;
-      overflow: hidden;
     }
   }
 }

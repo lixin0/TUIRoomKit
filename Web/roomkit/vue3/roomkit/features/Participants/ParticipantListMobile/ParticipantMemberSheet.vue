@@ -34,7 +34,7 @@ import ParticipantActionSheet from './ParticipantActionSheet.vue';
 const props = defineProps<{
   open: boolean;
   /** Outlives the sheet, so the rename dialog opened from it still knows whom it renames. */
-  userId: string;
+  userID: string;
 }>();
 
 const emit = defineEmits<{
@@ -44,7 +44,7 @@ const emit = defineEmits<{
 const renameDialogOpen = ref(false);
 const newName = ref('');
 
-const participant = useJoinedParticipant(toRef(props, 'userId'));
+const participant = useJoinedParticipant(toRef(props, 'userID'));
 const { displayName, menuGroups } = useParticipantMenu(participant);
 const { runCommand, rename } = useParticipantActions();
 

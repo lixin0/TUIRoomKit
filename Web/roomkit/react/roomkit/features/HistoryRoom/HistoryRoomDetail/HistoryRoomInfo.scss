@@ -1,0 +1,139 @@
+@use '../../../base/styles/mixins' as mixins;
+@use '../../Summary/mixin' as *;
+@use '../mixin' as *;
+
+.history-room-info {
+  @include summary-column(14px);
+
+  min-width: 0;
+  padding: 20px 24px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 21px;
+  background: var(--rk-bg-surface);
+  border-radius: var(--rk-radius-lg);
+  container: meeting-info / inline-size;
+}
+
+.history-room-info.is-mobile {
+  gap: 12px;
+  padding: 16px;
+}
+
+.history-room-info.is-sheet {
+  gap: 14px;
+  padding: 12px 20px 32px;
+  border-radius: 0;
+}
+
+.history-room-info-heading {
+  @include summary-row(10px);
+
+  min-width: 0;
+
+  h1 {
+    @include mixins.ellipsis;
+
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+}
+
+.history-room-info-tag {
+  @include history-room-status-tag;
+}
+
+.history-room-info-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.history-room-info.is-mobile .history-room-info-list {
+  grid-template-columns: fit-content(30%) minmax(0, 1fr);
+  gap: 8px 12px;
+  line-height: 22px;
+}
+
+.history-room-info.is-mobile.is-sheet .history-room-info-list {
+  row-gap: 12px;
+}
+
+.history-room-info-row {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  min-height: 24px;
+
+  dt {
+    color: var(--rk-text-secondary);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.history-room-info.is-mobile .history-room-info-row {
+  display: contents;
+}
+
+.history-room-info-host,
+.history-room-info-people {
+  @include summary-row(8px);
+
+  min-width: 0;
+}
+
+.history-room-info-people,
+.history-room-info.is-mobile .history-room-info-host {
+  gap: 6px;
+}
+
+.history-room-info-duration,
+.history-room-info-count {
+  color: var(--rk-text-secondary);
+  white-space: nowrap;
+}
+
+.history-room-info-duration {
+  margin-inline-start: 4px;
+}
+
+.history-room-info.is-mobile .history-room-info-duration {
+  color: inherit;
+}
+
+.history-room-info-names {
+  @include mixins.ellipsis;
+}
+
+.history-room-info-count {
+  flex: none;
+}
+
+@media (width > 880px) {
+  .history-room-info.is-summary-only .history-room-info-list {
+    gap: 20px;
+  }
+
+  .history-room-info.is-summary-only .history-room-info-row:has(.history-room-info-date) {
+    align-items: baseline;
+  }
+
+  .history-room-info.is-summary-only .history-room-info-date {
+    display: block;
+    margin-bottom: 4px;
+  }
+}
+
+@container meeting-info (width < 480px) {
+  .history-room-info:not(.is-mobile) .history-room-info-row {
+    grid-template-columns: 72px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+}

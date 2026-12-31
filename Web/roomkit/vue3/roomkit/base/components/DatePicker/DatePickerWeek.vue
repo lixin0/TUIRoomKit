@@ -120,7 +120,7 @@ const titleParts = computed(() => {
 const monthTitle = computed(() => (
   props.formatMonth && titleParts.value.year && titleParts.value.month
     ? props.formatMonth(titleParts.value.year, titleParts.value.month)
-    : new Date(titleParts.value.year || todayKey.value.slice(0, 4), (titleParts.value.month || 1) - 1, 1)
+    : new Date(titleParts.value.year || Number(todayKey.value.slice(0, 4)), (titleParts.value.month || 1) - 1, 1)
       .toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 ));
 
@@ -131,7 +131,7 @@ function isSelectable(iso: string): boolean {
 function isMarked(iso: string): boolean {
   const marks = props.markedDays;
   if (!marks) return false;
-  return marks instanceof Set ? marks.has(iso) : marks.includes(iso);
+  return marks instanceof Set ? marks.has(iso) : (marks as readonly string[]).includes(iso);
 }
 
 function weekdayLabel(iso: string): string {

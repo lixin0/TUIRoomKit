@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import TUIRoomEngine from '@tencentcloud/tuiroom-engine-js';
+import TRTCCloud from 'trtc-cloud-js-sdk';
 import {
   DeviceStatus,
-  useDeviceState,
-  useRoomParticipantState,
-  useRoomState,
+  useDeviceStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import type { RoomParticipant } from 'tuikit-atomicx-react/room';
 import { i18n } from '../../base';
+import { atomicState } from '../../core/atomicState';
 import { readShareSlot, registerBoard, useScreenShare } from '../ScreenShare/useScreenShare';
 
 /** Omitted = the local host; set = follow that user's screen share. */
@@ -137,11 +138,6 @@ type SdkTrtc = {
   off(event: string, handler: SdkStateHandler | SdkPlayStateHandler): void;
 };
 
-type RoomEngineLike = {
-  getTRTCCloud(): { _trtc?: SdkTrtc } | null | undefined;
-  getRoomStoreManager?(): { call(command: string): Promise<unknown> } | null | undefined;
-};
-
 /**
  * board-host: a standalone board the local user publishes as its own share.
  * annotation-host: drawing on the local screen share.
@@ -158,13 +154,9 @@ const DEFAULT_BOARD_PROFILE = { width: 1920, height: 1080, frameRate: 15, bitrat
 const SDK_STATE_EVENTS = ['annotation-state-changed', 'whiteboard-state-changed'];
 const SDK_PLAY_STATE_EVENT = 'video-play-state-changed';
 
-function getEngine(): RoomEngineLike | null {
-  return (TUIRoomEngine.getInstance() as unknown as RoomEngineLike | null) ?? null;
-}
-
 /** trtc-cloud creates `_trtc` in its constructor and drops it on destroy, so read it per call. */
 function findTrtc(): SdkTrtc | null {
-  const trtc = getEngine()?.getTRTCCloud()?._trtc;
+  const trtc = TRTCCloud.getTRTCShareInstance({})._trtc as SdkTrtc | undefined;
   return trtc?.startWhiteboard ? trtc : null;
 }
 
@@ -194,8 +186,8 @@ function replayBoardWindows(): void {
 }
 
 /** A board publishes behind the engine's back; holding the token keeps anyone else from sharing. */
-async function callRoomStore(command: string): Promise<void> {
-  await getEngine()?.getRoomStoreManager?.()?.call(command);
+async function callRoomStore(api: 'RoomModule.requestScreenSharingToken' | 'RoomModule.releaseScreenSharingToken'): Promise<void> {
+  await atomicState.room.callExperimentalAPI(JSON.stringify({ api }));
 }
 
 interface WhiteboardSnapshot {
@@ -449,7 +441,7 @@ async function stopSession(): Promise<void> {
         try {
           await trtc.stopScreenShare();
         } finally {
-          await callRoomStore('roomStore.releaseScreenSharingToken');
+          await callRoomStore('RoomModule.releaseScreenSharingToken');
         }
       } else {
         // A stopped share took the annotation with it, so a failed stop leaves nothing behind.
@@ -468,17 +460,17 @@ async function stopSession(): Promise<void> {
 // The TRTC instance exists once a room is entered, which is always before a screen share.
 // Leaving ends whatever session is left, since this state outlives the room.
 let boundTrtc: SdkTrtc | null = null;
-let watchedRoomId: string | undefined;
+let watchedRoomID: string | undefined;
 /** Mounted `useWhiteboardState` readers; the room view keeps at least one while in a room. */
 let mountedCount = 0;
 
-function syncRoom(roomId: string | undefined): void {
-  if (roomId === watchedRoomId) {
+function syncRoom(roomID: string | undefined): void {
+  if (roomID === watchedRoomID) {
     return;
   }
-  const previousRoomId = watchedRoomId;
-  watchedRoomId = roomId;
-  const trtc = roomId ? findTrtc() : null;
+  const previousRoomID = watchedRoomID;
+  watchedRoomID = roomID;
+  const trtc = roomID ? findTrtc() : null;
   if (trtc !== boundTrtc) {
     SDK_STATE_EVENTS.forEach(event => boundTrtc?.off(event, onSdkState));
     SDK_STATE_EVENTS.forEach(event => trtc?.on(event, onSdkState));
@@ -487,7 +479,7 @@ function syncRoom(roomId: string | undefined): void {
     boundTrtc = trtc;
   }
   patch({ playingSharerId: '', windowState: null });
-  if (previousRoomId && !roomId) {
+  if (previousRoomID && !roomID) {
     interactive = true;
     patch({ opening: false });
     stopSession().catch((error: unknown) => {
@@ -527,12 +519,12 @@ async function startWhiteboard(option?: WhiteboardOption & { builtinToolbar?: bo
     patch({ opening: true, viewReady: false, holdsLocalShare: true });
     try {
       await runStart('board-host', async (trtc) => {
-        await callRoomStore('roomStore.requestScreenSharingToken');
+        await callRoomStore('RoomModule.requestScreenSharingToken');
         try {
           // The canvas is attached later through bindView, once the tile renders it.
           await trtc.startWhiteboard({ option: { ...sdkOption, profile } });
         } catch (error) {
-          await callRoomStore('roomStore.releaseScreenSharingToken').catch(() => {});
+          await callRoomStore('RoomModule.releaseScreenSharingToken').catch(() => {});
           throw error;
         }
       }, builtinToolbar, toolBarApps);
@@ -622,18 +614,18 @@ function useWhiteboardSnapshot(): WhiteboardSnapshot {
 
 export function useWhiteboardState() {
   const snapshot = useWhiteboardSnapshot();
-  const { screenStatus } = useDeviceState();
-  const { participantWithScreen } = useRoomParticipantState();
-  const { currentRoom } = useRoomState();
+  const { screenStatus } = useDeviceStore();
+  const { participantWithScreen } = useRoomParticipantStore();
+  const { currentRoom } = useRoomStore();
   // Keeps the share slot mirrored, and its share-ban rule running, for as long as the room shows.
   useScreenShare();
-  const roomId = currentRoom?.roomId;
+  const roomID = currentRoom?.roomID;
 
-  room.sharerId = participantWithScreen?.userId ?? '';
+  room.sharerId = participantWithScreen?.userID ?? '';
 
   useEffect(() => {
-    syncRoom(roomId);
-  }, [roomId]);
+    syncRoom(roomID);
+  }, [roomID]);
 
   useEffect(() => {
     mountedCount += 1;
@@ -653,7 +645,7 @@ export function useWhiteboardState() {
   // An annotation dies with the share it draws on, and stopScreenShare does not always relay
   // the SDK's end event, so the session follows the share itself.
   const sharing = snapshot.sessionKind === 'annotation-guest'
-    ? participantWithScreen?.userId === guestUserId
+    ? participantWithScreen?.userID === guestUserId
     : screenStatus === DeviceStatus.On;
   useEffect(() => {
     if (!sharing && isAnnotationKind(state.sessionKind) && !startPromise && !stopPromise) {
@@ -695,8 +687,8 @@ export function useWhiteboardViewBinding() {
  */
 export function useShareParticipants() {
   const { holdsLocalShare } = useWhiteboardSnapshot();
-  const { screenStatus } = useDeviceState();
-  const participantState = useRoomParticipantState();
+  const { screenStatus } = useDeviceStore();
+  const participantState = useRoomParticipantStore();
   const { localParticipant, participantList, participantWithScreen } = participantState;
   const faking = holdsLocalShare
     && screenStatus !== DeviceStatus.On
@@ -710,7 +702,7 @@ export function useShareParticipants() {
     const sharingLocal: RoomParticipant = { ...localParticipant, screenShareStatus: DeviceStatus.On };
     return {
       localParticipant: sharingLocal,
-      participantList: participantList.map(item => (item.userId === sharingLocal.userId ? sharingLocal : item)),
+      participantList: participantList.map(item => (item.userID === sharingLocal.userID ? sharingLocal : item)),
       participantWithScreen: participantWithScreen ?? sharingLocal,
     };
   }, [faking, localParticipant, participantList, participantWithScreen]);

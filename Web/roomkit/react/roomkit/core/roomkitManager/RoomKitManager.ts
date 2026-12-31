@@ -4,8 +4,8 @@ import { validateParameters } from './validation';
 import { createRoomSession } from './session/RoomSession';
 import { applyUIConfig } from './uiConfig';
 import type {
-  CoursewareItem,
   RoomKitContact,
+  CoursewareItem,
   RoomKitCreateOptions,
   RoomKitCredentials,
   RoomKitEvent,
@@ -64,18 +64,22 @@ export class RoomKitManager {
       previousCleanup,
       onExit: (exit) => {
         if ('reason' in exit) {
-          this.roomExitCallbacks.emit({ roomId: exit.roomId, reason: exit.reason });
+          this.roomExitCallbacks.emit({ roomID: exit.roomID, reason: exit.reason });
         }
         this[legacySessionListener]?.(exit);
       },
+    });
+    roomKitState.setCredentialsProvider(() => {
+      const { sdkAppID, userID, userSig } = this.credentials;
+      return { sdkAppID, userID, userSig };
     });
   }
 
   @validateParameters('getInstance')
   static getInstance(credentials: RoomKitCredentials): RoomKitManager {
     const current = this.instance;
-    const { sdkAppId, userId } = credentials;
-    if (current && current.credentials.sdkAppId === sdkAppId && current.credentials.userId === userId) {
+    const { sdkAppID, userID } = credentials;
+    if (current && current.credentials.sdkAppID === sdkAppID && current.credentials.userID === userID) {
       Object.assign(current.credentials, credentials);
       return current;
     }
@@ -109,22 +113,22 @@ export class RoomKitManager {
   }
 
   @validateParameters('createAndJoin')
-  createAndJoin(roomId: string, options: RoomKitCreateOptions): Promise<void> {
-    return this.roomSession.createAndJoin(roomId, options);
+  createAndJoin(roomID: string, options: RoomKitCreateOptions): Promise<void> {
+    return this.roomSession.createAndJoin(roomID, options);
   }
 
   @validateParameters('join')
-  join(roomId: string, options: RoomKitJoinOptions): Promise<void> {
-    return this.roomSession.join(roomId, options);
+  join(roomID: string, options: RoomKitJoinOptions): Promise<void> {
+    return this.roomSession.join(roomID, options);
   }
 
   /**
    * Signs in, then overlays the booking panel on `document.body`, prefilled with `defaultRoomName`,
-   * and books under `roomId`. Resolves once the panel is shown.
+   * and books under `roomID`. Resolves once the panel is shown.
    */
   @validateParameters('schedule')
-  schedule(roomId: string, options?: RoomKitScheduleOptions): Promise<void> {
-    return this.roomSession.schedule(roomId, options);
+  schedule(roomID: string, options?: RoomKitScheduleOptions): Promise<void> {
+    return this.roomSession.schedule(roomID, options);
   }
 
   @validateParameters('leave')

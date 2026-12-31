@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useRoomStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconChevron,
   IconClock,
@@ -88,7 +88,7 @@ const previewRef = ref<InstanceType<typeof DeviceDetectPreview> | null>(null);
 const rootRef = ref<HTMLElement | null>(null);
 const { orientation } = useOrientation(rootRef);
 const isLandscape = computed(() => orientation.value === Orientation.Landscape);
-const { currentRoom } = useRoomState();
+const { currentRoom } = useRoomStore();
 const { countdown, tagKey } = useTimeCountDown(() => props.scheduledStartTime ?? currentRoom.value?.scheduledStartTime);
 
 function toggleCamera(enabled: boolean) {

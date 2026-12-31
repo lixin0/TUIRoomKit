@@ -1,4 +1,5 @@
-import TUIRoomEngine from '@tencentcloud/tuiroom-engine-js';
+import { atomicState } from '../../atomicState';
+import { isElectron } from '../../../utils/environment';
 import { RoomKitScene } from '../types';
 
 const sceneEntryMetricKeys: Record<RoomKitScene, number> = {
@@ -6,26 +7,20 @@ const sceneEntryMetricKeys: Record<RoomKitScene, number> = {
   [RoomKitScene.education]: 192591,
 };
 
-let pendingMetricKeys: number[] | null = [];
+const electronSceneEntryMetricKeys: Record<RoomKitScene, number> = {
+  [RoomKitScene.conference]: 192592,
+  [RoomKitScene.education]: 192593,
+};
 
-function reportMetricCount(key: number): void {
+export async function reportSceneEntry(scene: RoomKitScene): Promise<void> {
   try {
-    TUIRoomEngine.callExperimentalAPI(JSON.stringify({ api: 'KeyMetricsStats', params: { key } }));
+    const key = (isElectron ? electronSceneEntryMetricKeys : sceneEntryMetricKeys)[scene];
+    const request = JSON.stringify({
+      api: 'LoginModule.keyMetricsStats',
+      params: { key },
+    });
+    await atomicState.room.callExperimentalAPI(request);
   } catch (error) {
     console.warn('Report count failed:', error);
-  }
-}
-
-TUIRoomEngine.once('ready', () => {
-  pendingMetricKeys?.forEach(reportMetricCount);
-  pendingMetricKeys = null;
-});
-
-export function reportSceneEntry(scene: RoomKitScene): void {
-  const key = sceneEntryMetricKeys[scene];
-  if (pendingMetricKeys) {
-    pendingMetricKeys.push(key);
-  } else {
-    reportMetricCount(key);
   }
 }

@@ -10,9 +10,9 @@
     >
       <div class="participant-view-overlay-avatar">
         <img
-          v-if="participant.avatarUrl"
+          v-if="participant.avatarURL"
           class="participant-view-overlay-avatar-img"
-          :src="participant.avatarUrl"
+          :src="participant.avatarURL"
           alt=""
           draggable="false"
         >

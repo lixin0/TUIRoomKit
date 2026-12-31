@@ -1,8 +1,8 @@
 import type { ShareLink } from '../../../core';
-import { useRoomState } from 'tuikit-atomicx-react/room';
+import { useRoomStore } from 'tuikit-atomicx-react/room';
 import { TUICopyButton, useCopyFeedback } from '../../../base';
 import { useI18n } from '../../../i18n';
-import { formatRoomId, resolveShareLink, useRoomIdentity } from './useRoomInfo';
+import { formatRoomID, resolveShareLink, useRoomIdentity } from './useRoomInfo';
 import './EduRoomInfoCard.scss';
 
 export interface EduRoomInfoCardProps {
@@ -27,10 +27,10 @@ interface EduRoomInfoRow {
 export function EduRoomInfoCard(props: EduRoomInfoCardProps) {
   const { roomName, plain = false } = props;
   const { t, language } = useI18n();
-  const { currentRoom } = useRoomState();
-  const { roomId, displayRoomName } = useRoomIdentity(roomName);
-  const shareLink = resolveShareLink(roomId, props.shareLink);
-  const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomId);
+  const { currentRoom } = useRoomStore();
+  const { roomID, displayRoomName } = useRoomIdentity(roomName);
+  const shareLink = resolveShareLink(roomID, props.shareLink);
+  const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomID);
 
   const scheduledStart = currentRoom?.scheduledStartTime;
   const scheduledEnd = currentRoom?.scheduledEndTime;
@@ -78,12 +78,12 @@ export function EduRoomInfoCard(props: EduRoomInfoCardProps) {
     { key: 'duration', label: t('Education.Info.Duration'), value: classDurationText },
     {
       key: 'id',
-      label: t('Education.Info.RoomId'),
-      value: formatRoomId(roomId),
+      label: t('Education.Info.RoomID'),
+      value: formatRoomID(roomID),
       copyTarget: {
-        text: roomId,
-        label: t('Education.Info.CopyRoomId'),
-        copiedLabel: t('Education.Info.RoomIdCopied'),
+        text: roomID,
+        label: t('Education.Info.CopyRoomID'),
+        copiedLabel: t('Education.Info.RoomIDCopied'),
       },
     },
     ...(shareLink

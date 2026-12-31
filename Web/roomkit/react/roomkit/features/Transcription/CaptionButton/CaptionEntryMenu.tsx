@@ -1,5 +1,4 @@
-import { IconInfo, TUIDropdownItem, TUIDropdownSeparator } from '../../../base';
-import { useI18n } from '../../../i18n';
+import { TUIDropdownItem, TUIDropdownSeparator } from '../../../base';
 import { useCaptionEntryMenu } from './useCaptionEntryMenu';
 import './CaptionEntryMenu.scss';
 
@@ -9,30 +8,21 @@ export interface CaptionEntryMenuProps {
 
 export function CaptionEntryMenu(props: CaptionEntryMenuProps) {
   const { transcriptOpen } = props;
-  const { t } = useI18n();
-  const { showWaitHint, items } = useCaptionEntryMenu(transcriptOpen, () => {});
+  const { items } = useCaptionEntryMenu(transcriptOpen, () => {});
 
   return (
-    <div className="asr-menu">
-      {showWaitHint && (
-        <div className="asr-menu-hint" role="note">
-          <IconInfo size={14} />
-          <span>{t('AITools.WaitHost')}</span>
-        </div>
-      )}
-      {showWaitHint && <TUIDropdownSeparator />}
+    <div className="caption-entry-menu">
       {items.map((item, index) => (
         item.divider
-          ? <TUIDropdownSeparator key={`divider-${index}`} />
+          ? <TUIDropdownSeparator key={`sep-${index}`} />
           : (
             <TUIDropdownItem
               key={item.command ?? `item-${index}`}
+              className="caption-entry-menu-item"
               command={item.command}
-              disabled={item.disabled}
-              className={item.checked ? 'is-on' : undefined}
             >
               {item.icon ? <item.icon size={14} /> : null}
-              <span>{item.label}</span>
+              <span className="caption-entry-menu-label">{item.label}</span>
             </TUIDropdownItem>
           )
       ))}

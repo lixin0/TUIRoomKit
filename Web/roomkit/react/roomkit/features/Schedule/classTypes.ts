@@ -6,15 +6,15 @@ export type ClassRole = 'teacher' | 'assistant' | 'student';
 export interface PreClassViewProps {
   className?: string;
   role: ClassRole;
-  resumeRoomId?: string;
-  onJoin: (roomId: string) => void;
+  resumeRoomID?: string;
+  onJoin: (roomID: string) => void;
   onLogout: () => void;
   onRoleChange?: (role: ClassRole) => void;
   onResumeDismiss?: () => void;
 }
 
 export interface ClassCourse {
-  roomId: string;
+  roomID: string;
   title: string;
   /** Seconds. */
   start: number;

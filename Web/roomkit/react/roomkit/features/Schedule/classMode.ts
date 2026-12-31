@@ -19,7 +19,6 @@ export const CLASS_MODES: Record<ClassMode, ClassModeConfig> = {
   small: {
     label: 'Preclass.ClassModeSmall',
     hint: 'Preclass.ClassModeSmallDesc',
-    maxMembers: 6,
     isAvailable: true,
   },
   large: {
@@ -30,5 +29,5 @@ export const CLASS_MODES: Record<ClassMode, ClassModeConfig> = {
 
 /** Legacy room ids follow the one-on-one flow. */
 export function getClassMode(room: RoomInfo): ClassMode {
-  return room.roomId?.startsWith('edu_small_') ? 'small' : 'oneOnOne';
+  return room.roomID?.startsWith('edu_small_') ? 'small' : 'oneOnOne';
 }

@@ -1,7 +1,7 @@
 import { useRoomKitState } from '../../../core/useRoomKitState';
 import { resolveShareLink } from '../../../features/RoomInfo/CurrentRoomInfoPC/useRoomInfo';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLoginState } from 'tuikit-atomicx-react/room';
+import { useLoginStore } from 'tuikit-atomicx-react/room';
 import {
   IconCheck,
   IconChevron,
@@ -54,20 +54,20 @@ type PanelPane = 'list' | 'book' | 'join';
 export interface PreClassViewPCProps {
   className?: string;
   role: ClassRole;
-  resumeRoomId?: string;
-  onJoin: (roomId: string) => void;
+  resumeRoomID?: string;
+  onJoin: (roomID: string) => void;
   onLogout: () => void;
   onRoleChange?: (role: ClassRole) => void;
   onResumeDismiss?: () => void;
 }
 
-export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, onLogout, onRoleChange, onResumeDismiss }: PreClassViewPCProps) {
+export default function PreClassViewPC({ className, role, resumeRoomID, onJoin, onLogout, onRoleChange, onResumeDismiss }: PreClassViewPCProps) {
   const { t } = useI18n();
   const config = useRoomKitState();
-  const shareLinkOf = (roomId: string) => resolveShareLink(roomId, config.shareLink);
-  const { loginUserInfo } = useLoginState();
-  const userName = loginUserInfo?.userName || loginUserInfo?.userId || '';
-  const avatarUrl = loginUserInfo?.avatarUrl || '';
+  const shareLinkOf = (roomID: string) => resolveShareLink(roomID, config.shareLink);
+  const { loginUserInfo } = useLoginStore();
+  const userName = loginUserInfo?.nickname || loginUserInfo?.userID || '';
+  const avatarUrl = loginUserInfo?.avatarURL || '';
   const isTeacher = role === 'teacher';
 
   const { now, courses, isLoaded, fetchAttendees, book, update, cancel } = useClassSchedule();
@@ -164,14 +164,14 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
     setBookSeedDateKey(undefined);
   }, [isTeacher]);
 
-  function attendeesOf(roomId: string) {
-    return attendeeCache[roomId];
+  function attendeesOf(roomID: string) {
+    return attendeeCache[roomID];
   }
 
-  function loadAttendees(roomId: string, force = false) {
-    if (!roomId || (!force && attendeeCache[roomId])) return Promise.resolve();
-    return fetchAttendees(roomId).then((list) => {
-      setAttendeeCache(current => ({ ...current, [roomId]: list }));
+  function loadAttendees(roomID: string, force = false) {
+    if (!roomID || (!force && attendeeCache[roomID])) return Promise.resolve();
+    return fetchAttendees(roomID).then((list) => {
+      setAttendeeCache(current => ({ ...current, [roomID]: list }));
     }).catch((error) => {
       console.error('[PreClassView] Failed to load class members:', error);
     });
@@ -198,13 +198,13 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
     setSubmitting(true);
     void (async () => {
       try {
-        const outcome = editing ? await update(editing.roomId, input) : await book(input);
+        const outcome = editing ? await update(editing.roomID, input) : await book(input);
         if ('failure' in outcome) {
           TUIToast.error(t(editing ? 'Preclass.UpdateFailed' : 'Preclass.BookFailed'));
           return;
         }
         TUIToast.success(t(editing ? 'Preclass.Updated' : 'Preclass.BookedToast'));
-        setAttendeeCache(current => ({ ...current, [outcome.roomId]: input.attendees }));
+        setAttendeeCache(current => ({ ...current, [outcome.roomID]: input.attendees }));
         showListPane();
         selectDay(new Date(input.start * 1000));
       } finally {
@@ -219,7 +219,7 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
     setBookSeedDateKey(undefined);
     setFormKey(current => current + 1);
     setPane('book');
-    loadAttendees(course.roomId, true);
+    loadAttendees(course.roomID, true);
   }
 
   /* ── Detail / cancel ──────────────────────────────────────────────────── */
@@ -231,14 +231,14 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
   const [isCancelling, setCancelling] = useState(false);
   const isCancellingRef = useRef(false);
 
-  function findCourseByRoomId(roomId: string) {
-    return courses.find(course => course.roomId === roomId);
+  function findCourseByRoomID(roomID: string) {
+    return courses.find(course => course.roomID === roomID);
   }
 
   function openDetail(course: ClassCourse) {
     setDetailCourse(course);
     setDetailOpen(true);
-    loadAttendees(course.roomId);
+    loadAttendees(course.roomID);
   }
 
   function handleMore(course: ClassCourse, command: CourseMoreCommand) {
@@ -254,7 +254,7 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
     if (!cancelCourse || isCancellingRef.current) return;
     isCancellingRef.current = true;
     setCancelling(true);
-    cancel(cancelCourse.roomId).then(() => {
+    cancel(cancelCourse.roomID).then(() => {
       setCancelOpen(false);
       setCancelCourse(undefined);
       TUIToast.success(t('Preclass.Cancelled'));
@@ -276,15 +276,15 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
   /** Scheduled ids carry a scene prefix; a bare number still matches those rows. */
   function resolveJoinRoom(digits: string): string {
     if (!digits) return '';
-    if (findCourseByRoomId(digits)) return digits;
+    if (findCourseByRoomID(digits)) return digits;
     return ['', 'edu_1v1_', 'edu_small_']
-      .map(prefix => findCourseByRoomId(`${prefix}${digits}`))
-      .find(Boolean)?.roomId ?? digits;
+      .map(prefix => findCourseByRoomID(`${prefix}${digits}`))
+      .find(Boolean)?.roomID ?? digits;
   }
 
   const joinFoundLabel = (() => {
     if (!joinDigits) return '';
-    const course = findCourseByRoomId(resolveJoinRoom(joinDigits));
+    const course = findCourseByRoomID(resolveJoinRoom(joinDigits));
     if (!course) return '';
     return [course.title, t(course.status === 'live' ? 'Preclass.StatusLive' : 'Preclass.StatusIdle')]
       .filter(Boolean)
@@ -301,7 +301,7 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
   function submitJoin() {
     const digits = joinDigits;
     if (!digits) {
-      setJoinErrorKey('Preclass.RoomIdRequired');
+      setJoinErrorKey('Preclass.RoomIDRequired');
       return;
     }
     enterClass(resolveJoinRoom(digits));
@@ -311,8 +311,8 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
 
   /* ── Enter flow: join first; the room opens the device check ───────────── */
 
-  function enterClass(roomId: string) {
-    onJoin(roomId);
+  function enterClass(roomID: string) {
+    onJoin(roomID);
   }
 
   return (
@@ -320,7 +320,7 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
       <div className="preclass-view">
         <Topbar
           userName={userName}
-          userId={loginUserInfo?.userId}
+          userID={loginUserInfo?.userID}
           avatarUrl={avatarUrl}
           onLogout={onLogout}
           actions={(
@@ -338,11 +338,11 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
             />
           )}
         />
-        {resumeRoomId && (
+        {resumeRoomID && (
           <ResumeBanner
-            roomId={resumeRoomId}
-            course={findCourseByRoomId(resumeRoomId)}
-            onBack={() => enterClass(resumeRoomId)}
+            roomID={resumeRoomID}
+            course={findCourseByRoomID(resumeRoomID)}
+            onBack={() => enterClass(resumeRoomID)}
             onDismiss={() => onResumeDismiss?.()}
           />
         )}
@@ -475,7 +475,7 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
                       contactList={config.contactList}
                       key={formKey}
                       course={editingCourse}
-                      attendees={editingCourse ? attendeesOf(editingCourse.roomId) : undefined}
+                      attendees={editingCourse ? attendeesOf(editingCourse.roomID) : undefined}
                       defaultTitle={t('Classroom.DefaultName', { name: userName })}
                       defaultDateKey={bookSeedDateKey}
                       submitting={isSubmitting}
@@ -496,7 +496,7 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
                   >
                     <div className="preclass-join-room">
                       <label className="preclass-join-label" htmlFor="preclass-join-input">
-                        {t('Preclass.RoomId')}
+                        {t('Preclass.RoomID')}
                       </label>
                       <div className="preclass-join-box">
                         <input
@@ -506,7 +506,7 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
                           inputMode="numeric"
                           maxLength={JOIN_MAX_DIGITS + 2}
                           autoComplete="off"
-                          placeholder={t('Preclass.RoomIdPlaceholder')}
+                          placeholder={t('Preclass.RoomIDPlaceholder')}
                           value={joinInput}
                           onChange={event => onJoinInput(event.target.value)}
                         />
@@ -514,7 +514,7 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
                           <button
                             type="button"
                             className="preclass-join-clear"
-                            aria-label={t('Preclass.RoomIdRequired')}
+                            aria-label={t('Preclass.RoomIDRequired')}
                             onClick={() => {
                               setJoinInput('');
                               setJoinErrorKey('');
@@ -543,8 +543,8 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
         <CourseDetailDialog
           open={isDetailOpen}
           course={detailCourse}
-          link={detailCourse ? shareLinkOf(detailCourse.roomId) : ''}
-          attendees={detailCourse ? attendeesOf(detailCourse.roomId) ?? [] : []}
+          link={detailCourse ? shareLinkOf(detailCourse.roomID) : ''}
+          attendees={detailCourse ? attendeesOf(detailCourse.roomID) ?? [] : []}
           onJoin={enterClass}
           onUpdateOpen={setDetailOpen}
         />

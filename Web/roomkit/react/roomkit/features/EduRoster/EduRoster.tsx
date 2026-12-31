@@ -12,9 +12,10 @@ import {
   TUISwitch,
   useI18n,
 } from '../../base';
-import { useRoomParticipantState, useRoomState } from 'tuikit-atomicx-react/room';
+import { useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import type { RoomParticipant, RoomUser } from 'tuikit-atomicx-react/room';
 import { readTrophyCount } from '../EduTools/Trophy/trophyActions';
+import type { EduSmallClassStage } from '../EduTools/useEduSmallClassStage';
 import {
   matchesParticipantQuery,
   participantDisplayName,
@@ -45,6 +46,7 @@ import './EduRoster.global.scss';
 export interface EduRosterProps {
   open: boolean;
   showMuteAll?: boolean;
+  stage?: EduSmallClassStage;
   onUpdateOpen?: (open: boolean) => void;
 }
 
@@ -54,7 +56,7 @@ type EduRosterSortKey = 'name' | 'trophy';
 const INVALID_USER_ID = /#|not[_-]?found/i;
 
 export function EduRoster(props: EduRosterProps) {
-  const { open, onUpdateOpen } = props;
+  const { open, stage, onUpdateOpen } = props;
   const { t, language } = useI18n();
 
   function onOpenChange(next: boolean): void {
@@ -62,18 +64,18 @@ export function EduRoster(props: EduRosterProps) {
   }
 
   useParticipantAutoLoad();
-  const { currentRoom, getScheduledAttendees } = useRoomState();
+  const { currentRoom, getScheduledAttendees } = useRoomStore();
   const loadAttendees = useRef(getScheduledAttendees);
   loadAttendees.current = getScheduledAttendees;
   const [scheduledAttendees, setScheduledAttendees] = useState<RoomUser[]>([]);
-  const loadedRoomId = useRef('');
-  const roomId = currentRoom?.roomId ?? '';
+  const loadedRoomID = useRef('');
+  const roomID = currentRoom?.roomID ?? '';
 
   useEffect(() => {
-    if (!open || !roomId) return undefined;
+    if (!open || !roomID) return undefined;
     let cancelled = false;
-    if (loadedRoomId.current !== roomId) {
-      loadedRoomId.current = roomId;
+    if (loadedRoomID.current !== roomID) {
+      loadedRoomID.current = roomID;
       setScheduledAttendees([]);
     }
     const collected: RoomUser[] = [];
@@ -83,7 +85,7 @@ export function EduRoster(props: EduRosterProps) {
         do {
           // The next page cursor comes back from this request, so the pages cannot run together.
           // eslint-disable-next-line no-await-in-loop
-          const page = await loadAttendees.current({ roomId, cursor });
+          const page = await loadAttendees.current({ roomID, cursor });
           if (cancelled) return;
           collected.push(...page.attendees);
           cursor = page.cursor;
@@ -97,22 +99,16 @@ export function EduRoster(props: EduRosterProps) {
     return () => {
       cancelled = true;
     };
-  }, [open, roomId]);
-  const { localParticipant, participantList } = useRoomParticipantState();
+  }, [open, roomID]);
+  const { localParticipant, participantList } = useRoomParticipantStore();
   const { isLocal, isRoomOwner, canManageMembers } = useParticipantPermission();
   const { microphoneControl } = useRoomControls();
   const { toggleAllMicrophone } = useRoomControlActions({ education: true });
 
-  /** In the 1v1 classroom the room owner is the teacher. */
-  const viewerIsTeacher = isRoomOwner;
-
-  /**
-   * 1v1 columns from ClassRoster-edu: whiteboard auth, then devices and trophy.
-   * Mute and remove stay on the teacher view.
-   */
-  const columns: EduRosterColumnKey[] = viewerIsTeacher
-    ? ['board', 'mic', 'cam', 'trophy', 'mute', 'kick']
+  const baseColumns: EduRosterColumnKey[] = stage
+    ? ['on-stage', 'board', 'mic', 'cam', 'hand-up', 'trophy']
     : ['board', 'mic', 'cam', 'trophy'];
+  const columns: EduRosterColumnKey[] = isRoomOwner ? [...baseColumns, 'mute', 'kick'] : baseColumns;
 
   // Search and sorting, driven by the header carets.
   const [searchKeyword, setSearchKeyword] = useState('');
@@ -136,9 +132,9 @@ export function EduRoster(props: EduRosterProps) {
   }
 
   /** The room owner (teacher) is pinned on top; students follow below. */
-  const teacherId = currentRoom?.roomOwner?.userId ?? '';
+  const teacherId = currentRoom?.roomOwner?.userID ?? '';
   const members = useMemo(() => {
-    const others = participantList.filter(item => item.userId !== localParticipant?.userId);
+    const others = participantList.filter(item => item.userID !== localParticipant?.userID);
     return localParticipant ? [localParticipant, ...others] : others;
   }, [localParticipant, participantList]);
 
@@ -157,9 +153,9 @@ export function EduRoster(props: EduRosterProps) {
     const isSelf = isLocal(participant);
     return {
       participant,
-      userId: participant.userId,
+      userID: participant.userID,
       name: participantDisplayName(participant),
-      avatarUrl: participant.avatarUrl || '',
+      avatarUrl: participant.avatarURL || '',
       isSelf,
       isTeacher,
       isOffline: false,
@@ -167,21 +163,21 @@ export function EduRoster(props: EduRosterProps) {
     };
   };
   /** Booked students still outside the room. Joining removes them from this list. */
-  const presentIds = new Set(members.map(item => item.userId));
+  const presentIds = new Set(members.map(item => item.userID));
   const seenAbsentIds = new Set<string>();
   const absentMembers = scheduledAttendees.flatMap((user) => {
-    const userId = user.userId.trim();
-    if (!userId || seenAbsentIds.has(userId) || presentIds.has(userId) || userId === teacherId) return [];
-    if (INVALID_USER_ID.test(userId)) return [];
-    seenAbsentIds.add(userId);
+    const userID = user.userID.trim();
+    if (!userID || seenAbsentIds.has(userID) || presentIds.has(userID) || userID === teacherId) return [];
+    if (INVALID_USER_ID.test(userID)) return [];
+    seenAbsentIds.add(userID);
     return [{
-      userId,
-      name: (user.userName || userId).trim() || userId,
-      avatarUrl: user.avatarUrl || '',
+      userID,
+      name: (user.userName || userID).trim() || userID,
+      avatarUrl: user.avatarURL || '',
     }];
   });
   const studentRows = members
-    .filter(item => item.userId !== teacherId)
+    .filter(item => item.userID !== teacherId)
     .filter(participant => matchesParticipantQuery(participant, searchKeyword))
     .sort(compareMembers)
     .map(participant => toRow(participant));
@@ -191,14 +187,14 @@ export function EduRoster(props: EduRosterProps) {
     .filter((member) => {
       const keyword = searchKeyword.trim().toLowerCase();
       if (!keyword) return true;
-      return member.name.toLowerCase().includes(keyword) || member.userId.toLowerCase().includes(keyword);
+      return member.name.toLowerCase().includes(keyword) || member.userID.toLowerCase().includes(keyword);
     })
     .sort((left, right) => {
       const result = left.name.localeCompare(right.name, 'zh');
       return sortAsc ? result : -result;
     })
     .map((member): EduRosterRowData => ({
-      userId: member.userId,
+      userID: member.userID,
       name: member.name,
       avatarUrl: member.avatarUrl,
       isSelf: false,
@@ -207,7 +203,7 @@ export function EduRoster(props: EduRosterProps) {
       trophyCount: 0,
     }));
   // The teacher stays pinned first and is exempt from the column sorting.
-  const teacherParticipant = members.find(item => item.userId === teacherId);
+  const teacherParticipant = members.find(item => item.userID === teacherId);
   const teacherRows = teacherParticipant && matchesParticipantQuery(teacherParticipant, searchKeyword)
     ? [toRow(teacherParticipant, true)]
     : [];
@@ -238,12 +234,16 @@ export function EduRoster(props: EduRosterProps) {
 
   /** Footer: the room owner record carries name and avatar. */
   const teacher = {
-    name: currentRoom?.roomOwner?.userName || currentRoom?.roomOwner?.userId || '',
-    avatarUrl: currentRoom?.roomOwner?.avatarUrl || '',
+    name: currentRoom?.roomOwner?.userName || currentRoom?.roomOwner?.userID || '',
+    avatarUrl: currentRoom?.roomOwner?.avatarURL || '',
   };
 
   function columnLabel(column: EduRosterColumnKey): string {
     switch (column) {
+      case 'on-stage':
+        return t('Education.Roster.Stage');
+      case 'hand-up':
+        return t('Education.Roster.Hand');
       case 'mic':
         return t('Education.Roster.Microphone');
       case 'cam':
@@ -307,6 +307,7 @@ export function EduRoster(props: EduRosterProps) {
             className="edu-roster-search"
             size="sm"
             placeholder={t('Education.Roster.Search')}
+            maxlength={32}
             clearable
             onUpdateModelValue={value => setSearchKeyword(String(value ?? ''))}
             prefixSlot={<IconSearch size={13} />}
@@ -389,10 +390,11 @@ export function EduRoster(props: EduRosterProps) {
           >
             {rows.map(row => (
               <EduRosterRow
-                key={row.userId}
+                key={row.userID}
                 row={row}
                 columns={columns}
-                viewerIsTeacher={viewerIsTeacher}
+                isTeacher={isRoomOwner}
+                stage={stage}
               />
             ))}
           </TUIList>

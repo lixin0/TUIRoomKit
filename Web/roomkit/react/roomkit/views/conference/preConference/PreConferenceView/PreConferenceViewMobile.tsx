@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import TUIRoomEngine from '@tencentcloud/tuiroom-engine-js';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import {
   DeviceError,
   DeviceType,
   MirrorType,
-  useDeviceState,
-  useLoginState,
+  useDeviceStore,
+  useLoginStore,
 } from 'tuikit-atomicx-react/room';
 import {
   IconCam,
   IconCamOff,
+  IconChevron,
   IconFlipCamera,
   IconHash,
   IconLogin,
@@ -26,10 +26,14 @@ import {
   useI18n,
 } from '../../../../base';
 import MicLevelIcon from '../../../../features/Device/MicButton/MicLevelIcon';
+import HistoryRoomDetailMobile from '../../../../features/HistoryRoom/HistoryRoomDetail/HistoryRoomDetailMobile';
+import type { HistoryRoomDetailMobileHandle } from '../../../../features/HistoryRoom/HistoryRoomDetail/HistoryRoomDetailMobile';
 import MeetingDetailMobile from '../../../../features/Schedule/ScheduledListMobile/MeetingDetailMobile';
 import ProfileUserId from './ProfileUserId';
 import ScheduledListMobile from '../../../../features/Schedule/ScheduledListMobile/ScheduledListMobile';
+import SummaryNotice from '../../../../features/Summary/Summary/SummaryNotice';
 import { useDeviceFault } from '../../../../features/Device/useDeviceFault';
+import { useSummaryState } from '../../../../features/Summary/useSummaryState';
 import './PreConferenceViewMobile.scss';
 
 const MIC_TEST_INTERVAL = 200;
@@ -39,11 +43,11 @@ const DETAIL_MS = 320;
 export interface PreConferenceViewMobileProps {
   className?: string;
   /** Prefills the join input and opens it, for example from an invite link. */
-  defaultRoomId?: string;
+  defaultRoomID?: string;
   /** Shows the return-to-meeting prompt for this room. */
-  resumeRoomId?: string;
+  resumeRoomID?: string;
   onCreate?: () => void;
-  onJoin?: (roomId: string, password?: string) => void;
+  onJoin?: (roomID: string, password?: string) => void;
   onLogout?: () => void;
   onResumeDismiss?: () => void;
 }
@@ -110,21 +114,22 @@ function DetailLayer(props: { open: boolean; children: ReactNode }) {
 export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
   const {
     className,
-    defaultRoomId,
-    resumeRoomId,
+    defaultRoomID,
+    resumeRoomID,
     onCreate,
     onJoin,
     onLogout,
     onResumeDismiss,
   } = props;
   const { t } = useI18n();
-  const { loginUserInfo } = useLoginState();
-  const displayUserName = loginUserInfo?.userName || loginUserInfo?.userId || '';
-  const displayAvatarUrl = loginUserInfo?.avatarUrl || '';
+  const { loginUserInfo } = useLoginStore();
+  const { summaryRecord, summaryView } = useSummaryState();
+  const displayUserName = loginUserInfo?.nickname || loginUserInfo?.userID || '';
+  const displayAvatarUrl = loginUserInfo?.avatarURL || '';
 
-  const showRefreshReturn = Boolean(resumeRoomId);
-  const [roomInput, setRoomInput] = useState(defaultRoomId || '');
-  const [joinOpen, setJoinOpen] = useState(Boolean(defaultRoomId));
+  const showRefreshReturn = Boolean(resumeRoomID);
+  const [roomInput, setRoomInput] = useState(defaultRoomID || '');
+  const [joinOpen, setJoinOpen] = useState(Boolean(defaultRoomID));
 
   function dismissRefreshReturn() {
     setRoomInput('');
@@ -132,10 +137,10 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
     onResumeDismiss?.();
   }
 
+  const [isCameraTestLoading, setIsCameraTestLoading] = useState(false);
   const {
     isMicrophoneTesting,
     isCameraTesting,
-    isCameraTestLoading,
     isFrontCamera,
     localMirrorType,
     microphoneLastError,
@@ -148,7 +153,7 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
     stopCameraTest,
     switchCamera,
     switchMirror,
-  } = useDeviceState();
+  } = useDeviceStore();
   const { handleDeviceError, clearDeviceFault, microphoneFault, cameraFault } = useDeviceFault();
 
   const hasMicrophoneError = microphoneLastError !== DeviceError.NoError || !!microphoneFault;
@@ -162,11 +167,15 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
   const [cameraStarting, setCameraStarting] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
-  const [detailRoomId, setDetailRoomId] = useState('');
+  const [detailRoomID, setDetailRoomID] = useState('');
+  const [historyRoomOpen, setHistoryRoomOpen] = useState(false);
+  const historyRoomDetailRef = useRef<HistoryRoomDetailMobileHandle | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const joinExpandRef = useRef<HTMLDivElement | null>(null);
   const joinFocusTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const showVideo = isCameraTesting || cameraStarting;
+  const historyRoomOpenRef = useRef(historyRoomOpen);
+  historyRoomOpenRef.current = historyRoomOpen;
 
   useEffect(() => {
     if (isCameraTesting) {
@@ -176,7 +185,7 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
 
   useEffect(() => {
     function onKeydown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !historyRoomOpenRef.current && !historyRoomDetailRef.current?.isActive) {
         setProfileOpen(false);
         setDetailOpen(false);
       }
@@ -184,10 +193,8 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
     document.addEventListener('keydown', onKeydown);
     getMicrophoneList().catch(() => {});
     getCameraList().catch(() => {});
-    TUIRoomEngine.once('ready', () => {
-      startCameraPreview().catch(() => {});
-      startMicrophonePreview().catch(() => {});
-    });
+    startCameraPreview().catch(() => {});
+    startMicrophonePreview().catch(() => {});
     return () => {
       document.removeEventListener('keydown', onKeydown);
       clearTimeout(joinFocusTimerRef.current);
@@ -216,7 +223,12 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
         setCameraStarting(false);
         return;
       }
-      await startCameraTest({ view: previewRef.current });
+      setIsCameraTestLoading(true);
+      try {
+        await startCameraTest({ view: previewRef.current });
+      } finally {
+        setIsCameraTestLoading(false);
+      }
       clearDeviceFault(DeviceType.Camera);
     } catch (error) {
       setCameraStarting(false);
@@ -248,7 +260,7 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
     // Vue re-reads isFrontCamera after the switch inside the await; the captured
     // pre-switch value is the stable equivalent here.
     const wasFront = isFrontCamera;
-    await switchCamera({ isFrontCamera: !wasFront });
+    await switchCamera(!wasFront ? 'camera_front' : 'camera_back');
     if (!wasFront) {
       await switchMirror({ mirror: frontCameraMirrorRef.current });
       return;
@@ -271,26 +283,40 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
     }
   }
 
-  function onRoomId(value: string | number | null) {
+  function onRoomID(value: string | number | null) {
     setRoomInput(String(value ?? ''));
   }
 
   function submitJoin() {
     const id = String(roomInput ?? '').trim();
     if (!id) {
-      TUIToast.info(t('Preconference.EmptyRoomId'));
+      TUIToast.info(t('Preconference.EmptyRoomID'));
       return;
     }
     if (!/^\d+$/.test(id)) {
-      TUIToast.info(t('Preconference.InvalidRoomId'));
+      TUIToast.info(t('Preconference.InvalidRoomID'));
       return;
     }
     onJoin?.(id);
   }
 
   function openDetail(id: string) {
-    setDetailRoomId(id);
+    historyRoomDetailRef.current?.close();
+    setDetailRoomID(id);
     setDetailOpen(true);
+  }
+
+  function openHistoryRoom() {
+    setDetailOpen(false);
+    setHistoryRoomOpen(true);
+  }
+
+  function openSummaryHistoryRoom() {
+    const recordId = summaryRecord?.id;
+    if (recordId) {
+      setDetailOpen(false);
+      historyRoomDetailRef.current?.openDetail(recordId);
+    }
   }
 
   function onProfileKeydown(event: ReactKeyboardEvent<HTMLDivElement>) {
@@ -311,6 +337,7 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
       closable: false,
     });
     if (confirmed) {
+      historyRoomDetailRef.current?.close();
       onLogout?.();
     }
   }
@@ -437,7 +464,7 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
                   <button
                     type="button"
                     className="pre-return-btn is-primary"
-                    onClick={() => onJoin?.(resumeRoomId!)}
+                    onClick={() => onJoin?.(resumeRoomID!)}
                   >
                     {t('RefreshReturn.Confirm')}
                   </button>
@@ -494,11 +521,11 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
             className="pre-join-input"
             type="number"
             size="lg"
-            maxlength={6}
+            maxlength={9}
             modelValue={roomInput}
-            placeholder={t('Preconference.RoomIdPlaceholder')}
-            aria-label={t('Preconference.RoomIdLabel')}
-            onUpdateModelValue={onRoomId}
+            placeholder={t('Preconference.RoomIDPlaceholder')}
+            aria-label={t('Preconference.RoomIDLabel')}
+            onUpdateModelValue={onRoomID}
             onEnter={submitJoin}
             prefixSlot={<IconHash size={14} />}
           />
@@ -513,7 +540,15 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
 
         <section className="recent">
           <div className="recent-label">
-            {t('Preconference.RecentMeetings')}
+            <span>{t('Preconference.RecentMeetings')}</span>
+            <button
+              type="button"
+              className="recent-history-room-btn"
+              onClick={openHistoryRoom}
+            >
+              <span>{t('HistoryRoom.Title')}</span>
+              <IconChevron className="recent-history-room-chevron" size={14} />
+            </button>
           </div>
           <ScheduledListMobile onJoin={onJoin} onDetail={openDetail} />
         </section>
@@ -521,17 +556,23 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
 
       <DetailLayer open={detailOpen}>
         <MeetingDetailMobile
-          roomId={detailRoomId}
+          roomID={detailRoomID}
           onBack={() => setDetailOpen(false)}
           onJoin={onJoin}
           onCancelled={() => setDetailOpen(false)}
         />
       </DetailLayer>
 
+      <HistoryRoomDetailMobile
+        ref={historyRoomDetailRef}
+        open={historyRoomOpen}
+        onUpdateOpen={setHistoryRoomOpen}
+      />
+
       <TUIPopup open={profileOpen} height="auto" onUpdateOpen={setProfileOpen}>
         <div className="profile-sheet-body">
-          {loginUserInfo?.userId && (
-            <ProfileUserId className="profile-sheet-uid" userId={loginUserInfo.userId} size="lg" />
+          {loginUserInfo?.userID && (
+            <ProfileUserId className="profile-sheet-uid" userID={loginUserInfo.userID} size="lg" />
           )}
           <button
             type="button"
@@ -544,6 +585,9 @@ export function PreConferenceViewMobile(props: PreConferenceViewMobileProps) {
           </button>
         </div>
       </TUIPopup>
+      {summaryRecord && summaryView === 'notice' ? (
+        <SummaryNotice onView={openSummaryHistoryRoom} />
+      ) : null}
     </div>
   );
 }

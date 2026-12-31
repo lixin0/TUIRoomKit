@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useDeviceState, useRoomState } from 'tuikit-atomicx-react/room';
+import { useDeviceStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import { IconChevron, IconClock, IconInfo, useI18n } from '../../../base';
 import DeviceDetectPreview from './DeviceDetectPreview';
 import type { DeviceDetectPreviewHandle } from './DeviceDetectPreview';
@@ -36,8 +36,8 @@ export default function DeviceDetectPC({ isStudent, isEntering, scheduledStartTi
   const { t } = useI18n();
   const [tab, setTab] = useState<EffectTab>('device');
   const previewRef = useRef<DeviceDetectPreviewHandle | null>(null);
-  const { isCameraTesting } = useDeviceState();
-  const { currentRoom } = useRoomState();
+  const { isCameraTesting } = useDeviceStore();
+  const { currentRoom } = useRoomStore();
   const { countdown, tagKey } = useTimeCountDown(() => scheduledStartTime ?? currentRoom?.scheduledStartTime);
 
   function toggleCamera(enabled: boolean) {

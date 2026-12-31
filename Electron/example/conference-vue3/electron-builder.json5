@@ -1,0 +1,44 @@
+/**
+ * @see https://www.electron.build/configuration/configuration
+ * `files` are relative to `directories.app`, not to this config file.
+ */
+{
+  appId: 'com.tencent.trtc.roomkit.conference.next',
+  productName: 'RoomKit Conference',
+  directories: {
+    output: 'release/${version}',
+    buildResources: 'build',
+  },
+  // The project root is the app root: production node_modules (the roomkit package,
+  // declared in `dependencies`) are collected automatically alongside these files.
+  files: ['package.json', 'main/**', 'renderer/**'],
+  asar: true,
+  npmRebuild: false,
+  artifactName: 'RoomKit-Conference-${os}-${arch}.${ext}',
+  mac: {
+    icon: 'build/icon.icns',
+    category: 'public.app-category.business',
+    target: [{ target: 'dmg', arch: ['x64', 'arm64'] }],
+    hardenedRuntime: true,
+    gatekeeperAssess: false,
+    entitlements: 'build/entitlements.mac.plist',
+    entitlementsInherit: 'build/entitlements.mac.plist',
+    extendInfo: {
+      NSCameraUsageDescription: 'RoomKit Conference needs camera access for video in meetings.',
+      NSMicrophoneUsageDescription: 'RoomKit Conference needs microphone access for audio in meetings.',
+    },
+  },
+  dmg: {
+    sign: false,
+  },
+  win: {
+    icon: 'build/icon.ico',
+    target: [{ target: 'nsis', arch: ['x64'] }],
+  },
+  nsis: {
+    oneClick: false,
+    perMachine: false,
+    allowToChangeInstallationDirectory: true,
+    deleteAppDataOnUninstall: false,
+  },
+}

@@ -64,7 +64,7 @@ const iconSize = computed(() => (props.size === 'lg' ? 16 : 12));
   color: var(--rk-text-tertiary);
 }
 
-.rk-copy-button-neutral:hover {
+.rk-copy-button-neutral:hover:not(:disabled) {
   color: var(--rk-text-primary);
   background: var(--rk-bg-hover);
 }
@@ -73,7 +73,12 @@ const iconSize = computed(() => (props.size === 'lg' ? 16 : 12));
   color: var(--rk-brand);
 }
 
-.rk-copy-button:active {
+.rk-copy-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.rk-copy-button:active:not(:disabled) {
   transform: scale(0.88);
 }
 

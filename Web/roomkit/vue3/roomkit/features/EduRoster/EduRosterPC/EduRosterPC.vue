@@ -117,10 +117,11 @@
           </template>
           <EduRosterRow
             v-for="row in rows"
-            :key="row.userId"
+            :key="row.userID"
             :row="row"
             :columns="columns"
-            :viewer-is-teacher="viewerIsTeacher"
+            :is-teacher="isRoomOwner"
+            :stage="stage"
           />
         </TUIList>
       </div>
@@ -160,13 +161,13 @@ import {
   t,
   useI18n,
 } from '../../../base';
-import { useRoomParticipantState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant, RoomUser } from 'tuikit-atomicx-vue3/room';
 import { readTrophyCount } from '../../EduTools/Trophy/trophyActions';
+import type { EduSmallClassStage } from '../../EduTools/useEduSmallClassStage';
 import {
   matchesParticipantQuery,
   participantDisplayName,
-  useParticipantAutoLoad,
   useParticipantPermission,
   useRoomControls,
 } from '../../Participants/participantData';
@@ -190,8 +191,8 @@ import type { EduRosterColumnKey, EduRosterRowData } from './EduRosterRow.vue';
 
 const props = defineProps<{
   open: boolean;
-  /** Small-class roster only. Students still stay hidden behind canManageMembers. */
   showMuteAll?: boolean;
+  stage?: EduSmallClassStage;
 }>();
 
 const emit = defineEmits<{
@@ -209,9 +210,8 @@ function onOpenChange(open: boolean): void {
   emit('update:open', open);
 }
 
-useParticipantAutoLoad();
-const { currentRoom, getScheduledAttendees } = useRoomState();
-const { localParticipant, participantList } = useRoomParticipantState();
+const { currentRoom, getScheduledAttendees } = useRoomStore();
+const { localParticipant, participantList } = useRoomParticipantStore();
 const { isLocal, isRoomOwner, canManageMembers } = useParticipantPermission();
 const { microphoneControl } = useRoomControls();
 const { toggleAllMicrophone } = useRoomControlActions({ education: true });
@@ -220,22 +220,15 @@ const { toggleAllMicrophone } = useRoomControlActions({ education: true });
 const { language } = useI18n();
 const isEnglishWording = computed(() => !language.value.toLowerCase().startsWith('zh'));
 
-/** In the onetoone classroom the room owner is the teacher. */
-const viewerIsTeacher = isRoomOwner;
-
-/**
- * Onetoone columns from ClassRoster-edu: whiteboard auth, then devices and trophy.
- * Mute and remove stay on the teacher view.
- */
 const columns = computed<EduRosterColumnKey[]>(() => {
-  if (!viewerIsTeacher.value) {
-    return ['board', 'mic', 'cam', 'trophy'];
-  }
-  return ['board', 'mic', 'cam', 'trophy', 'mute', 'kick'];
+  const baseColumns: EduRosterColumnKey[] = props.stage
+    ? ['on-stage', 'board', 'mic', 'cam', 'hand-up', 'trophy']
+    : ['board', 'mic', 'cam', 'trophy'];
+  return isRoomOwner.value ? [...baseColumns, 'mute', 'kick'] : baseColumns;
 });
 
 // Search and sorting, driven by the header carets.
-/** Matches the login userId ceiling so a full id still fits; names match by substring. */
+/** Matches the login userID ceiling so a full id still fits; names match by substring. */
 const SEARCH_MAX = 32;
 const searchKeyword = ref('');
 type EduRosterSortKey = 'name' | 'trophy';
@@ -265,7 +258,7 @@ function setSort(key: EduRosterSortKey, direction?: 'asc' | 'desc') {
 const scheduledAttendees = ref<RoomUser[]>([]);
 let attendeeRequest = 0;
 
-async function loadScheduledAttendees(roomId: string) {
+async function loadScheduledAttendees(roomID: string) {
   const request = ++attendeeRequest;
   const collected: RoomUser[] = [];
   try {
@@ -273,7 +266,7 @@ async function loadScheduledAttendees(roomId: string) {
     do {
       // The next page cursor comes back from this request, so the pages cannot run together.
       // eslint-disable-next-line no-await-in-loop
-      const page = await getScheduledAttendees({ roomId, cursor });
+      const page = await getScheduledAttendees({ roomID, cursor });
       if (request !== attendeeRequest) return;
       collected.push(...page.attendees);
       cursor = page.cursor;
@@ -286,25 +279,25 @@ async function loadScheduledAttendees(roomId: string) {
 }
 
 watch(
-  () => [props.open, currentRoom.value?.roomId ?? ''] as const,
-  ([open, roomId], previous) => {
-    if (!open || !roomId) return;
-    if (previous && previous[1] !== roomId) scheduledAttendees.value = [];
-    void loadScheduledAttendees(roomId);
+  () => [props.open, currentRoom.value?.roomID ?? ''] as const,
+  ([open, roomID], previous) => {
+    if (!open || !roomID) return;
+    if (previous && previous[1] !== roomID) scheduledAttendees.value = [];
+    void loadScheduledAttendees(roomID);
   },
   { immediate: true },
 );
 
 /** The room owner (teacher) is pinned on top; students follow below. */
-const teacherId = computed(() => currentRoom.value?.roomOwner?.userId ?? '');
+const teacherId = computed(() => currentRoom.value?.roomOwner?.userID ?? '');
 const members = computed(() => {
   const local = localParticipant.value;
-  const others = participantList.value.filter(item => item.userId !== local?.userId);
+  const others = participantList.value.filter(item => item.userID !== local?.userID);
   return local ? [local, ...others] : others;
 });
 const teacherParticipant = computed(() =>
-  members.value.find(item => item.userId === teacherId.value));
-const students = computed(() => members.value.filter(item => item.userId !== teacherId.value));
+  members.value.find(item => item.userID === teacherId.value));
+const students = computed(() => members.value.filter(item => item.userID !== teacherId.value));
 
 function compareMembers(left: RoomParticipant, right: RoomParticipant): number {
   let result = 0;
@@ -322,18 +315,18 @@ const INVALID_USER_ID = /#|not[_-]?found/i;
 
 /** Booked students still outside the room. Joining removes them from this list. */
 const absentMembers = computed(() => {
-  const present = new Set(members.value.map(item => item.userId));
+  const present = new Set(members.value.map(item => item.userID));
   const ownerId = teacherId.value;
   const seen = new Set<string>();
   return scheduledAttendees.value.flatMap((user) => {
-    const userId = user.userId.trim();
-    if (!userId || seen.has(userId) || present.has(userId) || userId === ownerId) return [];
-    if (INVALID_USER_ID.test(userId)) return [];
-    seen.add(userId);
+    const userID = user.userID.trim();
+    if (!userID || seen.has(userID) || present.has(userID) || userID === ownerId) return [];
+    if (INVALID_USER_ID.test(userID)) return [];
+    seen.add(userID);
     return [{
-      userId,
-      name: (user.userName || userId).trim() || userId,
-      avatarUrl: user.avatarUrl || '',
+      userID,
+      name: (user.userName || userID).trim() || userID,
+      avatarUrl: user.avatarURL || '',
     }];
   });
 });
@@ -343,9 +336,9 @@ const rows = computed<EduRosterRowData[]>(() => {
     const isSelf = isLocal(participant);
     return {
       participant,
-      userId: participant.userId,
+      userID: participant.userID,
       name: participantDisplayName(participant),
-      avatarUrl: participant.avatarUrl || '',
+      avatarUrl: participant.avatarURL || '',
       isSelf,
       isTeacher,
       isOffline: false,
@@ -362,14 +355,14 @@ const rows = computed<EduRosterRowData[]>(() => {
     .filter((member) => {
       const keyword = searchKeyword.value.trim().toLowerCase();
       if (!keyword) return true;
-      return member.name.toLowerCase().includes(keyword) || member.userId.toLowerCase().includes(keyword);
+      return member.name.toLowerCase().includes(keyword) || member.userID.toLowerCase().includes(keyword);
     })
     .sort((left, right) => {
       const result = left.name.localeCompare(right.name, 'zh');
       return sortAsc.value ? result : -result;
     })
     .map((member): EduRosterRowData => ({
-      userId: member.userId,
+      userID: member.userID,
       name: member.name,
       avatarUrl: member.avatarUrl,
       isSelf: false,
@@ -413,8 +406,8 @@ const attendanceLabel = computed(() => t('Education.Roster.Attendance', {
 
 /** Footer: the room owner record carries name and avatar. */
 const teacher = computed(() => ({
-  name: currentRoom.value?.roomOwner?.userName || currentRoom.value?.roomOwner?.userId || '',
-  avatarUrl: currentRoom.value?.roomOwner?.avatarUrl || '',
+  name: currentRoom.value?.roomOwner?.userName || currentRoom.value?.roomOwner?.userID || '',
+  avatarUrl: currentRoom.value?.roomOwner?.avatarURL || '',
 }));
 
 function columnLabel(column: EduRosterColumnKey): string {
@@ -427,6 +420,10 @@ function columnLabel(column: EduRosterColumnKey): string {
       return t('Education.Roster.Trophy');
     case 'board':
       return t('Education.Roster.Authorize');
+    case 'on-stage':
+      return t('Education.Roster.Stage');
+    case 'hand-up':
+      return t('Education.Roster.Hand');
     case 'mute':
       return t('Education.Roster.Mute');
     case 'kick':

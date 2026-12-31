@@ -23,14 +23,15 @@ import { readBoardAuthorized, setBoardAuthorized } from '../classroomProtocol';
 const props = defineProps<{
   /** A student: only students are granted drawing on the shared content. */
   participant: RoomParticipant;
-  viewerIsTeacher: boolean;
+  isTeacher: boolean;
   size: number;
+  disabled?: boolean;
 }>();
 
 const { isLocal } = useParticipantPermission();
 
 const isAuthorized = computed(() => readBoardAuthorized(props.participant));
 /** Only the teacher grants, and never to themselves. */
-const canControl = computed(() => props.viewerIsTeacher && !isLocal(props.participant));
+const canControl = computed(() => !props.disabled && props.isTeacher && !isLocal(props.participant));
 const label = computed(() => t(isAuthorized.value ? 'Education.Roster.RevokeBoard' : 'Education.Roster.AuthorizeBoard'));
 </script>

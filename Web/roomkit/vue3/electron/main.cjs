@@ -30,12 +30,22 @@ function serializeSources(sources) {
 
 function installIpcHandlers() {
   ipcMain.handle('rk-electron:get-sources', async () => {
-    const sources = await desktopCapturer.getSources({
-      types: ['screen', 'window'],
-      thumbnailSize: THUMBNAIL_SIZE,
-      fetchWindowIcons: true,
-    });
-    return serializeSources(sources);
+    try {
+      const sources = await desktopCapturer.getSources({
+        types: ['screen', 'window'],
+        thumbnailSize: THUMBNAIL_SIZE,
+        fetchWindowIcons: true,
+      });
+      return serializeSources(sources);
+    } catch (error) {
+      // On macOS, Electron 33+ rejects desktopCapturer.getSources with "Failed to get sources."
+      // when Screen Recording permission is not granted. Return [] so the renderer picker
+      // shows the permission guidance and "Open System Settings" button instead of a generic error.
+      if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') !== 'granted') {
+        return [];
+      }
+      throw error;
+    }
   });
 
   ipcMain.handle('rk-electron:select-source', (_event, sourceId) => {

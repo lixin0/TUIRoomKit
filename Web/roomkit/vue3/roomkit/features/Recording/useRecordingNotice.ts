@@ -3,8 +3,8 @@ import {
   RecordingStatus,
   RecordingStopReason,
   RoomEvent,
-  useLoginState,
-  useRoomState,
+  useLoginStore,
+  useRoomStore,
 } from 'tuikit-atomicx-vue3/room';
 import type { RoomUser } from 'tuikit-atomicx-vue3/room';
 import { TUIMessageBox, TUIToast, t } from '../../base';
@@ -19,19 +19,19 @@ import type { MessageBoxHandle } from '../../base';
  * the join finishes, so a subscription living there would never hear it.
  */
 export function useRecordingNotice(options: { onLeave: () => void | Promise<void> }) {
-  const { currentRoom, subscribeEvent, unsubscribeEvent } = useRoomState();
-  const { loginUserInfo } = useLoginState();
+  const { currentRoom, subscribeEvent, unsubscribeEvent } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
 
   const isRecording = computed(
     () => currentRoom.value?.recordingInfo?.status === RecordingStatus.Recording,
   );
 
   function isLocalUser(user: RoomUser) {
-    return user.userId === loginUserInfo.value?.userId;
+    return user.userID === loginUserInfo.value?.userID;
   }
 
   function displayName(user: RoomUser) {
-    return user.userName || user.userId;
+    return user.userName || user.userID;
   }
 
   let notice: MessageBoxHandle | null = null;

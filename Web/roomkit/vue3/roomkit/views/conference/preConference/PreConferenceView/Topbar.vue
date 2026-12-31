@@ -46,7 +46,7 @@
                 }}
               </div>
             </div>
-            <ProfileUserId v-if="userId" :user-id="userId" size="sm" />
+            <ProfileUserId v-if="userID" :userID="userID" size="sm" />
             <button type="button" class="profile-pop-logout" @click="logout">
               {{ t('Preconference.Logout') }}
             </button>
@@ -72,7 +72,7 @@ import logoUrl from './assets/roomkit-logo.png';
 
 defineProps<{
   userName?: string;
-  userId?: string;
+  userID?: string;
   avatarUrl?: string;
   compact?: boolean;
   previewOpen?: boolean;

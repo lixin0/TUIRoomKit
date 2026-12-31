@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState } from 'react';
-import type { MessageInfo } from 'tuikit-atomicx-react/chat';
-import { MessageStatus } from 'tuikit-atomicx-react/chat';
+import type { MessageInfo } from 'tuikit-atomicx-react/room';
+import { MessageStatus } from 'tuikit-atomicx-react/room';
 
 export interface MessageOverlay {
   status?: MessageStatus;

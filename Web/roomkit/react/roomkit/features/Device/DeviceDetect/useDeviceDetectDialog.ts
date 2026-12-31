@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useDeviceState, useRoomState } from 'tuikit-atomicx-react/room';
+import { useDeviceStore, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-react/room';
 
 /**
  * The class is already joined, so remote streams play under the dialog.
@@ -12,7 +12,8 @@ export function useDeviceDetectDialog(
   /** Open from mount: the joined scene must never peek out before the dialog. */
   const [deviceCheckOpen, setDeviceCheckOpen] = useState(true);
   const settled = useRef(false);
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
+  const { unmuteMicrophone } = useRoomParticipantStore();
   const {
     isCameraTesting,
     isMicrophoneTesting,
@@ -20,8 +21,7 @@ export function useDeviceDetectDialog(
     stopMicrophoneTest,
     openLocalCamera,
     openLocalMicrophone,
-    unmuteLocalAudio,
-  } = useDeviceState();
+  } = useDeviceStore();
 
   async function confirmDeviceCheck() {
     if (settled.current) {
@@ -45,7 +45,7 @@ export function useDeviceDetectDialog(
     }
     if (micOn) {
       await openLocalMicrophone()
-        .then(() => unmuteLocalAudio())
+        .then(() => unmuteMicrophone())
         .catch(error => console.error('Failed to open microphone:', error));
     }
   }

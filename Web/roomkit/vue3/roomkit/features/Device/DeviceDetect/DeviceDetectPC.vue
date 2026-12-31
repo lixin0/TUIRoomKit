@@ -92,7 +92,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useDeviceState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useDeviceStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconChevron,
   IconClock,
@@ -129,8 +129,8 @@ const emit = defineEmits<{
 
 const tab = ref<EffectTab>('device');
 const previewRef = ref<InstanceType<typeof DeviceDetectPreview> | null>(null);
-const { isCameraTesting } = useDeviceState();
-const { currentRoom } = useRoomState();
+const { isCameraTesting } = useDeviceStore();
+const { currentRoom } = useRoomStore();
 const { countdown, tagKey } = useTimeCountDown(() => props.scheduledStartTime ?? currentRoom.value?.scheduledStartTime);
 
 function toggleCamera(enabled: boolean) {

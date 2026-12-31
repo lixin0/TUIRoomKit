@@ -46,14 +46,14 @@ import EduRoomInfoCard from './EduRoomInfoCard.vue';
 defineProps<{ shareLink: string }>();
 
 const isOpen = ref(false);
-const { roomId, displayRoomName } = useRoomIdentity();
+const { roomID, displayRoomName } = useRoomIdentity();
 
 /* Class timer shared with the Mobile chip: a booked class counts from the
    booked start, so an early entry shows no timer until the booked time
    arrives. */
 const elapsedTime = useEduClassTimer();
 
-watch(roomId, () => {
+watch(roomID, () => {
   isOpen.value = false;
 });
 </script>

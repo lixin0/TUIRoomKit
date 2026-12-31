@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import { useEffect, useState } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode, TransitionEvent as ReactTransitionEvent } from 'react';
 import {
   FillMode,
   RoomParticipantView,
@@ -7,7 +7,7 @@ import {
 } from 'tuikit-atomicx-react/room';
 import { IconCollapse } from '../../../base';
 import { RoomLayoutTemplate } from '../layoutRules';
-import { useParticipantStreams } from '../useParticipantStreams';
+import { isStreamStopped, useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo, TileSlotScope } from '../useParticipantStreams';
 import './SpeakerLayout.scss';
 
@@ -28,6 +28,8 @@ function videoClassName(streamInfo: StreamInfo) {
   ].filter(Boolean).join(' ');
 }
 
+const STRIP_UNMOUNT_FALLBACK_MS = 320;
+
 export function SpeakerLayout({
   layoutTemplate,
   stageStream,
@@ -39,9 +41,29 @@ export function SpeakerLayout({
   const { cameraStreamList, screenStream, participantStreamList } = useParticipantStreams();
   /** Collapsing the member strip is this layout's own display state. */
   const [stripCollapsed, setStripCollapsed] = useState(false);
+  /** Unmount sidebar video tiles once the collapse transition finishes so hidden streams
+      release their SDK view bindings instead of decoding off-screen. */
+  const [stripMounted, setStripMounted] = useState(true);
 
   const mainStream = stageStream ?? participantStreamList[0] ?? null;
   const isSidebar = layoutTemplate !== RoomLayoutTemplate.CinemaLayout;
+
+  useEffect(() => {
+    if (!isSidebar || !stripCollapsed) {
+      setStripMounted(true);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setStripMounted(false);
+    }, STRIP_UNMOUNT_FALLBACK_MS);
+    return () => window.clearTimeout(timer);
+  }, [isSidebar, stripCollapsed]);
+
+  function handleStripTransitionEnd(event: ReactTransitionEvent<HTMLDivElement>) {
+    if (event.target === event.currentTarget && event.propertyName === 'width' && isSidebar && stripCollapsed) {
+      setStripMounted(false);
+    }
+  }
 
   /** The share sits in the strip unless it holds the stage; every camera tile stays in the
       strip, matching AtomicX SpeakerLayout. */
@@ -80,11 +102,10 @@ export function SpeakerLayout({
                 participant={mainStream.participant}
                 streamType={mainStream.streamType}
                 fillMode={FillMode.Fit}
-                lazyLoad={{ enable: false }}
-                renderParticipantView={({ isStreamStopped }) => participantViewUISlot?.({
+                renderParticipantView={() => participantViewUISlot?.({
                   ...mainStream,
                   tileRole: 'stage',
-                  isStreamStopped,
+                  isStreamStopped: isStreamStopped(mainStream),
                 })}
               />
             </div>
@@ -100,29 +121,31 @@ export function SpeakerLayout({
         </div>
       )}
 
-      <div className="speaker-layout-list">
-        <div className="speaker-layout-list-content">
-          {stripStreamList.map(streamInfo => (
-            <div
-              key={`${streamInfo.participant.userId}_${streamInfo.streamType}`}
-              className="speaker-layout-tile"
-              onDoubleClickCapture={event => handleStripDoubleClick(streamInfo, event)}
-            >
-              <div className={videoClassName(streamInfo)}>
-                <RoomParticipantView
-                  participant={streamInfo.participant}
-                  streamType={streamInfo.streamType}
-                  fillMode={FillMode.Fit}
-                  renderParticipantView={({ isStreamStopped }) => participantViewUISlot?.({
-                    ...streamInfo,
-                    tileRole: 'thumb',
-                    isStreamStopped,
-                  })}
-                />
+      <div className="speaker-layout-list" onTransitionEnd={handleStripTransitionEnd}>
+        {(!isSidebar || stripMounted) && (
+          <div className="speaker-layout-list-content">
+            {stripStreamList.map(streamInfo => (
+              <div
+                key={`${streamInfo.participant.userID}_${streamInfo.streamType}`}
+                className="speaker-layout-tile"
+                onDoubleClickCapture={event => handleStripDoubleClick(streamInfo, event)}
+              >
+                <div className={videoClassName(streamInfo)}>
+                  <RoomParticipantView
+                    participant={streamInfo.participant}
+                    streamType={streamInfo.streamType}
+                    fillMode={FillMode.Fit}
+                    renderParticipantView={() => participantViewUISlot?.({
+                      ...streamInfo,
+                      tileRole: 'thumb',
+                      isStreamStopped: isStreamStopped(streamInfo),
+                    })}
+                  />
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -17,6 +17,7 @@ export interface ToolbarButtonPCProps extends Omit<ButtonHTMLAttributes<HTMLButt
   /** Accessible name for the menu trigger, defaults to the button label */
   menuLabel?: string;
   active?: boolean;
+  running?: boolean;
   danger?: boolean;
   leave?: boolean;
   disabled?: boolean;
@@ -51,6 +52,7 @@ export function ToolbarButtonPC(props: ToolbarButtonPCProps) {
     overflowBehavior,
     menuLabel = '',
     active = false,
+    running,
     danger = false,
     leave = false,
     disabled = false,
@@ -112,6 +114,8 @@ export function ToolbarButtonPC(props: ToolbarButtonPCProps) {
         className={[
           'toolbar-button',
           active ? 'toolbar-button-active' : '',
+          running === true ? 'toolbar-button-running' : '',
+          running === false ? 'toolbar-button-stopped' : '',
           danger ? 'toolbar-button-danger' : '',
           leave ? 'toolbar-button-leave' : '',
           blocked ? 'toolbar-button-blocked' : '',

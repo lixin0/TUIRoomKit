@@ -1,10 +1,10 @@
 /* eslint-disable no-await-in-loop */
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
-import { TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
-import { LoginStatus, RoomStatus, roomClient, useLoginState } from 'tuikit-atomicx-react/room';
+import { LoginStatus, RoomStatus, useLoginStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import type { RoomInfo } from 'tuikit-atomicx-react/room';
 import { t, useI18n } from '../../i18n';
+import { TUIErrorCode } from '../../utils/roomError';
 import {
   addDays, canShiftScheduleListWeek, clampScheduleListFirstDay, dateKey,
   eventDayKeys, formatTime, isScheduleDateSelectable, scheduleSelectableRange,
@@ -30,30 +30,16 @@ function getScheduledRoomRow(room: ScheduledRoom, now: number, currentUserId?: s
     statusText: t(statusKeys[status]),
     startTimeText: formatTime(room.scheduledStartTime * 1000),
     timeRange: `${formatTime(room.scheduledStartTime * 1000)}-${formatTime(room.scheduledEndTime * 1000)}`,
-    isOwner: room.roomOwner?.userId === currentUserId,
-    canManage: room.roomOwner?.userId === currentUserId && room.roomStatus === RoomStatus.Scheduled,
+    isOwner: room.roomOwner?.userID === currentUserId,
+    canManage: room.roomOwner?.userID === currentUserId && room.roomStatus === RoomStatus.Scheduled,
   };
-}
-async function getScheduledRoomPage(cursor: string) {
-  for (const delay of [...ENGINE_READY_RETRY_DELAYS_MS, undefined]) {
-    try {
-      return await roomClient.getScheduledRoomList({ cursor });
-    } catch (error) {
-      const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
-      const isEngineNotReady = code === TUIErrorCode.ERR_SDK_NOT_INITIALIZED || String(message ?? '').includes('not inited');
-      if (delay === undefined || !isEngineNotReady) throw error;
-      await new Promise((resolve) => {
-        setTimeout(resolve, delay);
-      });
-    }
-  }
-  throw new Error('unreachable');
 }
 export function useScheduleList() {
   const { language } = useI18n();
+  const roomState = useRoomStore();
   const roomList = useScheduledRoomList();
-  const { loginStatus, loginUserInfo } = useLoginState();
-  const currentUserId = loginUserInfo?.userId ?? '';
+  const { loginStatus, loginUserInfo } = useLoginStore();
+  const currentUserId = loginUserInfo?.userID ?? '';
   const isSessionReady = loginStatus === LoginStatus.LOGINED && !!currentUserId;
   const [isLoading, setIsLoading] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -81,6 +67,21 @@ export function useScheduleList() {
     return [...groups.values()];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scheduledRoomList, now, currentUserId, language]);
+  async function getScheduledRoomPage(cursor: string) {
+    for (const delay of [...ENGINE_READY_RETRY_DELAYS_MS, undefined]) {
+      try {
+        return await roomState.getScheduledRoomList({ cursor });
+      } catch (error) {
+        const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+        const isEngineNotReady = code === TUIErrorCode.ERR_SDK_NOT_INITIALIZED || String(message ?? '').includes('not inited');
+        if (delay === undefined || !isEngineNotReady) throw error;
+        await new Promise((resolve) => {
+          setTimeout(resolve, delay);
+        });
+      }
+    }
+    throw new Error('unreachable');
+  }
   async function getScheduledRoomList() {
     if (isLoadingRef.current) return;
     isLoadingRef.current = true;

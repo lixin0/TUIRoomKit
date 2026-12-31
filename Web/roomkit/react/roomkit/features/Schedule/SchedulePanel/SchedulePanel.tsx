@@ -1,4 +1,4 @@
-import type { ContactListProvider } from '../../../core';
+import type { RoomKitContactListProvider } from '../../../core';
 import { useEffect, useId, useRef } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import type { RoomInfo } from 'tuikit-atomicx-react/room';
@@ -18,7 +18,7 @@ import type { TimezoneValue } from './scheduleUtils';
 import './SchedulePanel.scss';
 
 export interface SchedulePanelProps {
-  contactList?: ContactListProvider;
+  contactList?: RoomKitContactListProvider;
   open: boolean;
   userName: string;
   defaultRoomName?: string;
@@ -29,7 +29,7 @@ export interface SchedulePanelProps {
   className?: string;
   style?: CSSProperties;
   onUpdateOpen?: (open: boolean) => void;
-  onScheduled?: (roomId: string, input: ScheduleRoomInput) => void;
+  onScheduled?: (roomID: string, input: ScheduleRoomInput) => void;
 }
 
 const slots = timeSlots();

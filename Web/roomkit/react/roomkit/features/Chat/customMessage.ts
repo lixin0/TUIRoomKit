@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { getChannel, MessageStatus, MessageType, useChatContext } from 'tuikit-atomicx-react/chat';
-import type { MessageInfo } from 'tuikit-atomicx-react/chat';
+import { MessageStatus, MessageType } from 'tuikit-atomicx-react/room';
+import type { MessageInfo } from 'tuikit-atomicx-react/room';
 import {
-  useLoginState,
-  useRoomParticipantState,
-  useRoomState,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import { atomicState } from '../../core/atomicState';
+import { sendRoomMessage, useChatContext } from './useChatChannel';
 
 // --- Registered protocols ----------------------------------------------------
 
@@ -91,35 +92,35 @@ export function latestProtocolEvent(
   return undefined;
 }
 
-let leaveAnnouncedRoomId = '';
+let leaveAnnouncedRoomID = '';
 
-export function sendNotice(protocolId: string, roomId: string, event: string, data: Record<string, unknown>): Promise<void> {
-  if (!roomId) return Promise.resolve();
+export function sendNotice(protocolId: string, roomID: string, event: string, data: Record<string, unknown>): Promise<void> {
+  if (!roomID) return Promise.resolve();
   if (protocolId === EDU_CLASS_EVENT_ID) {
-    if (event === 'member-enter') leaveAnnouncedRoomId = '';
+    if (event === 'member-enter') leaveAnnouncedRoomID = '';
     if (event === 'member-leave') {
-      if (leaveAnnouncedRoomId === roomId) return Promise.resolve();
-      leaveAnnouncedRoomId = roomId;
+      if (leaveAnnouncedRoomID === roomID) return Promise.resolve();
+      leaveAnnouncedRoomID = roomID;
     }
   }
-  const channel = getChannel(roomId).getSnapshot();
-  channel.setActiveConversation(`GROUP${roomId}`);
-  return channel.sendMessage({
-    type: 'customMessage', customData: JSON.stringify({ businessID: protocolId, event, data }), description: '',
+  return sendRoomMessage(roomID, {
+    type: 'customMessage',
+    customData: JSON.stringify({ businessID: protocolId, event, data }),
+    description: '',
   }).then(() => undefined);
 }
 
 /** Silence uses the timeline, not the engine IM ban that would also block protocol sends. */
 export function useSilenceAll() {
-  const { currentRoom } = useRoomState();
-  const roomId = currentRoom?.roomId || '';
-  const { messageList } = useChatContext(roomId);
+  const { currentRoom } = useRoomStore();
+  const roomID = currentRoom?.roomID || '';
+  const { messageList } = useChatContext(roomID);
   const envelope = latestProtocolEvent(messageList ?? [], SILENCE_ALL_EVENT_ID, ['chat-disabled', 'chat-allowed']);
   const silenceAll = envelope?.event === 'chat-disabled';
   /** Flips the class-wide silence by publishing the state on the timeline; resolves whether the publish landed. */
   async function toggleSilenceAll(): Promise<boolean> {
     try {
-      await sendNotice(SILENCE_ALL_EVENT_ID, roomId, silenceAll ? 'chat-allowed' : 'chat-disabled', {});
+      await sendNotice(SILENCE_ALL_EVENT_ID, roomID, silenceAll ? 'chat-allowed' : 'chat-disabled', {});
       return true;
     } catch (error) {
       console.error('[RoomKit.silenceAll] publish failed:', error);
@@ -181,14 +182,13 @@ export function sendProtocolMessage(
   option?: ProtocolSendOption,
 ): Promise<void> {
   // Callable outside components (trophy awards), so the room id comes from the core mirror.
-  const roomId = atomicState.currentRoomId || '';
-  if (!roomId) {
+  const roomID = atomicState.currentRoomID || '';
+  if (!roomID) {
     return Promise.resolve();
   }
   // Wire envelope shared by all custom messages: { businessID, event, data }.
   const customData = JSON.stringify({ businessID, event, data });
-  return getChannel(roomId).getSnapshot()
-    .sendMessage({ type: 'customMessage', customData, description: '' }, option)
+  return sendRoomMessage(roomID, { type: 'customMessage', customData, description: '' }, option)
     .then(() => undefined);
 }
 
@@ -205,20 +205,20 @@ export interface ProtocolSendOption {
 
 /** Each member announces their own presence, matching the Vue education protocol. */
 export function useMemberNoticeSender(businessID: string) {
-  const { currentRoom } = useRoomState();
-  const { localParticipant } = useRoomParticipantState();
-  const { loginUserInfo } = useLoginState();
-  const roomId = currentRoom?.roomId;
+  const { currentRoom } = useRoomStore();
+  const { localParticipant } = useRoomParticipantStore();
+  const { loginUserInfo } = useLoginStore();
+  const roomID = currentRoom?.roomID;
   const announcedRoomRef = useRef('');
-  const name = localParticipant?.nameCard || localParticipant?.userName || loginUserInfo?.userName
-    || localParticipant?.userId || loginUserInfo?.userId || '';
+  const name = localParticipant?.nameCard || localParticipant?.userName || loginUserInfo?.nickname
+    || localParticipant?.userID || loginUserInfo?.userID || '';
   useEffect(() => {
-    if (!roomId) {
+    if (!roomID) {
       announcedRoomRef.current = '';
       return;
     }
-    if (!name || announcedRoomRef.current === roomId) return;
-    announcedRoomRef.current = roomId;
-    void sendNotice(businessID, roomId, 'member-enter', { targetName: name }).catch(() => {});
-  }, [roomId, businessID, name]);
+    if (!name || announcedRoomRef.current === roomID) return;
+    announcedRoomRef.current = roomID;
+    void sendNotice(businessID, roomID, 'member-enter', { targetName: name }).catch(() => {});
+  }, [roomID, businessID, name]);
 }

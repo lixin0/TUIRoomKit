@@ -9,8 +9,8 @@ export interface RoomInvitationProps {
   onReject?: () => void;
 }
 
-function formatRoomId(roomId: string) {
-  return roomId.replace(/(\d{3})(?=\d)/g, '$1 ');
+function formatRoomID(roomID: string) {
+  return roomID.replace(/(\d{3})(?=\d)/g, '$1 ');
 }
 
 export function RoomInvitation(props: RoomInvitationProps) {
@@ -19,7 +19,7 @@ export function RoomInvitation(props: RoomInvitationProps) {
 
   const open = Boolean(invitation);
   const countdown = props.countdown ?? 0;
-  const formattedRoomId = formatRoomId(invitation?.roomId ?? '');
+  const formattedRoomID = formatRoomID(invitation?.roomID ?? '');
 
   return (
     <TUIDialog
@@ -77,8 +77,8 @@ export function RoomInvitation(props: RoomInvitationProps) {
           <b>{invitation?.roomName}</b>
         </div>
         <div className="room-invitation-row">
-          <span>{t('RoomInvitation.Id')}</span>
-          <b>{formattedRoomId}</b>
+          <span>{t('RoomInvitation.RoomID')}</span>
+          <b>{formattedRoomID}</b>
         </div>
       </div>
     </TUIDialog>

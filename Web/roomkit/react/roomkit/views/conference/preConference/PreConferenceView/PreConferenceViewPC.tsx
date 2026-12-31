@@ -1,16 +1,23 @@
 import { useRoomKitState } from '../../../../core/useRoomKitState';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps, CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
-import { useLoginState } from 'tuikit-atomicx-react/room';
+import { useLoginStore } from 'tuikit-atomicx-react/room';
 import {
   IconAlertCircle,
   IconClose,
   IconRefresh,
   RoomKitProvider,
+  TUITabPane,
+  TUITabs,
   useI18n,
 } from '../../../../base';
+import HistoryRoomDetailPC from '../../../../features/HistoryRoom/HistoryRoomDetail/HistoryRoomDetailPC';
+import HistoryRoomList from '../../../../features/HistoryRoom/HistoryRoomList/HistoryRoomList';
+import { useHistoryRoomState } from '../../../../features/HistoryRoom/useHistoryRoomState';
 import ScheduledListPC from '../../../../features/Schedule/ScheduledListPC/ScheduledListPC';
 import SchedulePanel from '../../../../features/Schedule/SchedulePanel/SchedulePanel';
+import SummaryNotice from '../../../../features/Summary/Summary/SummaryNotice';
+import { useSummaryState } from '../../../../features/Summary/useSummaryState';
 import LocalPreview from './LocalPreview';
 import JoinCard from './JoinCard';
 import Topbar from './Topbar';
@@ -27,11 +34,11 @@ export interface PreConferenceViewProps {
   previewSlot?: ReactNode;
   devicesSlot?: ReactNode;
   /** Prefills the join input, for example from an invite link. */
-  defaultRoomId?: string;
+  defaultRoomID?: string;
   /** Shows the return-to-meeting prompt for this room. */
-  resumeRoomId?: string;
+  resumeRoomID?: string;
   onCreate?: () => void;
-  onJoin?: (roomId: string, password?: string) => void;
+  onJoin?: (roomID: string, password?: string) => void;
   onLogout?: () => void;
   onResumeDismiss?: () => void;
 }
@@ -42,8 +49,8 @@ export function PreConferenceViewPC(props: PreConferenceViewProps) {
     style,
     previewSlot,
     devicesSlot,
-    defaultRoomId,
-    resumeRoomId,
+    defaultRoomID,
+    resumeRoomID,
     onCreate,
     onJoin,
     onLogout,
@@ -51,12 +58,22 @@ export function PreConferenceViewPC(props: PreConferenceViewProps) {
   } = props;
   const { contactList } = useRoomKitState();
   const { t } = useI18n();
-  const { loginUserInfo } = useLoginState();
-  const displayUserName = loginUserInfo?.userName || loginUserInfo?.userId || '';
-  const displayAvatarUrl = loginUserInfo?.avatarUrl || '';
+  const { loginUserInfo } = useLoginStore();
+  const { historyRoomList } = useHistoryRoomState();
+  const { summaryRecord, summaryView } = useSummaryState();
+  const [activeTab, setActiveTab] = useState<'schedule' | 'historyRoom'>('schedule');
+  const [activeHistoryRoomID, setActiveHistoryRoomID] = useState('');
+  const displayUserName = loginUserInfo?.nickname || loginUserInfo?.userID || '';
+  const displayAvatarUrl = loginUserInfo?.avatarURL || '';
 
-  const showRefreshReturn = Boolean(resumeRoomId);
-  const [roomInput, setRoomInput] = useState<string | number | null>(defaultRoomId || '');
+  useEffect(() => {
+    if (!loginUserInfo?.userID) {
+      setActiveHistoryRoomID('');
+    }
+  }, [loginUserInfo?.userID]);
+
+  const showRefreshReturn = Boolean(resumeRoomID);
+  const [roomInput, setRoomInput] = useState<string | number | null>(defaultRoomID || '');
 
   function dismissRefreshReturn() {
     setRoomInput('');
@@ -126,6 +143,14 @@ export function PreConferenceViewPC(props: PreConferenceViewProps) {
     setScheduleOpen(true);
   }
 
+  function openSummaryHistoryRoom() {
+    const recordId = summaryRecord?.id;
+    if (recordId) {
+      setActiveTab('historyRoom');
+      setActiveHistoryRoomID(recordId);
+    }
+  }
+
   return (
     <RoomKitProvider
       className={['preconference-root', className].filter(Boolean).join(' ')}
@@ -141,7 +166,7 @@ export function PreConferenceViewPC(props: PreConferenceViewProps) {
       >
         <Topbar
           userName={displayUserName}
-          userId={loginUserInfo?.userId}
+          userID={loginUserInfo?.userID}
           avatarUrl={displayAvatarUrl}
           compact={compact}
           previewOpen={previewOpen}
@@ -190,11 +215,11 @@ export function PreConferenceViewPC(props: PreConferenceViewProps) {
                 className={['join-stack', showRefreshReturn ? 'is-refresh-return' : ''].filter(Boolean).join(' ')}
               >
                 <JoinCard
-                  roomId={roomInput}
-                  onUpdateRoomId={setRoomInput}
+                  roomID={roomInput}
+                  onUpdateRoomID={setRoomInput}
                   onCreate={() => onCreate?.()}
                   onSchedule={() => openSchedule()}
-                  onJoin={roomId => onJoin?.(roomId)}
+                  onJoin={roomID => onJoin?.(roomID)}
                 />
                 <section
                   className="refresh-return-card"
@@ -224,17 +249,39 @@ export function PreConferenceViewPC(props: PreConferenceViewProps) {
                     <button
                       type="button"
                       className="refresh-return-btn is-primary"
-                      onClick={() => onJoin?.(resumeRoomId!)}
+                      onClick={() => onJoin?.(resumeRoomID!)}
                     >
                       {t('RefreshReturn.Confirm')}
                     </button>
                   </div>
                 </section>
               </div>
-              <ScheduledListPC
-                onJoin={(roomId: string) => onJoin?.(roomId)}
-                onEdit={meeting => openSchedule(meeting)}
-              />
+              <section className="meeting-panel" aria-label={t('Calendar.Region')}>
+                <TUITabs
+                  modelValue={activeTab}
+                  className="meeting-panel-tabs"
+                  size="lg"
+                  onUpdateModelValue={value => setActiveTab(value as 'schedule' | 'historyRoom')}
+                >
+                  <TUITabPane value="schedule" label={t('Calendar.Schedule')}>
+                    <ScheduledListPC
+                      onJoin={(roomID: string) => onJoin?.(roomID)}
+                      onEdit={meeting => openSchedule(meeting)}
+                    />
+                  </TUITabPane>
+                  <TUITabPane
+                    value="historyRoom"
+                    label={t('HistoryRoom.Title')}
+                    extraSlot={(
+                      <span className="history-room-count">
+                        {t('HistoryRoom.Count', { count: historyRoomList.length })}
+                      </span>
+                    )}
+                  >
+                    <HistoryRoomList onSelect={record => setActiveHistoryRoomID(record.id)} />
+                  </TUITabPane>
+                </TUITabs>
+              </section>
             </div>
           </div>
         </main>
@@ -246,6 +293,13 @@ export function PreConferenceViewPC(props: PreConferenceViewProps) {
           meeting={editingMeeting}
           onScheduled={() => setEditingMeeting(undefined)}
         />
+        <HistoryRoomDetailPC
+          recordId={activeHistoryRoomID}
+          onClose={() => setActiveHistoryRoomID('')}
+        />
+        {summaryRecord && summaryView === 'notice' ? (
+          <SummaryNotice onView={openSummaryHistoryRoom} />
+        ) : null}
       </div>
     </RoomKitProvider>
   );

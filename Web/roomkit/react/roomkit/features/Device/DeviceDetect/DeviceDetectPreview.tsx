@@ -1,7 +1,6 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import TUIRoomEngine from '@tencentcloud/tuiroom-engine-js';
-import { DeviceError, DeviceType, useDeviceState, useLoginState } from 'tuikit-atomicx-react/room';
+import { DeviceError, DeviceType, useDeviceStore, useLoginStore } from 'tuikit-atomicx-react/room';
 import { IconAlertCircle, TUILoading, useI18n } from '../../../base';
 import { checkInsecureContext, useDeviceFault } from '../useDeviceFault';
 import './DeviceDetectPreview.scss';
@@ -23,18 +22,18 @@ export interface DeviceDetectPreviewHandle {
 /** forwardRef keeps the handle working on the React 18 peer range too. */
 const DeviceDetectPreview = forwardRef<DeviceDetectPreviewHandle, DeviceDetectPreviewProps>(({ tag, children, className }, ref) => {
   const { t } = useI18n();
-  const { loginUserInfo } = useLoginState();
-  const displayName = loginUserInfo?.userName || loginUserInfo?.userId || '';
+  const { loginUserInfo } = useLoginStore();
+  const [isCameraTestLoading, setIsCameraTestLoading] = useState(false);
+  const displayName = loginUserInfo?.nickname || loginUserInfo?.userID || '';
   const initial = Array.from(displayName)[0]?.toUpperCase() ?? '';
   const viewRef = useRef<HTMLDivElement | null>(null);
   const testingRef = useRef(false);
   const {
     isCameraTesting,
-    isCameraTestLoading,
     cameraLastError,
     startCameraTest,
     stopCameraTest,
-  } = useDeviceState();
+  } = useDeviceStore();
   const {
     errorTitle,
     errorDesc,
@@ -52,7 +51,12 @@ const DeviceDetectPreview = forwardRef<DeviceDetectPreviewHandle, DeviceDetectPr
         requestAnimationFrame(() => resolve());
       });
       if (!viewRef.current) return;
-      await startCameraTest({ view: viewRef.current });
+      setIsCameraTestLoading(true);
+      try {
+        await startCameraTest({ view: viewRef.current });
+      } finally {
+        setIsCameraTestLoading(false);
+      }
       clearDeviceFault(DeviceType.Camera);
     } catch (error) {
       await handleDeviceError(DeviceType.Camera, error);
@@ -67,8 +71,7 @@ const DeviceDetectPreview = forwardRef<DeviceDetectPreviewHandle, DeviceDetectPr
 
   useEffect(() => {
     checkInsecureContext();
-    const startOnce = () => start().catch(() => {});
-    TUIRoomEngine.once('ready', startOnce);
+    start().catch(() => {});
     return () => {
       // Skip when confirm already stopped the test and is about to publish.
       if (testingRef.current) {

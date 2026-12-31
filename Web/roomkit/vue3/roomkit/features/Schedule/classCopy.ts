@@ -61,7 +61,7 @@ export function inviteText(course: ClassCourse, link: string): string {
     t('Preclass.InviteTitle', { name: course.teacherName }),
     `${t('Preclass.RoomName')}${sep}${course.title}`,
     `${t('Preclass.ShareTime')}${sep}${formatRange(course.start, course.end)}`,
-    `${t('Preclass.RoomId')}${sep}${course.roomId}`,
+    `${t('Preclass.RoomID')}${sep}${course.roomID}`,
     ...(link ? [`${t('Preclass.ShareLink')}${sep}${link}`] : []),
   ].join('\n');
 }

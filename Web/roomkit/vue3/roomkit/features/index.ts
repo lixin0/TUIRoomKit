@@ -27,6 +27,10 @@ export { default as ParticipantListPC } from './Participants/ParticipantListPC/P
 export { default as ParticipantListMobile } from './Participants/ParticipantListMobile/ParticipantListMobile.vue';
 export { default as Trophy } from './EduTools/Trophy/Trophy.vue';
 export { default as CoursewareList } from './EduTools/CoursewareList/CoursewareList.vue';
+export { default as EduHandUpButton } from './EduTools/EduHandUpButton/EduHandUpButton.vue';
+export { default as EduHandUpButtonMobile } from './EduTools/EduHandUpButton/EduHandUpButtonMobile.vue';
+export { useEduSmallClassStage } from './EduTools/useEduSmallClassStage';
+export type { EduSmallClassStage } from './EduTools/useEduSmallClassStage';
 export { default as EduRosterPC } from './EduRoster/EduRosterPC/EduRosterPC.vue';
 export { default as UserPickerPC } from './Participants/UserPickerPC/UserPickerPC.vue';
 export { useContactLoader, useResolvedContacts, useUserIdLookup } from './Participants/contactData';
@@ -36,6 +40,13 @@ export { default as CloudRecordingButtonPC } from './Recording/CloudRecordingBut
 export { default as CloudRecordingButtonMobile } from './Recording/CloudRecordingButtonMobile/CloudRecordingButtonMobile.vue';
 export { default as CloudRecordingStatusPC } from './Recording/CloudRecordingStatusPC/CloudRecordingStatusPC.vue';
 export { default as CloudRecordingStatusMobile } from './Recording/CloudRecordingStatusMobile/CloudRecordingStatusMobile.vue';
+
+export { default as LiveSummary } from './Summary/LiveSummary/LiveSummary.vue';
+export { default as SummaryButtonPC } from './Summary/SummaryButton/SummaryButtonPC.vue';
+export { default as SummaryButtonMobile } from './Summary/SummaryButton/SummaryButtonMobile.vue';
+export { default as SummaryStatusPC } from './Summary/SummaryStatus/SummaryStatusPC.vue';
+export { default as SummaryStatusMobile } from './Summary/SummaryStatus/SummaryStatusMobile.vue';
+export { useSummaryState } from './Summary/useSummaryState';
 
 export { default as CurrentRoomInfoPC } from './RoomInfo/CurrentRoomInfoPC/CurrentRoomInfoPC.vue';
 export { useShareLink } from './RoomInfo/CurrentRoomInfoPC/useRoomInfo';
@@ -55,6 +66,7 @@ export { default as ScheduledListPC } from './Schedule/ScheduledListPC/Scheduled
 export { default as ScheduledListMobile } from './Schedule/ScheduledListMobile/ScheduledListMobile.vue';
 export { default as MeetingDetailMobile } from './Schedule/ScheduledListMobile/MeetingDetailMobile.vue';
 export { default as SchedulePanel } from './Schedule/SchedulePanel/SchedulePanel.vue';
+export { useHistoryRoomState } from './HistoryRoom/useHistoryRoomState';
 export type { ScheduleFailure, ScheduleOutcome, ScheduleRoomInput } from './Schedule/SchedulePanel/scheduleForm';
 
 export { default as ScreenShareButton } from './ScreenShare/ScreenShareButton/ScreenShareButton.vue';
@@ -77,12 +89,13 @@ export type { BackgroundPhoto } from './VideoEffect/VirtualBackgroundSettings/vi
 export { default as ThemeButton } from './Setting/ThemeButton/ThemeButton.vue';
 
 export { default as CaptionButton } from './Transcription/CaptionButton/CaptionButton.vue';
-export { default as CaptionConfirmDialog } from './Transcription/CaptionButton/CaptionConfirmDialog.vue';
 export { default as CaptionOverlay } from './Transcription/CaptionOverlay/CaptionOverlay.vue';
 export { default as TranscriptList } from './Transcription/TranscriptList/TranscriptList.vue';
+export { default as TranscriptionStatusPC } from './Transcription/TranscriptionStatus/TranscriptionStatusPC.vue';
+export { default as TranscriptionStatusMobile } from './Transcription/TranscriptionStatus/TranscriptionStatusMobile.vue';
 export { default as CaptionOverlayMobile } from './Transcription/CaptionOverlay/CaptionOverlayMobile.vue';
-export { default as CaptionEntryMobile } from './Transcription/CaptionButton/CaptionEntryMobile.vue';
-export { default as CaptionMenuMobile } from './Transcription/CaptionButton/CaptionMenuMobile.vue';
+export { default as LiveCaptionButtonMobile } from './Transcription/CaptionButton/LiveCaptionButtonMobile.vue';
+export { default as TranscriptButtonMobile } from './Transcription/CaptionButton/TranscriptButtonMobile.vue';
 export { default as CaptionSettingsMobile } from './Transcription/TranscriptList/CaptionSettingsMobile.vue';
 export { default as TranscriptListMobile } from './Transcription/TranscriptList/TranscriptListMobile.vue';
 export { useASRState } from './Transcription/useASRState';

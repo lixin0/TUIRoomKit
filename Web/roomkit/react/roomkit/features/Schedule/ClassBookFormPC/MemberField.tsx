@@ -1,14 +1,13 @@
-import type { ContactListProvider } from '../../../core';
+import type { RoomKitContactListProvider } from '../../../core';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { useLoginState } from 'tuikit-atomicx-react/room';
+import { useLoginStore } from 'tuikit-atomicx-react/room';
 import { IconClose, IconUserPlus, TUIAvatar, TUIButton, TUIDialog, TUIInput, TUIPopover, TUIToast, useI18n } from '../../../base';
 import UserPickerPC from '../../Participants/UserPickerPC/UserPickerPC';
 import { useResolvedContacts, useUserIdLookup } from '../../Participants/contactData';
 import type { PickedContact, PickerContact } from '../../Participants/contactData';
-import { CLASS_MODES } from '../classMode';
 
 interface MemberFieldProps {
-  contactList?: ContactListProvider;
+  contactList?: RoomKitContactListProvider;
   modelValue: PickedContact[];
   maxCount?: number;
   onUpdateModelValue: (users: PickedContact[]) => void;
@@ -20,8 +19,8 @@ const EMPTY_IDS: string[] = [];
 
 const MemberField = forwardRef<MemberFieldHandle, MemberFieldProps>(({ contactList, modelValue, maxCount, onUpdateModelValue }, ref) => {
   const { t } = useI18n();
-  const { loginUserInfo } = useLoginState();
-  const selfId = loginUserInfo?.userId;
+  const { loginUserInfo } = useLoginStore();
+  const selfId = loginUserInfo?.userID;
   const excludeIds = useMemo(() => selfId ? [selfId] : [], [selfId]);
   const { contacts, refreshContacts } = useResolvedContacts(EMPTY_IDS, excludeIds, contactList);
   const refreshContactsRef = useRef(refreshContacts);
@@ -31,21 +30,20 @@ const MemberField = forwardRef<MemberFieldHandle, MemberFieldProps>(({ contactLi
   const [isMenuOpen, setMenuOpen] = useState(false);
   const [isPickerOpen, setPickerOpen] = useState(false);
   const [isMemberLimitOpen, setMemberLimitOpen] = useState(false);
-  const isSmallLimit = maxCount === CLASS_MODES.small.maxMembers;
   const keyword = query.trim().toLowerCase();
   const hits = !keyword
     ? []
-    : contacts.filter(contact => !modelValue.some(user => user.userId === contact.userId)
-      && (contact.userName.toLowerCase().includes(keyword) || contact.userId.toLowerCase().includes(keyword)));
-  const selectedIds = useMemo(() => modelValue.map(user => user.userId), [modelValue]);
+    : contacts.filter(contact => !modelValue.some(user => user.userID === contact.userID)
+      && (contact.userName.toLowerCase().includes(keyword) || contact.userID.toLowerCase().includes(keyword)));
+  const selectedIds = useMemo(() => modelValue.map(user => user.userID), [modelValue]);
   const typedUserId = query.trim();
-  const isTypedUserIdTaken = modelValue.some(user => user.userId === typedUserId)
-    || contacts.some(contact => contact.userId === typedUserId);
+  const isTypedUserIdTaken = modelValue.some(user => user.userID === typedUserId)
+    || contacts.some(contact => contact.userID === typedUserId);
   const userIdLookupStatus = useUserIdLookup(isTypedUserIdTaken ? '' : typedUserId);
   const canAddTypedUserId = userIdLookupStatus === 'found';
-  /* A missing userId falls through to the plain "not found" text. */
+  /* A missing userID falls through to the plain "not found" text. */
   let emptyText = t('Schedule.AttendeeEmpty');
-  if (userIdLookupStatus === 'invalid') emptyText = t('UserPicker.UserIdInvalid');
+  if (userIdLookupStatus === 'invalid') emptyText = t('UserPicker.UserIDInvalid');
   else if (userIdLookupStatus === 'checking') emptyText = t('Schedule.AttendeeSearch');
 
   useEffect(() => {
@@ -54,13 +52,13 @@ const MemberField = forwardRef<MemberFieldHandle, MemberFieldProps>(({ contactLi
   useImperativeHandle(ref, () => ({ showMemberLimit: () => setMemberLimitOpen(true) }), []);
 
   function pick(contact: PickerContact) {
-    onUpdateModelValue([...modelValue, { userId: contact.userId, userName: contact.userName }]);
+    onUpdateModelValue([...modelValue, { userID: contact.userID, userName: contact.userName }]);
     setQuery('');
     setMenuOpen(false);
   }
   function addTypedUserId() {
-    onUpdateModelValue([...modelValue, { userId: typedUserId, userName: typedUserId }]);
-    TUIToast.success(t('UserPicker.UserIdAdded', { name: typedUserId }));
+    onUpdateModelValue([...modelValue, { userID: typedUserId, userName: typedUserId }]);
+    TUIToast.success(t('UserPicker.UserIDAdded', { name: typedUserId }));
     setQuery('');
     setMenuOpen(false);
   }
@@ -87,7 +85,7 @@ const MemberField = forwardRef<MemberFieldHandle, MemberFieldProps>(({ contactLi
           <div className="preclass-member-menu" style={{ width: fieldRef.current?.offsetWidth }}>
             {!hits.length && !canAddTypedUserId && <p className="preclass-member-empty">{emptyText}</p>}
             {hits.map(hit => (
-              <button key={hit.userId} type="button" className="preclass-member-hit" onClick={() => pick(hit)}>
+              <button key={hit.userID} type="button" className="preclass-member-hit" onClick={() => pick(hit)}>
                 <TUIAvatar size={20} src={hit.avatarUrl} alt={hit.userName} />
                 <b>{hit.userName}</b>
               </button>
@@ -96,17 +94,17 @@ const MemberField = forwardRef<MemberFieldHandle, MemberFieldProps>(({ contactLi
               <>
                 {hits.length
                   ? <div className="preclass-member-uid-sep" />
-                  : <p className="preclass-member-uid-hint">{t('UserPicker.UserIdNotInContacts', { id: typedUserId })}</p>}
+                  : <p className="preclass-member-uid-hint">{t('UserPicker.UserIDNotInContacts', { id: typedUserId })}</p>}
                 <button type="button" className="preclass-member-hit preclass-member-uid-action" onClick={addTypedUserId}>
                   <span className="preclass-member-uid-icon"><IconUserPlus size={18} /></span>
                   <span className="preclass-member-uid-text">
                     <span className="preclass-member-uid-title">
-                      {t('UserPicker.UserIdAddTitle')}
+                      {t('UserPicker.UserIDAddTitle')}
                       <code>{typedUserId}</code>
                     </span>
-                    <span className="preclass-member-uid-desc">{t('UserPicker.UserIdAddDesc')}</span>
+                    <span className="preclass-member-uid-desc">{t('UserPicker.UserIDAddDesc')}</span>
                   </span>
-                  <span className="preclass-member-uid-btn">{t('UserPicker.UserIdAdd')}</span>
+                  <span className="preclass-member-uid-btn">{t('UserPicker.UserIDAdd')}</span>
                 </button>
               </>
             )}
@@ -158,18 +156,18 @@ const MemberField = forwardRef<MemberFieldHandle, MemberFieldProps>(({ contactLi
       {!!modelValue.length && (
         <div className="preclass-member-chips">
           {modelValue.map(user => (
-            <span key={user.userId} className="preclass-member-chip">
-              <TUIAvatar size={18} src={contacts.find(contact => contact.userId === user.userId)?.avatarUrl ?? ''} alt={user.userName} />
+            <span key={user.userID} className="preclass-member-chip">
+              <TUIAvatar size={18} src={contacts.find(contact => contact.userID === user.userID)?.avatarUrl ?? ''} alt={user.userName} />
               <b>{user.userName}</b>
-              <button type="button" className="preclass-member-remove" aria-label={t('Schedule.RemoveParticipant', { userId: user.userName })} onClick={() => onUpdateModelValue(modelValue.filter(member => member.userId !== user.userId))}><IconClose size={10} /></button>
+              <button type="button" className="preclass-member-remove" aria-label={t('Schedule.RemoveParticipant', { userID: user.userName })} onClick={() => onUpdateModelValue(modelValue.filter(member => member.userID !== user.userID))}><IconClose size={10} /></button>
             </span>
           ))}
           <span className="preclass-member-count">{t('Schedule.AttendeeCount', { count: modelValue.length })}</span>
         </div>
       )}
       <UserPickerPC contactList={contactList} open={isPickerOpen} onUpdateOpen={setPickerOpen} mode="schedule" canAddByUserId selectedIds={selectedIds} onConfirm={handlePicked} />
-      <TUIDialog open={isMemberLimitOpen} onUpdateOpen={setMemberLimitOpen} width="380px" title={t(isSmallLimit ? 'Preclass.SmallMemberTitle' : 'Preclass.OneMemberTitle')} confirmText={t('Preclass.GotIt')} cancelText="" onConfirm={() => setMemberLimitOpen(false)}>
-        {t(isSmallLimit ? 'Preclass.SmallMember' : 'Preclass.OneMember')}
+      <TUIDialog open={isMemberLimitOpen} onUpdateOpen={setMemberLimitOpen} width="380px" title={t('Preclass.OneMemberTitle')} confirmText={t('Preclass.GotIt')} cancelText="" onConfirm={() => setMemberLimitOpen(false)}>
+        {t('Preclass.OneMember')}
       </TUIDialog>
     </div>
   );

@@ -7,4 +7,10 @@
   height: 24px;
   cursor: pointer;
   outline: none;
+
+  &.is-compact {
+    width: 20px;
+    min-width: 0;
+    margin: -2px;
+  }
 }

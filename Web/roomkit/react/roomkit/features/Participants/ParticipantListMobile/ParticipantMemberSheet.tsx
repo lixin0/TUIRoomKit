@@ -10,18 +10,18 @@ import './ParticipantMemberSheet.scss';
 export interface ParticipantMemberSheetProps {
   open: boolean;
   /** Outlives the sheet, so the rename dialog opened from it still knows whom it renames. */
-  userId: string;
+  userID: string;
   onUpdateOpen?: (open: boolean) => void;
 }
 
 export function ParticipantMemberSheet(props: ParticipantMemberSheetProps) {
-  const { open, userId, onUpdateOpen } = props;
+  const { open, userID, onUpdateOpen } = props;
   const { t } = useI18n();
 
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [newName, setNewName] = useState('');
 
-  const participant = useJoinedParticipant(userId);
+  const participant = useJoinedParticipant(userID);
   const { displayName, menuGroups } = useParticipantMenu(participant);
   const { runCommand, rename } = useParticipantActions();
 

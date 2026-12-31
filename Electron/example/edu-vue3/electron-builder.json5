@@ -14,8 +14,9 @@
   files: ['package.json', 'main/**', 'renderer/**'],
   asar: true,
   npmRebuild: false,
-  artifactName: '${productName}-${version}-${os}-${arch}.${ext}',
+  artifactName: 'RoomKit-Education-${os}-${arch}.${ext}',
   mac: {
+    icon: 'build/icon.icns',
     category: 'public.app-category.education',
     target: [{ target: 'dmg', arch: ['x64', 'arm64'] }],
     hardenedRuntime: true,
@@ -31,6 +32,7 @@
     sign: false,
   },
   win: {
+    icon: 'build/icon.ico',
     target: [{ target: 'nsis', arch: ['x64'] }],
   },
   nsis: {

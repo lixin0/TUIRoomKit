@@ -9,10 +9,10 @@ export interface CourseListProps {
   courses: ClassCourse[];
   canManage: boolean;
   isLoaded: boolean;
-  linkOf: (roomId: string) => string;
+  linkOf: (roomID: string) => string;
   /** Scene-owned empty state, e.g. the lobby's day-empty card. */
   empty?: ReactNode;
-  onJoin: (roomId: string) => void;
+  onJoin: (roomID: string) => void;
   onOpen: (course: ClassCourse) => void;
   onMore: (course: ClassCourse, command: CourseMoreCommand) => void;
 }
@@ -33,7 +33,7 @@ export default function CourseList({ courses, canManage, isLoaded, linkOf, empty
             ))}
         </div>
       )}
-      {courses.map(course => <CourseCard key={course.roomId} course={course} link={linkOf(course.roomId)} canManage={canManage} onJoin={onJoin} onOpen={onOpen} onMore={onMore} />)}
+      {courses.map(course => <CourseCard key={course.roomID} course={course} link={linkOf(course.roomID)} canManage={canManage} onJoin={onJoin} onOpen={onOpen} onMore={onMore} />)}
     </div>
   );
 }

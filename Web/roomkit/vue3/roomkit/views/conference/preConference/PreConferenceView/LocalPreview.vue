@@ -148,8 +148,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import TUIRoomEngine from '@tencentcloud/tuiroom-engine-js';
-import { DeviceError, DeviceType, useDeviceState, useLoginState } from 'tuikit-atomicx-vue3/room';
+import { DeviceError, DeviceType, useDeviceStore, useLoginStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconAlertCircle,
   IconCam,
@@ -169,13 +168,14 @@ import VideoDeviceMenu from '../../../../features/Device/VideoDeviceMenu/index.v
 import { checkInsecureContext, useDeviceFault } from '../../../../features/Device/useDeviceFault';
 import type { SettingsTab } from '../../../../features/Setting/SettingsDialogPC/SettingsDialogPC.vue';
 
+const isCameraTestLoading = ref(false);
 const MIC_TEST_INTERVAL = 200;
 
-const { loginUserInfo } = useLoginState();
+const { loginUserInfo } = useLoginStore();
 const userName = computed(() =>
-  loginUserInfo.value?.userName || loginUserInfo.value?.userId || '',
+  loginUserInfo.value?.nickname || loginUserInfo.value?.userID || '',
 );
-const avatarUrl = computed(() => loginUserInfo.value?.avatarUrl || '');
+const avatarUrl = computed(() => loginUserInfo.value?.avatarURL || '');
 const emit = defineEmits<{
   bannerChange: [key: string | undefined];
 }>();
@@ -186,7 +186,6 @@ const settingsOpen = ref(false);
 const settingsTab = ref<SettingsTab>('videoEffect');
 const {
   isCameraTesting,
-  isCameraTestLoading,
   isMicrophoneTesting,
   cameraLastError,
   microphoneLastError,
@@ -194,7 +193,7 @@ const {
   stopCameraTest,
   startMicrophoneTest,
   stopMicrophoneTest,
-} = useDeviceState();
+} = useDeviceStore();
 const {
   errorTitle,
   errorDesc,
@@ -216,7 +215,8 @@ async function startCameraPreview() {
     if (!previewRef.value) {
       return;
     }
-    await startCameraTest({ view: previewRef.value });
+    isCameraTestLoading.value = true;
+    try { await startCameraTest({ view: previewRef.value }); } finally { isCameraTestLoading.value = false; }
     clearDeviceFault(DeviceType.Camera);
   } catch (error) {
     await handleDeviceError(DeviceType.Camera, error);
@@ -275,10 +275,8 @@ function handleSettingsClose() {
 
 onMounted(() => {
   emit('bannerChange', checkInsecureContext() ? 'Device.Fault.InsecureBanner' : undefined);
-  TUIRoomEngine.once('ready', () => {
-    startCameraPreview().catch(() => {});
-    startMicrophonePreview().catch(() => {});
-  });
+  startCameraPreview().catch(() => {});
+  startMicrophonePreview().catch(() => {});
 });
 
 onBeforeUnmount(() => {
@@ -324,6 +322,7 @@ function leaveForSetting(tab: SettingsTab) {
   width: calc(100% + 2px) !important;
   height: calc(100% + 2px) !important;
   margin: -1px !important;
+  object-fit: cover !important;
 }
 
 .video-preview-loading {

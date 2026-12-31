@@ -8,7 +8,7 @@ import ScheduleCancelDialog from './ScheduleCancelDialog';
 import ScheduleShareDialog from './ScheduleShareDialog';
 
 export interface ScheduledListPCProps {
-  onJoin?: (roomId: string) => void;
+  onJoin?: (roomID: string) => void;
   onEdit?: (meeting: RoomInfo) => void;
 }
 
@@ -33,7 +33,7 @@ export const ScheduledListPC = forwardRef<ScheduledListPCExpose, ScheduledListPC
         currentUserId={currentUserId}
         loading={isLoading}
         error={loadError}
-        onJoin={roomId => onJoin?.(roomId)}
+        onJoin={roomID => onJoin?.(roomID)}
         onRefresh={getScheduledRoomList}
         onEdit={editScheduledRoom}
         onShare={meeting => openShare(meeting, 'invite')}

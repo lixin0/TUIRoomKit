@@ -21,7 +21,7 @@
   >
     <div v-if="!isCameraOn" class="education-participant-overlay-mask">
       <div class="education-participant-overlay-face">
-        <TUIAvatar :src="participant.avatarUrl" :alt="displayName" :size="faceSize" />
+        <TUIAvatar :src="participant.avatarURL" :alt="displayName" :size="faceSize" />
       </div>
     </div>
 
@@ -58,10 +58,17 @@
 
     <!-- Shown on tile hover: this layer lets presses through, so the hover is read off its parent. -->
     <div v-if="showActions" class="education-participant-overlay-actions">
-      <BoardAuthButton class="is-board" :participant="participant" viewer-is-teacher :size="14" />
-      <TrophyButton :participant="participant" viewer-is-teacher :size="14" />
-      <MicControlButton :participant="participant" viewer-is-teacher :size="14" />
-      <CameraControlButton :participant="participant" viewer-is-teacher :size="14" />
+      <EduStageToggleButton
+        v-if="stage"
+        :participant="participant"
+        :stage="stage"
+        is-teacher
+        :size="14"
+      />
+      <BoardAuthButton class="is-board" :participant="participant" is-teacher :size="14" />
+      <TrophyButton :participant="participant" is-teacher :size="14" />
+      <MicControlButton :participant="participant" is-teacher :size="14" />
+      <CameraControlButton :participant="participant" is-teacher :size="14" />
     </div>
   </div>
 </template>
@@ -84,8 +91,10 @@ import {
 import { useRoomKitState } from '../../core';
 import BoardAuthButton from '../../features/EduTools/ClassControls/BoardAuthButton.vue';
 import CameraControlButton from '../../features/EduTools/ClassControls/CameraControlButton.vue';
+import EduStageToggleButton from '../../features/EduTools/ClassControls/EduStageToggleButton.vue';
 import MicControlButton from '../../features/EduTools/ClassControls/MicControlButton.vue';
 import TrophyButton from '../../features/EduTools/ClassControls/TrophyButton.vue';
+import type { EduSmallClassStage } from '../../features/EduTools/useEduSmallClassStage';
 import { readBoardAuthorized } from '../../features/EduTools/classroomProtocol';
 import { readTrophyCount } from '../../features/EduTools/Trophy/trophyActions';
 import { useParticipantStatus } from '../../features/RoomView/useParticipantStatus';
@@ -97,18 +106,19 @@ const props = withDefaults(defineProps<{
   role: SeatRole;
   faceSize: number;
   /** The viewer is the teacher: a student's tile then carries the teacher's controls on hover. */
-  viewerIsTeacher?: boolean;
+  isTeacher?: boolean;
+  stage?: EduSmallClassStage;
   /** Smaller mic and text; placeholder sizes follow the tile width, as the mobile rail switches between 4:3 and 16:9. */
   isMobile?: boolean;
   /** A green halo around the tile while this participant speaks. */
   showSpeakingHalo?: boolean;
   /** Placeholder figure only, for tiles too small to fit the text. */
   hideLabel?: boolean;
-}>(), { participant: undefined, viewerIsTeacher: false, isMobile: false, showSpeakingHalo: false, hideLabel: false });
+}>(), { participant: undefined, isTeacher: false, stage: undefined, isMobile: false, showSpeakingHalo: false, hideLabel: false });
 
 const { participantViewUI: customUI } = useRoomKitState();
 
-const showActions = computed(() => props.viewerIsTeacher && props.role === 'student');
+const showActions = computed(() => props.isTeacher && props.role === 'student');
 const micSize = computed(() => (props.isMobile ? 12 : 14));
 
 const {
@@ -380,6 +390,8 @@ const waveInset = computed(() => {
 }
 
 .education-participant-placeholder {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;

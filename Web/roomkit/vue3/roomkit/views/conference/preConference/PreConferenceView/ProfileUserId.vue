@@ -1,12 +1,12 @@
 <template>
   <div class="pre-user-id" :class="`is-${size}`">
     <span class="pre-user-id-label">UserID</span>
-    <code class="pre-user-id-value" :title="userId">{{ userId }}</code>
+    <code class="pre-user-id-value" :title="userID">{{ userID }}</code>
     <TUICopyButton
       :copied="isCopied"
       :size="size"
       :aria-label="isCopied ? t('RoomInfo.Copied') : t('RoomInfo.Copy', { field: 'UserID' })"
-      @click.stop="copy(COPY_KEY, userId)"
+      @click.stop="copy(COPY_KEY, userID)"
     />
   </div>
 </template>
@@ -16,14 +16,14 @@ import { computed, watch } from 'vue';
 import { TUICopyButton, TUIToast, t, useCopyFeedback } from '../../../../base';
 
 const props = defineProps<{
-  userId: string;
+  userID: string;
   /** sm: PC profile popover. lg: H5 account sheet. */
   size: 'sm' | 'lg';
 }>();
 
-const COPY_KEY = 'userId';
+const COPY_KEY = 'userID';
 
-const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(() => props.userId);
+const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(() => props.userID);
 const isCopied = computed(() => copiedKeys.has(COPY_KEY));
 
 watch(isCopyFailed, (isFailed) => {

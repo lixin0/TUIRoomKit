@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useASRState } from '../useASRState';
 import SubtitleSettings from './SubtitleSettings';
@@ -9,59 +9,36 @@ import './TranscriptList.scss';
 
 export function TranscriptList(props: { style?: CSSProperties }) {
   const { style } = props;
-  const {
-    targetLanguage,
-    asrOn,
-    captionDisplayMode,
-  } = useASRState();
+  const { captionDisplayMode, ensureASRStarted } = useASRState();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const {
     keyword,
     setKeyword,
-    isSearchOpen,
     listRef,
-    toggleSearch: toggleSearchField,
-    closeSearch,
+    clearSearch,
     copyLog,
   } = useTranscriptToolbar();
 
-  function closeSettings() {
-    setIsSettingsOpen(false);
-  }
-
-  function toggleSearch() {
-    toggleSearchField();
-    closeSettings();
-  }
-
-  function toggleSettings() {
-    const next = !isSettingsOpen;
-    setIsSettingsOpen(next);
-    if (next) {
-      closeSearch();
-    }
-  }
+  useEffect(() => {
+    ensureASRStarted();
+  }, [ensureASRStarted]);
 
   return (
     <div className="transcript-panel" style={style}>
       <TranscriptToolbar
-        asrOn={asrOn}
         keyword={keyword}
-        searchOpen={isSearchOpen}
         settingsPressed={isSettingsOpen}
         onKeywordChange={setKeyword}
-        onToggleSearch={toggleSearch}
-        onCloseSearch={closeSearch}
+        onClearSearch={clearSearch}
         onCopy={() => {
           void copyLog();
         }}
-        onSettings={toggleSettings}
-        onCloseSettings={closeSettings}
+        onSettings={() => setIsSettingsOpen(open => !open)}
+        onCloseSettings={() => setIsSettingsOpen(false)}
         settingsSlot={<SubtitleSettings />}
       />
       <TranscriptLog
         ref={listRef}
-        targetLanguage={targetLanguage}
         captionMode={captionDisplayMode}
         keyword={keyword}
       />

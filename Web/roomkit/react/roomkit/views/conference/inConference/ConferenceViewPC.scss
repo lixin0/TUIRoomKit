@@ -164,6 +164,17 @@
   overflow: visible;
 }
 
+.conference-stage > .conference-stage-pip-host {
+  display: none;
+  flex: none;
+}
+
+.conference-stage-content,
+.conference-stage-content > * {
+  width: 100%;
+  height: 100%;
+}
+
 /* Top-right corner of the share tile, mirroring the sharing badge on the left. Only the
    button takes the pointer, so the board or annotation underneath keeps every other press. */
 .conference-share-actions {

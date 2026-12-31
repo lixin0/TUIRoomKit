@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useChatContext } from 'tuikit-atomicx-react/chat';
+import { useChatContext } from '../useChatChannel';
 import { IconEduNoticeEdit, TUIDialog, TUIInput, useI18n } from '../../../base';
 import { EDU_CLASS_EVENT_ID, latestProtocolEvent, sendNotice } from '../customMessage';
 import './ChatNoticeCard.scss';

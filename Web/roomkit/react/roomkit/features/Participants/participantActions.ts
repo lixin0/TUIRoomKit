@@ -3,11 +3,11 @@ import {
   DeviceStatus,
   DeviceType,
   RoomCallResult,
-  RoomParticipantRole,
+  ParticipantRole,
   RoomParticipantStatus,
-  useDeviceState,
-  useRoomParticipantState,
-  useRoomState,
+  useDeviceStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import { TUIMessageBox, TUIToast } from '../../base';
 import { EDU_CLASS_EVENT_ID, MIC_MUTE_ALL_EVENT_ID, sendNotice } from '../Chat/customMessage';
@@ -84,30 +84,31 @@ export interface ParticipantActionOptions {
 
 export function useParticipantActions(options: ParticipantActionOptions = {}) {
   // `currentRoom` is a live getter, so callbacks read it through the state object after awaits.
-  const roomState = useRoomState();
-  const participantState = useRoomParticipantState();
+  const roomState = useRoomStore();
+  const participantState = useRoomParticipantStore();
   const {
     microphoneStatus,
     cameraStatus,
     openLocalMicrophone,
-    closeLocalMicrophone,
     openLocalCamera,
     closeLocalCamera,
-  } = useDeviceState();
+  } = useDeviceStore();
   const { isLocal, isHostOrAdmin, canManageParticipant } = useParticipantPermission();
 
   async function toggleLocalMic() {
-    const open = microphoneStatus !== DeviceStatus.On;
+    const open = participantState.localParticipant?.microphoneStatus !== DeviceStatus.On;
     if (open && roomState.currentRoom?.isAllMicrophoneDisabled && !isHostOrAdmin) {
       TUIToast.warning(t('Device.AllMicDisabled'));
       return;
     }
     const done = await runParticipantAction(async () => {
       if (!open) {
-        await closeLocalMicrophone();
+        participantState.muteMicrophone();
         return;
       }
-      await openLocalMicrophone();
+      if (microphoneStatus !== DeviceStatus.On) {
+        await openLocalMicrophone();
+      }
       await participantState.unmuteMicrophone();
     });
     if (done) {
@@ -121,14 +122,14 @@ export function useParticipantActions(options: ParticipantActionOptions = {}) {
       TUIToast.warning(t('Device.AllCamDisabled'));
       return;
     }
-    if (await runParticipantAction(() => (open ? openLocalCamera() : closeLocalCamera()))) {
+    if (await runParticipantAction(async () => (open ? openLocalCamera() : closeLocalCamera()))) {
       TUIToast.success(t(open ? 'Participants.CamOpened' : 'Participants.CamClosed'));
     }
   }
 
   async function closeRemoteDevice(participant: RoomParticipant, deviceType: MediaDevice) {
-    const { userId } = participant;
-    if (!await runParticipantAction(() => participantState.closeParticipantDevice({ userId, deviceType }))) {
+    const { userID } = participant;
+    if (!await runParticipantAction(() => participantState.closeParticipantDevice({ userID, deviceType }))) {
       return;
     }
     const name = participantDisplayName(participant);
@@ -140,9 +141,9 @@ export function useParticipantActions(options: ParticipantActionOptions = {}) {
   }
 
   async function inviteRemoteDevice(participant: RoomParticipant, device: MediaDevice) {
-    const { userId } = participant;
+    const { userID } = participant;
     if (!await runParticipantAction(() => participantState.inviteToOpenDevice({
-      userId,
+      userID,
       device,
       timeout: DEVICE_REQUEST_TIMEOUT_SECONDS,
     }))) {
@@ -187,9 +188,9 @@ export function useParticipantActions(options: ParticipantActionOptions = {}) {
   }
 
   async function toggleChat(participant: RoomParticipant) {
-    const { userId, isMessageDisabled } = participant;
+    const { userID, isMessageDisabled } = participant;
     const name = participantDisplayName(participant);
-    if (await runParticipantAction(() => participantState.disableUserMessage({ userId, disable: !isMessageDisabled }))) {
+    if (await runParticipantAction(() => participantState.disableUserMessage({ userID, disable: !isMessageDisabled }))) {
       if (!options.education) {
         TUIToast.success(t(isMessageDisabled ? 'Participants.ChatUnmuted' : 'Participants.ChatMuted', { name }));
       }
@@ -197,21 +198,21 @@ export function useParticipantActions(options: ParticipantActionOptions = {}) {
   }
 
   async function setAdmin(participant: RoomParticipant) {
-    const { userId } = participant;
-    if (await runParticipantAction(() => participantState.setAdmin({ userId }))) {
+    const { userID } = participant;
+    if (await runParticipantAction(() => participantState.setAdmin({ userID }))) {
       TUIToast.success(t('Participants.SetAdminDone', { name: participantDisplayName(participant) }));
     }
   }
 
   async function revokeAdmin(participant: RoomParticipant) {
-    const { userId } = participant;
-    if (await runParticipantAction(() => participantState.revokeAdmin({ userId }))) {
+    const { userID } = participant;
+    if (await runParticipantAction(() => participantState.revokeAdmin({ userID }))) {
       TUIToast.success(t('Participants.RevokeAdminDone', { name: participantDisplayName(participant) }));
     }
   }
 
   async function transferOwner(participant: RoomParticipant) {
-    const { userId } = participant;
+    const { userID } = participant;
     const name = participantDisplayName(participant);
     const confirmed = await TUIMessageBox.confirm({
       title: t('Participants.TransferOwner'),
@@ -220,14 +221,14 @@ export function useParticipantActions(options: ParticipantActionOptions = {}) {
       cancelText: t('Participants.Cancel'),
     });
     // A role change keeps a share running; only turning the share ban on ends a member's share.
-    const done = confirmed && await runParticipantAction(() => participantState.transferOwner({ userId }));
+    const done = confirmed && await runParticipantAction(() => participantState.transferOwner({ userID }));
     if (done) {
       TUIToast.success(t('Participants.TransferOwnerDone', { name }));
     }
   }
 
   async function kick(participant: RoomParticipant) {
-    const { userId } = participant;
+    const { userID } = participant;
     const name = participantDisplayName(participant);
     const confirmed = await TUIMessageBox.danger({
       title: t('Participants.Kick'),
@@ -235,14 +236,14 @@ export function useParticipantActions(options: ParticipantActionOptions = {}) {
       confirmText: t('Participants.KickConfirm'),
       cancelText: t('Participants.Cancel'),
     });
-    if (confirmed && await runParticipantAction(() => participantState.kickUser({ userId }))) {
+    if (confirmed && await runParticipantAction(() => participantState.kickUser({ userID }))) {
       // Education toasts one line for a member disappearing, kicked or not:
       // the leave tip from useRoomTips. The class timeline reads the removal
       // from this teacher-published line instead.
       if (options.education) {
-        const roomId = roomState.currentRoom?.roomId || '';
-        if (roomId) {
-          void sendNotice(EDU_CLASS_EVENT_ID, roomId, 'member-kicked', { targetName: name }).catch((error) => {
+        const roomID = roomState.currentRoom?.roomID || '';
+        if (roomID) {
+          void sendNotice(EDU_CLASS_EVENT_ID, roomID, 'member-kicked', { targetName: name }).catch((error) => {
             console.error('[RoomKit.kick] notice failed:', error);
           });
         }
@@ -254,8 +255,8 @@ export function useParticipantActions(options: ParticipantActionOptions = {}) {
 
   async function rename(participant: RoomParticipant, nameCard: string): Promise<boolean> {
     const next = nameCard.trim();
-    const { userId } = participant;
-    if (!next || !await runParticipantAction(() => participantState.updateParticipantNameCard({ userId, nameCard: next }))) {
+    const { userID } = participant;
+    if (!next || !await runParticipantAction(() => participantState.updateParticipantNameCard({ userID, nameCard: next }))) {
       return false;
     }
     TUIToast.success(t('Participants.RenameDone'));
@@ -291,8 +292,8 @@ export function useParticipantActions(options: ParticipantActionOptions = {}) {
 }
 
 export function useRoomControlActions(options: { education?: boolean } = {}) {
-  const roomState = useRoomState();
-  const { participantList, disableAllDevices } = useRoomParticipantState();
+  const roomState = useRoomStore();
+  const { participantList, disableAllDevices } = useRoomParticipantStore();
 
   function setAllDevicesDisabled(deviceType: DeviceType, disable: boolean): Promise<boolean> {
     return runParticipantAction(() => disableAllDevices({ deviceType, disable }));
@@ -300,13 +301,13 @@ export function useRoomControlActions(options: { education?: boolean } = {}) {
 
   async function toggleAllMicrophone() {
     const disable = !roomState.currentRoom?.isAllMicrophoneDisabled;
-    const roomId = roomState.currentRoom?.roomId || '';
+    const roomID = roomState.currentRoom?.roomID || '';
     if (await setAllDevicesDisabled(DeviceType.Microphone, disable)) {
       let doneKey = disable ? 'Participants.MuteAllDone' : 'Participants.UnmuteAllDone';
       if (options.education) doneKey = disable ? 'Education.Settings.MuteAllOnSelf' : 'Education.Settings.MuteAllOffSelf';
       TUIToast.success(t(doneKey));
-      if (options.education && roomId) {
-        await sendNotice(MIC_MUTE_ALL_EVENT_ID, roomId, disable ? 'mic-disabled' : 'mic-allowed', {})
+      if (options.education && roomID) {
+        await sendNotice(MIC_MUTE_ALL_EVENT_ID, roomID, disable ? 'mic-disabled' : 'mic-allowed', {})
           .catch(error => console.error('[RoomKit.muteAll] notice failed:', error));
       }
     }
@@ -322,7 +323,7 @@ export function useRoomControlActions(options: { education?: boolean } = {}) {
   async function toggleAllScreenShare() {
     const disable = !roomState.currentRoom?.isAllScreenShareDisabled;
     const generalSharing = participantList.some(participant => (
-      participant.screenShareStatus === DeviceStatus.On && participant.role === RoomParticipantRole.GeneralUser
+      participant.screenShareStatus === DeviceStatus.On && participant.role === ParticipantRole.GeneralUser
     ));
     if (disable && generalSharing) {
       const confirmed = await TUIMessageBox.confirm({
@@ -344,14 +345,14 @@ export function useRoomControlActions(options: { education?: boolean } = {}) {
 }
 
 export function useParticipantCall() {
-  const roomState = useRoomState();
+  const roomState = useRoomStore();
   const { callUserToRoom } = roomState;
-  const { pendingParticipantList } = useRoomParticipantState();
+  const { pendingParticipantList } = useRoomParticipantStore();
   const pickerOpen = useSyncExternalStore(subscribeInvitePicker, getInvitePickerOpen, getInvitePickerOpen);
 
-  async function callUsers(userIdList: string[]): Promise<boolean> {
-    const roomId = roomState.currentRoom?.roomId;
-    if (!roomId) {
+  async function callUsers(userIDList: string[]): Promise<boolean> {
+    const roomID = roomState.currentRoom?.roomID;
+    if (!roomID) {
       TUIToast.warning(t('Participants.InviteFailure.no-room'));
       return false;
     }
@@ -359,12 +360,12 @@ export function useParticipantCall() {
       return false;
     }
     isInviting = true;
-    userIdList.forEach(clearNoAnswer);
+    userIDList.forEach(clearNoAnswer);
     try {
-      const results = await callUserToRoom({ roomId, userIdList, timeout: CALL_TIMEOUT_SECONDS });
-      results.forEach((result, userId) => {
+      const results = await callUserToRoom({ roomID, userIDList, timeout: CALL_TIMEOUT_SECONDS });
+      results.forEach((result, userID) => {
         if (result === RoomCallResult.AlreadyInCalling) {
-          markNoAnswer(userId);
+          markNoAnswer(userID);
         }
       });
       return true;
@@ -378,13 +379,13 @@ export function useParticipantCall() {
   }
 
   async function callOne(participant: RoomParticipant) {
-    if (await callUsers([participant.userId])) {
+    if (await callUsers([participant.userID])) {
       TUIToast.success(t('Participants.CallStarted', { name: participantDisplayName(participant) }));
     }
   }
 
   async function callAll() {
-    const targets = roomState.currentRoom?.roomId
+    const targets = roomState.currentRoom?.roomID
       ? pendingParticipantList.filter(item => item.roomStatus !== RoomParticipantStatus.InCalling)
       : [];
     if (targets.length === 0) {
@@ -392,7 +393,7 @@ export function useParticipantCall() {
       return;
     }
     const name = formatNameList(targets.map(participantDisplayName));
-    if (await callUsers(targets.map(item => item.userId))) {
+    if (await callUsers(targets.map(item => item.userID))) {
       TUIToast.success(t('Participants.CallAllStarted', { name }));
     }
   }
@@ -406,11 +407,11 @@ export function useParticipantCall() {
       TUIToast.warning(t('Participants.InviteFailure.empty'));
       return;
     }
-    if (!await callUsers(contacts.map(contact => contact.userId))) {
+    if (!await callUsers(contacts.map(contact => contact.userID))) {
       return;
     }
     TUIToast.success(t('Participants.CallStarted', {
-      name: formatNameList(contacts.map(contact => contact.userName || contact.userId)),
+      name: formatNameList(contacts.map(contact => contact.userName || contact.userID)),
     }));
     setInvitePickerOpen(false);
   }

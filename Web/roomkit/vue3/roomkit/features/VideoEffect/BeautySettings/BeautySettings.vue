@@ -51,14 +51,15 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
-import { useFreeBeautyState } from 'tuikit-atomicx-vue3/room';
+import { useBaseBeautyStore } from 'tuikit-atomicx-vue3/room';
 import { IconReset, TUISlider, TUISwitch, TUIToast, useI18n, t } from '../../../base';
 import {
+  fromBaseBeautyState,
   isBeautyEnabled,
-  normalizeBeautyLevels,
+  toBaseBeautyState,
   ZERO_BEAUTY,
+  type BeautyLevels,
 } from './beauty';
-import type { BeautyLevels } from './beauty';
 
 defineOptions({ name: 'BeautySettings' });
 
@@ -72,7 +73,7 @@ const props = withDefaults(defineProps<{
 });
 
 const { language } = useI18n();
-const { beautyConfig, setFreeBeauty, saveBeautySetting } = useFreeBeautyState();
+const { smoothLevel, whitenessLevel, ruddyLevel, setBeautyLevels } = useBaseBeautyStore();
 const isEnglish = computed(() => language.value.toLowerCase().startsWith('en'));
 
 const enabled = ref(false);
@@ -96,7 +97,11 @@ function snapshot(): BeautyLevels {
 }
 
 function restore() {
-  const levels = normalizeBeautyLevels(beautyConfig.value);
+  const levels = fromBaseBeautyState({
+    smoothLevel: smoothLevel.value,
+    whitenessLevel: whitenessLevel.value,
+    ruddyLevel: ruddyLevel.value,
+  });
   draft.beautyLevel = levels.beautyLevel;
   draft.whitenessLevel = levels.whitenessLevel;
   draft.ruddinessLevel = levels.ruddinessLevel;
@@ -104,13 +109,7 @@ function restore() {
 }
 
 async function commit(levels: BeautyLevels) {
-  await setFreeBeauty(levels);
-  // setFreeBeauty only drives enableTestBeautyStyle (camera-test preview).
-  // saveBeautySetting calls setBeautyStyle on the published conference stream.
-  await saveBeautySetting();
-  // saveBeautySetting clears the AtomicX cache; refill it so a later camera-on
-  // watch reapplies these levels instead of zeros.
-  await setFreeBeauty(levels);
+  await setBeautyLevels(toBaseBeautyState(levels));
   didPreview.value = true;
 }
 

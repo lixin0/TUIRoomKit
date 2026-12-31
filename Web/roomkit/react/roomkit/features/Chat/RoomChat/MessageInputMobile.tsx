@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent } from 'react';
+import type { CSSProperties, ChangeEvent, MouseEvent, PointerEvent, ReactNode } from 'react';
 import {
   IconChatVideo,
   IconFileMobile,
@@ -20,6 +20,7 @@ export interface MessageInputProps {
   maxLength?: number;
   /** Chat sheet is on screen. Opening it must not raise the keyboard. */
   active?: boolean;
+  prefixSlot?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
@@ -31,6 +32,7 @@ export function MessageInput(props: MessageInputProps) {
     placeholder = undefined,
     maxLength = 1000,
     active = false,
+    prefixSlot,
     className,
     style,
   } = props;
@@ -191,6 +193,7 @@ export function MessageInput(props: MessageInputProps) {
         </TUIPopover>
       </div>
       <div className="message-input-composer">
+        {prefixSlot}
         <textarea
           ref={draftRef}
           value={draft}

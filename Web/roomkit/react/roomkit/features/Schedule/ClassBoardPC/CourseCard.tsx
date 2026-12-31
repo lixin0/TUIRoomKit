@@ -17,7 +17,7 @@ export interface CourseCardProps {
   course: ClassCourse;
   link: string;
   canManage: boolean;
-  onJoin: (roomId: string) => void;
+  onJoin: (roomID: string) => void;
   onOpen: (course: ClassCourse) => void;
   onMore: (course: ClassCourse, command: CourseMoreCommand) => void;
 }
@@ -52,16 +52,16 @@ export default function CourseCard({ course, link, canManage, onJoin, onOpen, on
         <p className="preclass-course-sub">
           <span>{durationLabel(Math.round((course.end - course.start) / 60))}</span>
           <span className="preclass-course-id">
-            {t('Preclass.RoomId')}
+            {t('Preclass.RoomID')}
             {' '}
-            {course.roomId}
+            {course.roomID}
             <button
               type="button"
               className={`preclass-copy ${copied === 'room' ? 'is-copied' : ''}`}
-              aria-label={t('Preclass.CopyRoomId')}
+              aria-label={t('Preclass.CopyRoomID')}
               onClick={(event) => {
                 event.stopPropagation();
-                copy('room', course.roomId);
+                copy('room', course.roomID);
               }}
             >
               {copied === 'room' ? <IconCheck size={12} /> : <IconCopy size={12} />}
@@ -76,7 +76,7 @@ export default function CourseCard({ course, link, canManage, onJoin, onOpen, on
           <div className="preclass-course-ops" onClick={event => event.stopPropagation()}>
             {canManage && course.isMine && <span className="preclass-course-more"><CourseMoreMenu live={isLive} onCommand={command => onMore(course, command)} /></span>}
             <TUIButton className="preclass-course-op" variant="secondary" onClick={() => copy('invite', inviteText(course, link))}>{t(copied === 'invite' ? 'Preclass.Copied' : 'Preclass.CopyInvite')}</TUIButton>
-            <TUIButton className="preclass-course-op" variant={isLive ? 'primary' : 'secondary'} onClick={() => onJoin(course.roomId)}>{t('Preclass.EnterClass')}</TUIButton>
+            <TUIButton className="preclass-course-op" variant={isLive ? 'primary' : 'secondary'} onClick={() => onJoin(course.roomID)}>{t('Preclass.EnterClass')}</TUIButton>
           </div>
         </div>
       </div>

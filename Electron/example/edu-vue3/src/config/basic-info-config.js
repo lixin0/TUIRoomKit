@@ -36,6 +36,6 @@ export const EXPIRETIME = 604800;
 
 const generator = new LibGenerateTestUserSig(SDKAPPID, SDKSECRETKEY, EXPIRETIME);
 
-export function genTestUserSig(userId) {
-  return generator.genTestUserSig(userId);
+export function genTestUserSig(userID) {
+  return generator.genTestUserSig(userID);
 }

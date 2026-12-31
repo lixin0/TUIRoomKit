@@ -1,7 +1,7 @@
 <template>
   <TUIPopup
     :open="open"
-    :height="sheetHeight"
+    height="60%"
     :closable="false"
     @close="emit('close')"
   >
@@ -15,7 +15,7 @@
         <IconArrowRight :size="16" />
       </button>
       <div class="caption-settings-title">
-        {{ headTitle }}
+        {{ pickerType === 'source' ? t('AITools.SourceLanguage') : t('AITools.SettingsTitle') }}
       </div>
     </template>
     <div class="caption-settings-mobile">
@@ -33,20 +33,10 @@
         </button>
       </template>
       <template v-else>
-        <div v-if="canManageASR" class="caption-settings-row">
-          <span>{{ t('AITools.H5ShowFloating') }}</span>
-          <TUISwitch
-            :model-value="captionsOn"
-            :disabled="!asrOn"
-            size="h5"
-            @change="toggleCaptions"
-          />
-        </div>
         <button
-          v-if="canManageASR"
           class="caption-settings-row is-nav"
           type="button"
-          @click="openPicker('source')"
+          @click="openPicker()"
         >
           <span>{{ t('AITools.SourceLanguage') }}</span>
           <span class="caption-settings-value">
@@ -55,38 +45,25 @@
           </span>
         </button>
         <div class="caption-settings-row">
-          <span>{{ t('AITools.SubtitleModeSwitchLabel') }}</span>
-          <span v-if="isTransNone" class="caption-settings-hint">{{ transNoneHint }}</span>
+          <span>{{ t('AITools.TranslationSwitchLabel') }}</span>
+          <TUISwitch v-model="showTrans" size="lg" />
+        </div>
+        <div class="caption-settings-row" :class="{ 'is-disabled': !showTrans }">
+          <span>{{ t('AITools.ShowOriginalSwitchLabel') }}</span>
           <TUISwitch
-            v-else
-            :model-value="showTrans"
-            size="h5"
-            @update:model-value="setShowTrans"
+            v-model="showSourceLanguage"
+            :disabled="!showTrans"
+            size="lg"
           />
         </div>
-        <button
-          v-if="canManageASR"
-          class="caption-settings-row is-nav"
-          :class="{ 'is-dimmed': !showTrans }"
-          type="button"
-          :disabled="!showTrans"
-          @click="openPicker('target')"
-        >
-          <span>{{ t('AITools.TargetLanguage') }}</span>
-          <span class="caption-settings-value">
-            {{ targetLanguageLabel }}
-            <IconChevronRightMobile :size="12" />
-          </span>
-        </button>
       </template>
     </div>
   </TUIPopup>
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue';
+import { watch } from 'vue';
 import { IconArrowRight, IconCheck, IconChevronRightMobile, TUIPopup, TUISwitch, t } from '../../../base';
-import { useASRState } from '../useASRState';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 import { useSubtitleSettings } from './useSubtitleSettings';
 
@@ -98,47 +75,21 @@ const emit = defineEmits<{
   close: [];
 }>();
 
-const { asrOn, isTransNone, canManageASR, setShowTrans } = useASRState();
-const { capViewOpen, presentCaptionHint, hideCaptionOverlay, showTrans } = useSubtitleViewState();
+const { showTrans, showSourceLanguage } = useSubtitleViewState();
 const {
   pickerType,
   sourceLanguageLabel,
-  targetLanguageLabel,
-  transNoneHint,
   pickerValue,
   pickerOptions,
   applyPickedLanguage,
   openPicker,
 } = useSubtitleSettings();
 
-const sheetHeight = computed(() => (canManageASR.value ? '60%' : 'auto'));
-const captionsOn = computed(() => asrOn.value && capViewOpen.value);
-const headTitle = computed(() => {
-  if (pickerType.value === 'source') {
-    return t('AITools.SelectSourceLanguage');
-  }
-  if (pickerType.value === 'target') {
-    return t('AITools.SelectTargetLanguage');
-  }
-  return t('AITools.SettingsTitle');
-});
-
 watch(() => props.open, (open) => {
   if (open) {
     pickerType.value = undefined;
   }
 });
-
-function toggleCaptions(next: boolean) {
-  if (!asrOn.value) {
-    return;
-  }
-  if (next) {
-    presentCaptionHint();
-    return;
-  }
-  hideCaptionOverlay();
-}
 </script>
 
 <style scoped lang="scss">
@@ -164,7 +115,6 @@ function toggleCaptions(next: boolean) {
   font-size: var(--rk-fs-lg);
   font-weight: 600;
   line-height: 20px;
-  color: var(--rk-text-primary);
 }
 
 .caption-settings-row {
@@ -175,7 +125,7 @@ function toggleCaptions(next: boolean) {
   width: 100%;
   padding: 10px 0;
   font-size: var(--rk-fs-md);
-  color: var(--rk-text-primary);
+  color: inherit;
   text-align: left;
   background: transparent;
   border: 0;
@@ -185,19 +135,14 @@ function toggleCaptions(next: boolean) {
   cursor: pointer;
 }
 
-.caption-settings-row.is-dimmed {
-  opacity: 0.4;
+.caption-settings-row.is-disabled > span {
+  opacity: var(--rk-disabled-opacity);
 }
 
 .caption-settings-value {
   display: inline-flex;
   gap: 4px;
   align-items: center;
-  font-size: var(--rk-fs-sm);
-  color: var(--rk-text-tertiary);
-}
-
-.caption-settings-hint {
   font-size: var(--rk-fs-sm);
   color: var(--rk-text-tertiary);
 }
@@ -209,7 +154,7 @@ function toggleCaptions(next: boolean) {
   justify-content: space-between;
   padding: 10px 2px;
   font-size: var(--rk-fs-md);
-  color: var(--rk-text-primary);
+  color: inherit;
   text-align: left;
   cursor: pointer;
   background: transparent;

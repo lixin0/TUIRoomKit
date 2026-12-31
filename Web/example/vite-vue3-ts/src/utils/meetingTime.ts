@@ -1,7 +1,7 @@
 import { t } from '@tencentcloud/roomkit-web-vue3';
 
-export function formatRoomId(roomId: string) {
-  return roomId.replace(/(\d{3})(?=\d)/g, '$1 ');
+export function formatRoomID(roomID: string) {
+  return roomID.replace(/(\d{3})(?=\d)/g, '$1 ');
 }
 
 /** `seconds` is a Unix timestamp in seconds, as the schedule fields carry it. */

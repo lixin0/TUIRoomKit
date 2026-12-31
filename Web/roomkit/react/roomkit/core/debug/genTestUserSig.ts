@@ -3,15 +3,15 @@ import LibGenerateTestUserSig from './lib-generate-test-usersig-es.min';
 const DEFAULT_EXPIRE_TIME = 604800;
 
 export interface GenTestUserSigParams {
-  userId: string;
-  sdkAppId: number;
+  userID: string;
+  sdkAppID: number;
   secretKey: string;
   expireTime?: number;
 }
 
 export interface GenTestUserSigResult {
-  sdkAppId: number;
-  userId: string;
+  sdkAppID: number;
+  userID: string;
   userSig: string;
 }
 
@@ -20,17 +20,17 @@ export interface GenTestUserSigResult {
  * Do not use secretKey in client-side code in production.
  */
 export function genTestUserSig({
-  userId,
-  sdkAppId,
+  userID,
+  sdkAppID,
   secretKey,
   expireTime = DEFAULT_EXPIRE_TIME,
 }: GenTestUserSigParams): GenTestUserSigResult {
-  const generator = new LibGenerateTestUserSig(sdkAppId, secretKey, expireTime);
-  const userSig = generator.genTestUserSig(userId);
+  const generator = new LibGenerateTestUserSig(sdkAppID, secretKey, expireTime);
+  const userSig = generator.genTestUserSig(userID);
 
   return {
-    sdkAppId,
-    userId,
+    sdkAppID,
+    userID,
     userSig,
   };
 }

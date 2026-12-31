@@ -26,12 +26,13 @@
   top: 2px;
   right: 2px;
   z-index: 2;
-  color: var(--rk-text-tertiary);
+  color: rgba(255, 255, 255, 0.68);
   border-radius: 50%;
 }
 
 .caption-overlay-mobile-close:active {
-  background: var(--rk-bg-press, var(--rk-bg-hover));
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
   transform: scale(0.94);
 }
 

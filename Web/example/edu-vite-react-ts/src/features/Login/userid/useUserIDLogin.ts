@@ -42,11 +42,11 @@ export function useUserIDLogin(
       return;
     }
     if (!form.userID) {
-      setErrors({ userID: t('Login.UserIdRequired') });
+      setErrors({ userID: t('Login.UserIDRequired') });
       return;
     }
     if (!USER_ID_PATTERN.test(form.userID)) {
-      setErrors({ userID: t('Login.UserIdInvalid') });
+      setErrors({ userID: t('Login.UserIDInvalid') });
       return;
     }
     setErrors({ userID: '' });

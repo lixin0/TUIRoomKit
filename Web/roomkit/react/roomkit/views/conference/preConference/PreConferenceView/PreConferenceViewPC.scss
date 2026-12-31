@@ -218,6 +218,7 @@
   }
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- Kept in its original order so the cascade stays unchanged. */
 .refresh-return-card {
   display: flex;
   flex-direction: column;
@@ -306,7 +307,43 @@
   filter: brightness(1.06);
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- Kept in its original order so the cascade stays unchanged. */
 .refresh-return-btn:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.meeting-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 28px;
+  overflow: hidden;
+  background: var(--rk-bg-surface);
+  border-radius: var(--rk-radius-xl);
+}
+
+.meeting-panel-tabs {
+  margin-top: -12px;
+}
+
+.history-room-count {
+  flex: none;
+  font-size: var(--rk-fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--rk-text-secondary);
+  white-space: nowrap;
+}
+
+@media (width <= 900px) {
+  .meeting-panel {
+    min-height: 400px;
+  }
+}
+
+@media (width <= 520px) {
+  .meeting-panel {
+    padding: 20px;
+  }
 }

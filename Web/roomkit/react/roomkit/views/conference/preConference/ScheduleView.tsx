@@ -1,19 +1,19 @@
 import { useRoomKitState } from '../../../core/useRoomKitState';
 import { useState } from 'react';
-import { useLoginState } from 'tuikit-atomicx-react/room';
+import { useLoginStore } from 'tuikit-atomicx-react/room';
 import { RoomKitProvider } from '../../../base';
 import SchedulePanel from '../../../features/Schedule/SchedulePanel/SchedulePanel';
-import { scheduleRoomWithId } from '../../../features/Schedule/scheduleActions';
+import { scheduleRoom } from '../../../features/Schedule/scheduleActions';
 
 interface ScheduleViewProps {
-  roomId: string;
+  roomID: string;
   defaultRoomName?: string;
   onClosed: () => void;
 }
 
-export default function ScheduleView({ roomId, defaultRoomName, onClosed }: ScheduleViewProps) {
+export default function ScheduleView({ roomID, defaultRoomName, onClosed }: ScheduleViewProps) {
   const { contactList } = useRoomKitState();
-  const { loginUserInfo } = useLoginState();
+  const { loginUserInfo } = useLoginStore();
   const [open, setOpen] = useState(true);
   return (
     <RoomKitProvider cover>
@@ -21,9 +21,9 @@ export default function ScheduleView({ roomId, defaultRoomName, onClosed }: Sche
         contactList={contactList}
         open={open}
         onUpdateOpen={setOpen}
-        userName={loginUserInfo?.userName || loginUserInfo?.userId || ''}
+        userName={loginUserInfo?.nickname || loginUserInfo?.userID || ''}
         defaultRoomName={defaultRoomName}
-        schedule={input => scheduleRoomWithId(roomId, input)}
+        schedule={input => scheduleRoom(input, { roomID })}
         onClosed={onClosed}
       />
     </RoomKitProvider>

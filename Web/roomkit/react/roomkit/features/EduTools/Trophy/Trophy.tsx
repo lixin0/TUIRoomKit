@@ -113,8 +113,8 @@ const LANDING_BADGE_OFFSET_Y = 13;
 
 /** The burst flies toward the awarded member's trophy badge when the awarded
  * member is on the scene's stage; nobody on stage means no flight at all. */
-function landing(userId: string): { x: number; y: number } | null {
-  const tile = document.querySelector<HTMLElement>(`[data-trophy-landing="${CSS.escape(userId)}"]`);
+function landing(userID: string): { x: number; y: number } | null {
+  const tile = document.querySelector<HTMLElement>(`[data-trophy-landing="${CSS.escape(userID)}"]`);
   if (!tile) {
     return null;
   }
@@ -148,7 +148,7 @@ export function Trophy() {
 
   return createPortal(
     queue.map((item) => {
-      const point = landing(item.userId);
+      const point = landing(item.userID);
       return (
         <div
           key={item.seq}

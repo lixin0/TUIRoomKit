@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  CallRejectReason,
+  CallRejectionReason,
   RoomEvent,
-  useRoomState,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import type { RoomCall, RoomInfo, RoomType } from 'tuikit-atomicx-react/room';
 import { TUIToast, t } from '@tencentcloud/roomkit-web-react';
@@ -10,7 +10,7 @@ import { TUIToast, t } from '@tencentcloud/roomkit-web-react';
 const INVITE_DURATION_SECONDS = 60;
 
 export interface IncomingInvitation {
-  roomId: string;
+  roomID: string;
   roomName: string;
   inviterName: string;
   inviterAvatar: string;
@@ -23,7 +23,7 @@ export interface IncomingInvitation {
 }
 
 export interface AcceptCallParams {
-  roomId: string;
+  roomID: string;
   password?: string;
   roomType?: RoomType;
 }
@@ -38,7 +38,7 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
   // Event handlers and the timer outlive a render, so they read the current values here.
   const incomingRef = useRef<IncomingInvitation | null>(null);
   const countdownRef = useRef(0);
-  const { currentRoom, subscribeEvent, unsubscribeEvent, acceptCall, rejectCall, getRoomInfo } = useRoomState();
+  const { currentRoom, subscribeEvent, unsubscribeEvent, acceptCall, rejectCall, getRoomInfo } = useRoomStore();
   const latestRef = useRef({ options, currentRoom, acceptCall, rejectCall, getRoomInfo });
   latestRef.current = { options, currentRoom, acceptCall, rejectCall, getRoomInfo };
   const countdownTimerRef = useRef<ReturnType<typeof setInterval>>();
@@ -80,8 +80,8 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
 
   function show(next: IncomingInvitation) {
     const previous = incomingRef.current;
-    if (previous && previous.roomId !== next.roomId) {
-      void latestRef.current.rejectCall({ roomId: previous.roomId });
+    if (previous && previous.roomID !== next.roomID) {
+      void latestRef.current.rejectCall({ roomID: previous.roomID });
     }
     setIncoming(next);
     startCountdown(INVITE_DURATION_SECONDS);
@@ -95,15 +95,15 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
     hide();
     try {
       if (action === 'accept') {
-        await latestRef.current.acceptCall({ roomId: current.roomId });
+        await latestRef.current.acceptCall({ roomID: current.roomID });
         latestRef.current.options?.onAcceptCall?.({
-          roomId: current.roomId,
+          roomID: current.roomID,
           password: current.password,
           roomType: current.roomType,
         });
         return;
       }
-      await latestRef.current.rejectCall({ roomId: current.roomId });
+      await latestRef.current.rejectCall({ roomID: current.roomID });
       TUIToast.info(t(action === 'timeout' ? 'RoomInvitation.Timeout' : 'RoomInvitation.Rejected'));
     } catch (error) {
       console.error(`[useRoomInvitation] Failed to ${action} invitation:`, error);
@@ -114,11 +114,11 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
   }
 
   useEffect(() => {
-    async function loadSchedule(roomId: string) {
+    async function loadSchedule(roomID: string) {
       try {
-        const { scheduledStartTime, scheduledEndTime } = await latestRef.current.getRoomInfo({ roomId });
+        const { scheduledStartTime, scheduledEndTime } = await latestRef.current.getRoomInfo({ roomID });
         const { current } = incomingRef;
-        if (!scheduledStartTime || !scheduledEndTime || current?.roomId !== roomId) {
+        if (!scheduledStartTime || !scheduledEndTime || current?.roomID !== roomID) {
           return;
         }
         setIncoming({ ...current, scheduledStartTime, scheduledEndTime });
@@ -128,24 +128,24 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
     }
 
     function onCallReceived({ roomInfo, call }: { roomInfo: RoomInfo; call: RoomCall }) {
-      if (latestRef.current.currentRoom?.roomId) {
+      if (latestRef.current.currentRoom?.roomID) {
         void latestRef.current.rejectCall({
-          roomId: roomInfo.roomId,
-          reason: CallRejectReason.InOtherRoom,
+          roomID: roomInfo.roomID,
+          reason: CallRejectionReason.InOtherRoom,
         });
         return;
       }
       show({
-        roomId: roomInfo.roomId,
-        roomName: roomInfo.roomName || roomInfo.roomId,
-        inviterName: call.caller.userName || call.caller.userId,
-        inviterAvatar: call.caller.avatarUrl || '',
+        roomID: roomInfo.roomID,
+        roomName: roomInfo.roomName || roomInfo.roomID,
+        inviterName: call.caller.userName || call.caller.userID,
+        inviterAvatar: call.caller.avatarURL || '',
         password: roomInfo.password || undefined,
         roomType: roomInfo.roomType,
-        hostName: roomInfo.roomOwner?.userName || roomInfo.roomOwner?.userId || undefined,
+        hostName: roomInfo.roomOwner?.userName || roomInfo.roomOwner?.userID || undefined,
         participantCount: roomInfo.participantCount || undefined,
       });
-      loadSchedule(roomInfo.roomId);
+      loadSchedule(roomInfo.roomID);
     }
 
     function onCallHandledByOtherDevice() {
@@ -157,7 +157,7 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
     }
 
     function onCallClosed({ roomInfo }: { roomInfo: RoomInfo }) {
-      if (incomingRef.current?.roomId === roomInfo.roomId) {
+      if (incomingRef.current?.roomID === roomInfo.roomID) {
         hide();
       }
     }

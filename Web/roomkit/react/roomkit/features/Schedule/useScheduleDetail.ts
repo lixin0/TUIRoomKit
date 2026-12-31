@@ -1,6 +1,6 @@
 /* eslint-disable no-await-in-loop */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { RoomStatus, roomClient, useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
+import { RoomStatus, useLoginStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import type { RoomInfo, RoomUser } from 'tuikit-atomicx-react/room';
 import { TUIToast } from '../../base';
 import { t, useI18n } from '../../i18n';
@@ -28,41 +28,53 @@ function subscribeRoomPatches(listener: () => void) {
 function getRoomPatches() {
   return roomPatches;
 }
-function patchRoom(roomId: string, patch: Partial<RoomInfo>) {
-  roomPatches = { ...roomPatches, [roomId]: { ...roomPatches[roomId], ...patch } };
+function patchRoom(roomID: string, patch: Partial<RoomInfo>) {
+  roomPatches = { ...roomPatches, [roomID]: { ...roomPatches[roomID], ...patch } };
   roomPatchListeners.forEach(listener => listener());
 }
 export function withRoomPatch(room: RoomInfo): RoomInfo {
-  return roomPatches[room.roomId] ? { ...room, ...roomPatches[room.roomId] } : room;
+  return roomPatches[room.roomID] ? { ...room, ...roomPatches[room.roomID] } : room;
 }
+type ScheduleDetailRoomApi = Pick<
+  ReturnType<typeof useRoomStore>,
+  'getScheduledAttendees' | 'getRoomInfo' | 'cancelScheduledRoom'
+>;
+let boundDetailRoomApi: ScheduleDetailRoomApi | null = null;
+function getDetailRoomApi(): ScheduleDetailRoomApi {
+  return boundDetailRoomApi ?? useRoomStore();
+}
+
 export function useScheduledRoomList(): RoomInfo[] {
-  const { scheduledRoomList } = useRoomState();
+  const roomState = useRoomStore();
+  boundDetailRoomApi = roomState;
+  const { scheduledRoomList } = roomState;
   const patches = useSyncExternalStore(subscribeRoomPatches, getRoomPatches, getRoomPatches);
   return useMemo(
-    () => scheduledRoomList.map(room => (patches[room.roomId] ? { ...room, ...patches[room.roomId] } : room)),
+    () => scheduledRoomList.map(room => (patches[room.roomID] ? { ...room, ...patches[room.roomID] } : room)),
     [scheduledRoomList, patches],
   );
 }
 export async function getScheduledRoomDetail(
-  roomId: string,
+  roomID: string,
   withAttendees = true,
-  currentRoomId?: () => string,
+  currentRoomID?: () => string,
 ) {
+  const roomApi = getDetailRoomApi();
   try {
     const attendees: RoomUser[] = [];
     if (withAttendees) {
       let cursor = '';
       do {
-        const page = await roomClient.getScheduledAttendees({ roomId, cursor });
+        const page = await roomApi.getScheduledAttendees({ roomID, cursor });
         attendees.push(...page.attendees);
         ({ cursor } = page);
       } while (cursor);
-      if (!currentRoomId) patchRoom(roomId, { scheduleAttendees: attendees });
+      if (!currentRoomID) patchRoom(roomID, { scheduleAttendees: attendees });
     }
-    const info = await roomClient.getRoomInfo({ roomId });
-    if (!currentRoomId || roomId === currentRoomId()) {
-      patchRoom(roomId, {
-        ...(currentRoomId && withAttendees ? { scheduleAttendees: attendees } : {}),
+    const info = await roomApi.getRoomInfo({ roomID });
+    if (!currentRoomID || roomID === currentRoomID()) {
+      patchRoom(roomID, {
+        ...(currentRoomID && withAttendees ? { scheduleAttendees: attendees } : {}),
         password: info.password || '',
       });
     }
@@ -70,9 +82,9 @@ export async function getScheduledRoomDetail(
     console.error('[Schedule] Failed to load meeting detail:', err);
   }
 }
-export async function cancelScheduledRoom({ roomId }: { roomId: string }): Promise<boolean> {
+export async function cancelScheduledRoom({ roomID }: { roomID: string }): Promise<boolean> {
   try {
-    await roomClient.cancelScheduledRoom({ roomId });
+    await getDetailRoomApi().cancelScheduledRoom({ roomID });
     TUIToast.success(t('Schedule.Cancelled'));
     return true;
   } catch (err) {
@@ -85,12 +97,13 @@ export function useScheduledRoomActions(
   onEdit: (meeting: RoomInfo) => void,
   scheduledRoomList: RoomInfo[],
 ) {
-  const { loginUserInfo } = useLoginState();
-  const hostName = loginUserInfo?.userName?.trim() || loginUserInfo?.userId || '';
+  boundDetailRoomApi = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
+  const hostName = loginUserInfo?.nickname?.trim() || loginUserInfo?.userID || '';
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [shareMode, setShareMode] = useState<'invite' | 'detail'>('invite');
-  const [shareRoomId, setShareRoomId] = useState('');
-  const shareMeeting = scheduledRoomList.find(room => room.roomId === shareRoomId);
+  const [shareRoomID, setShareRoomID] = useState('');
+  const shareMeeting = scheduledRoomList.find(room => room.roomID === shareRoomID);
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const [cancelMeeting, setCancelMeeting] = useState<RoomInfo>();
   const [isCancelling, setIsCancelling] = useState(false);
@@ -98,14 +111,14 @@ export function useScheduledRoomActions(
   const listRef = useRef(scheduledRoomList);
   listRef.current = scheduledRoomList;
   async function openShare(meeting: RoomInfo, mode: 'invite' | 'detail') {
-    await getScheduledRoomDetail(meeting.roomId, mode === 'detail');
-    setShareRoomId(meeting.roomId);
+    await getScheduledRoomDetail(meeting.roomID, mode === 'detail');
+    setShareRoomID(meeting.roomID);
     setShareMode(mode);
     setIsShareOpen(true);
   }
   async function editScheduledRoom(meeting: RoomInfo) {
-    await getScheduledRoomDetail(meeting.roomId);
-    onEdit(withRoomPatch(listRef.current.find(room => room.roomId === meeting.roomId) ?? meeting));
+    await getScheduledRoomDetail(meeting.roomID);
+    onEdit(withRoomPatch(listRef.current.find(room => room.roomID === meeting.roomID) ?? meeting));
   }
   function openCancel(meeting: RoomInfo) {
     setCancelMeeting(meeting);
@@ -116,7 +129,7 @@ export function useScheduledRoomActions(
     isCancellingRef.current = true;
     setIsCancelling(true);
     try {
-      if (await cancelScheduledRoom({ roomId: cancelMeeting.roomId })) {
+      if (await cancelScheduledRoom({ roomID: cancelMeeting.roomID })) {
         setIsCancelOpen(false);
         setCancelMeeting(undefined);
       }
@@ -145,23 +158,23 @@ function useCopyFeedback(resetAfterMs: number) {
 }
 function getScheduleAttendees(meeting?: RoomInfo | null) {
   return (meeting?.scheduleAttendees ?? [])
-    .filter(user => user.userId && !/#|not[_-]?found/i.test(user.userId))
-    .map(user => ({ ...user, userName: user.userName.trim() || user.userId }));
+    .filter(user => user.userID && !/#|not[_-]?found/i.test(user.userID))
+    .map(user => ({ ...user, userName: user.userName.trim() || user.userID }));
 }
-function getScheduleCopyFields(roomId: string, password: string, passwordLabel: string) {
+function getScheduleCopyFields(roomID: string, password: string, passwordLabel: string) {
   return [
-    { key: 'roomId', label: t('Invitation.RoomId'), value: roomId, copyLabel: t('Schedule.CopyRoomId') },
+    { key: 'roomID', label: t('Invitation.RoomID'), value: roomID, copyLabel: t('Schedule.CopyRoomID') },
     ...(password ? [{ key: 'password', label: passwordLabel, value: password, copyLabel: t('Schedule.CopyPassword') }] : []),
-    { key: 'link', label: t('Invitation.Link'), value: roomShareLink(roomId), copyLabel: t('Schedule.CopyLink') },
+    { key: 'link', label: t('Invitation.Link'), value: roomShareLink(roomID), copyLabel: t('Schedule.CopyLink') },
   ];
 }
 export function useScheduleDetail(
-  roomId: string,
-  emit: { onBack?: () => void; onCancelled?: (roomId: string) => void },
+  roomID: string,
+  emit: { onBack?: () => void; onCancelled?: (roomID: string) => void },
 ) {
   useI18n();
   const scheduledRoomList = useScheduledRoomList();
-  const { loginUserInfo } = useLoginState();
+  const { loginUserInfo } = useLoginStore();
   const [page, setPage] = useState<'detail' | 'members'>('detail');
   const [attendeeQuery, setAttendeeQuery] = useState('');
   const { copiedFieldKey, setCopiedFieldKey, showCopyFeedback } = useCopyFeedback(1800);
@@ -169,26 +182,26 @@ export function useScheduleDetail(
   const [isCancelling, setIsCancelling] = useState(false);
   const isCancellingRef = useRef(false);
   const isClosedLocallyRef = useRef(false);
-  const roomIdRef = useRef(roomId);
-  roomIdRef.current = roomId;
+  const roomIDRef = useRef(roomID);
+  roomIDRef.current = roomID;
   const emitRef = useRef(emit);
   emitRef.current = emit;
-  const meeting = scheduledRoomList.find(room => room.roomId === roomId);
-  const currentUserId = loginUserInfo?.userId ?? '';
-  const isSelfHost = !!currentUserId && meeting?.roomOwner?.userId === currentUserId;
+  const meeting = scheduledRoomList.find(room => room.roomID === roomID);
+  const currentUserId = loginUserInfo?.userID ?? '';
+  const isSelfHost = !!currentUserId && meeting?.roomOwner?.userID === currentUserId;
   const host = (() => {
     const owner = meeting?.roomOwner;
-    const userId = owner?.userId ?? '';
-    const attendee = meeting?.scheduleAttendees?.find(user => user.userId === userId);
+    const userID = owner?.userID ?? '';
+    const attendee = meeting?.scheduleAttendees?.find(user => user.userID === userID);
     const self = isSelfHost ? loginUserInfo : undefined;
     return {
-      userId,
-      userName: owner?.userName || self?.userName || attendee?.userName || userId,
-      avatarUrl: owner?.avatarUrl || self?.avatarUrl || attendee?.avatarUrl || '',
+      userID,
+      userName: owner?.userName || self?.nickname || attendee?.userName || userID,
+      avatarUrl: owner?.avatarURL || self?.avatarURL || attendee?.avatarURL || '',
     };
   })();
   const scheduleAttendees = getScheduleAttendees(meeting)
-    .map(user => ({ ...user, isHost: user.userId === host.userId }));
+    .map(user => ({ ...user, isHost: user.userID === host.userID }));
   const keyword = attendeeQuery.trim().toLowerCase();
   const filteredAttendees = keyword
     ? scheduleAttendees.filter(user => user.userName.toLowerCase().includes(keyword))
@@ -210,8 +223,8 @@ export function useScheduleDetail(
     { label: t('Schedule.Timezone'), value: timezoneLabel(localTimezone()) },
   ];
   const password = meeting?.password?.trim() ?? '';
-  const copyFields = getScheduleCopyFields(roomId, password, t('Schedule.Password'))
-    .map(field => ({ ...field, display: field.key === 'roomId' ? field.value.replace(/(\d{3})(?=\d)/g, '$1 ') : field.value }));
+  const copyFields = getScheduleCopyFields(roomID, password, t('Schedule.Password'))
+    .map(field => ({ ...field, display: field.key === 'roomID' ? field.value.replace(/(\d{3})(?=\d)/g, '$1 ') : field.value }));
   async function copyField(key: string, value: string) {
     try {
       await copyTextToClipboard(value);
@@ -247,9 +260,9 @@ export function useScheduleDetail(
     setIsCancelling(true);
     isClosedLocallyRef.current = true;
     try {
-      if (await cancelScheduledRoom({ roomId })) {
+      if (await cancelScheduledRoom({ roomID })) {
         setIsCancelOpen(false);
-        emitRef.current.onCancelled?.(roomId);
+        emitRef.current.onCancelled?.(roomID);
       } else {
         isClosedLocallyRef.current = false;
       }
@@ -270,9 +283,9 @@ export function useScheduleDetail(
     setPage('detail');
     setAttendeeQuery('');
     setCopiedFieldKey('');
-    if (roomId) void getScheduledRoomDetail(roomId, true, () => roomIdRef.current);
+    if (roomID) void getScheduledRoomDetail(roomID, true, () => roomIDRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomId]);
+  }, [roomID]);
   return {
     page, setPage, attendeeQuery, setAttendeeQuery, copiedFieldKey, isCancelOpen, setIsCancelOpen, isCancelling,
     meeting, host, scheduleAttendees, filteredAttendees, attendeeCountText, canManage, timeFields,
@@ -291,7 +304,7 @@ export function useScheduleShare(props: ScheduleShareProps) {
   const mode = props.mode ?? 'invite';
   const timeText = formatScheduleRange(props.meeting?.scheduledStartTime ?? 0, props.meeting?.scheduledEndTime ?? 0);
   const copyFields = props.meeting
-    ? getScheduleCopyFields(props.meeting.roomId, props.meeting.password || '', t('Invitation.Password'))
+    ? getScheduleCopyFields(props.meeting.roomID, props.meeting.password || '', t('Invitation.Password'))
     : [];
   const title = (() => {
     if (mode === 'detail') {

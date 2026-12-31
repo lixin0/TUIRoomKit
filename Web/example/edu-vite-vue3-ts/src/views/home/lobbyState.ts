@@ -4,7 +4,7 @@ import { getPlatform } from '@tencentcloud/universal-api';
 export type ClassRole = 'teacher' | 'assistant' | 'student';
 
 const ROLE_STORAGE_KEY = 'tuiRoom-classRole';
-const RESUME_ROOM_STORAGE_KEY = 'tuiRoom-resumeRoomId';
+const RESUME_ROOM_STORAGE_KEY = 'tuiRoom-resumeRoomID';
 
 export const isPC = getPlatform() === 'pc';
 
@@ -31,13 +31,13 @@ export function switchClassRole(role: ClassRole) {
  * HomeView records the class on enter and clears it on any `exited`, so a record
  * that survives into the lobby means this tab was refreshed while in class.
  */
-export const resumeRoomId = ref(sessionStorage.getItem(RESUME_ROOM_STORAGE_KEY) || '');
+export const resumeRoomID = ref(sessionStorage.getItem(RESUME_ROOM_STORAGE_KEY) || '');
 
-export function rememberResumeRoom(roomId: string) {
-  sessionStorage.setItem(RESUME_ROOM_STORAGE_KEY, roomId);
+export function rememberResumeRoom(roomID: string) {
+  sessionStorage.setItem(RESUME_ROOM_STORAGE_KEY, roomID);
 }
 
 export function forgetResumeRoom() {
   sessionStorage.removeItem(RESUME_ROOM_STORAGE_KEY);
-  resumeRoomId.value = '';
+  resumeRoomID.value = '';
 }

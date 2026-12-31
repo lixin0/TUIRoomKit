@@ -3,7 +3,7 @@
  * who comes first, who holds the speaker picture, how big a tile is, and how the phone
  * gallery pages its streams.
  */
-import { DeviceStatus, RoomParticipantRole } from 'tuikit-atomicx-vue3/room';
+import { DeviceStatus, ParticipantRole as RoomParticipantRole } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 
 /** RoomView templates owned by RoomKit-next (not AtomicX). */
@@ -15,14 +15,18 @@ export enum RoomLayoutTemplate {
   SingleLayout = 'singleLayout',
 }
 
+function participantDisplayName(participant: RoomParticipant): string {
+  return (participant.nameCard || participant.userName || participant.userID || '').trim();
+}
+
 /**
- * Display order of camera tiles. Earlier rules rank first; a participant matching a rule
- * goes before one that does not, and ties fall through to the next rule.
+ * Display order of camera tiles. Matches Participants/participantData.ts:
+ * self, owner, admin, sharer, camera+mic, camera, mic; ties fall back to display name.
  */
 export function createParticipantComparator(localUserId: string) {
   const sortRules: ((participant: RoomParticipant) => boolean)[] = [
+    participant => participant.userID === localUserId,
     participant => participant.role === RoomParticipantRole.Owner,
-    participant => participant.userId === localUserId,
     participant => participant.role === RoomParticipantRole.Admin,
     participant => participant.screenShareStatus === DeviceStatus.On,
     participant => participant.cameraStatus === DeviceStatus.On && participant.microphoneStatus === DeviceStatus.On,
@@ -36,6 +40,14 @@ export function createParticipantComparator(localUserId: string) {
       if (order !== 0) {
         return order;
       }
+    }
+    const leftName = participantDisplayName(a);
+    const rightName = participantDisplayName(b);
+    if (leftName < rightName) {
+      return -1;
+    }
+    if (rightName < leftName) {
+      return 1;
     }
     return 0;
   };
@@ -51,13 +63,13 @@ export interface SpeakerState {
   lastHeardAt: number;
 }
 
-function findLoudestId(volumes: Map<string, number>): string {
+function findLoudestId(volumes: ReadonlyMap<string, number>): string {
   let loudestId = '';
   let loudest = 0;
-  volumes.forEach((volume, userId) => {
+  volumes.forEach((volume, userID) => {
     if (volume > loudest) {
       loudest = volume;
-      loudestId = userId;
+      loudestId = userID;
     }
   });
   return loudestId;
@@ -66,12 +78,12 @@ function findLoudestId(volumes: Map<string, number>): string {
 /**
  * The next speaker after a volume report. The current speaker keeps the picture while
  * audible and through SPEAKER_HOLD of silence; going quiet never hands it back to nobody.
- * @param volumes Engine volumes by userId; 0 means silent, and people who left drop out.
+ * @param volumes Engine volumes by userID; 0 means silent, and people who left drop out.
  * @param mutedLocalUserId The local user while muted: a muted track still reports volume.
  */
 export function nextSpeakerState(
   state: SpeakerState,
-  volumes: Map<string, number>,
+  volumes: ReadonlyMap<string, number>,
   now: number,
   mutedLocalUserId: string,
 ): SpeakerState {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { RoomParticipant } from 'tuikit-atomicx-react/room';
-import { useRoomParticipantState, useRoomState } from 'tuikit-atomicx-react/room';
-import { getChannel } from 'tuikit-atomicx-react/chat';
+import { useRoomParticipantStore } from 'tuikit-atomicx-react/room';
+import { useChatContext } from '../../Chat/useChatChannel';
 import { TUIToast, t } from '../../../base';
 import { participantDisplayName } from '../../Participants/participantData';
 import { useWriteParticipantMetaData } from '../../Participants/participantMetaData';
@@ -37,7 +37,7 @@ const TROPHY_FX_DURATION_MS = 3000;
 
 interface TrophyFxItem {
   seq: number;
-  userId: string;
+  userID: string;
   name: string;
 }
 
@@ -122,9 +122,9 @@ export function useTrophyFxQueue(): readonly TrophyFxItem[] {
  * Pushes one celebration. Consecutive awards each play out in full —
  * a new one never cuts the previous short.
  */
-function pushTrophyFx(userId: string, name: string): void {
+function pushTrophyFx(userID: string, name: string): void {
   const seq = ++fxSeq;
-  setTrophyFxQueue([...trophyFxQueue, { seq, userId, name }]);
+  setTrophyFxQueue([...trophyFxQueue, { seq, userID, name }]);
   playAwardChime();
   setTimeout(() => {
     setTrophyFxQueue(trophyFxQueue.filter(item => item.seq !== seq));
@@ -144,8 +144,8 @@ let settledRoster: RoomParticipant[] = [];
 const rosterListeners = new Set<() => void>();
 
 /** Reads a member's settled count from the store; 0 when the member is gone. */
-function readSettledCount(userId: string): number {
-  const member = settledRoster.find(item => item.userId === userId);
+function readSettledCount(userID: string): number {
+  const member = settledRoster.find(item => item.userID === userID);
   return member ? readTrophyCount(member) : 0;
 }
 
@@ -158,8 +158,8 @@ const SYNC_LANDING_TIMEOUT_MS = 3000;
  * ack, so the current value is checked before watching; the timeout lets
  * the queue move on even if the sync event never arrives.
  */
-function waitForCountLanding(userId: string, expected: number): Promise<void> {
-  if (readSettledCount(userId) >= expected) {
+function waitForCountLanding(userID: string, expected: number): Promise<void> {
+  if (readSettledCount(userID) >= expected) {
     return Promise.resolve();
   }
   return new Promise((resolve) => {
@@ -170,7 +170,7 @@ function waitForCountLanding(userId: string, expected: number): Promise<void> {
       resolve();
     };
     function check() {
-      if (readSettledCount(userId) >= expected) {
+      if (readSettledCount(userID) >= expected) {
         stop();
       }
     }
@@ -200,7 +200,7 @@ const lastAwardAt = new Map<string, number>();
  * it asks for is not silently dropped.
  */
 export function useSendTrophy() {
-  const { participantList } = useRoomParticipantState();
+  const { participantList } = useRoomParticipantStore();
   const writeParticipantMetaData = useWriteParticipantMetaData();
   settledRoster = participantList;
 
@@ -209,19 +209,19 @@ export function useSendTrophy() {
   }, [participantList]);
 
   return function sendTrophy(participant: RoomParticipant): Promise<void> {
-    const { userId } = participant;
+    const { userID } = participant;
     const now = Date.now();
-    if (now - (lastAwardAt.get(userId) ?? 0) < AWARD_MIN_INTERVAL_MS) {
+    if (now - (lastAwardAt.get(userID) ?? 0) < AWARD_MIN_INTERVAL_MS) {
       return Promise.resolve();
     }
-    lastAwardAt.set(userId, now);
-    const previous = sendQueues.get(userId) ?? Promise.resolve();
+    lastAwardAt.set(userID, now);
+    const previous = sendQueues.get(userID) ?? Promise.resolve();
     const run = previous.then(async () => {
-      const count = readSettledCount(userId) + 1;
-      if (!await writeParticipantMetaData(userId, { [ROSTER_TROPHY_KEY]: String(count) }, 'Education.Roster.TrophyFailure')) {
+      const count = readSettledCount(userID) + 1;
+      if (!await writeParticipantMetaData(userID, { [ROSTER_TROPHY_KEY]: String(count) }, 'Education.Roster.TrophyFailure')) {
         // A failed write never became an award; release the gap so the retry
         // the failure toast asks for is not swallowed by the throttle.
-        lastAwardAt.delete(userId);
+        lastAwardAt.delete(userID);
         return;
       }
       // The awarder is told here. Everyone else is told from the live message,
@@ -232,17 +232,17 @@ export function useSendTrophy() {
       // not online at send time, and the roaming history never carries it —
       // so an exit/rejoin or a page refresh can never replay the chime.
       void sendProtocolMessage(EDU_TROPHY_EVENT_ID, 'award', {
-        userId,
+        userId: userID,
         name: participantDisplayName(participant),
       }, { onlineUserOnly: true }).catch(() => {
         console.warn('[EduTools] trophy celebration message failed');
       });
-      await waitForCountLanding(userId, count);
+      await waitForCountLanding(userID, count);
     });
-    sendQueues.set(userId, run);
+    sendQueues.set(userID, run);
     void run.then(() => {
-      if (sendQueues.get(userId) === run) {
-        sendQueues.delete(userId);
+      if (sendQueues.get(userID) === run) {
+        sendQueues.delete(userID);
       }
     });
     return run;
@@ -258,26 +258,16 @@ export function useSendTrophy() {
  * Mount once per scene (Trophy.tsx does it).
  */
 export function useTrophyEventWatcher(): void {
-  const { currentRoom } = useRoomState();
-  const { localParticipant } = useRoomParticipantState();
-  const roomId = currentRoom?.roomId;
+  const { localParticipant } = useRoomParticipantStore();
+  const { activeConversationID, messageListOnEvent } = useChatContext();
   // The message callback outlives the render that bound it; it reads the latest id here.
   const localIdRef = useRef('');
-  localIdRef.current = localParticipant?.userId || '';
-  const previousRoomIdRef = useRef<string | undefined>(undefined);
+  localIdRef.current = localParticipant?.userID || '';
 
   useEffect(() => {
-    const previousRoomId = previousRoomIdRef.current;
-    previousRoomIdRef.current = roomId;
-    if (!roomId) {
-      // Release the previous room's IM group binding.
-      if (previousRoomId) {
-        getChannel(previousRoomId).getSnapshot().setActiveConversation(undefined);
-      }
+    if (!activeConversationID) {
       return undefined;
     }
-    const { setActiveConversation, messageListOnEvent } = getChannel(roomId).getSnapshot();
-    setActiveConversation(`GROUP${roomId}`);
     return messageListOnEvent((event) => {
       if (event.type !== 'onReceiveNewMessage') {
         return;
@@ -286,21 +276,21 @@ export function useTrophyEventWatcher(): void {
       if (!envelope || envelope.businessID !== EDU_TROPHY_EVENT_ID || envelope.event !== 'award') {
         return;
       }
-      const userId = String(envelope.data.userId ?? '');
-      if (!userId) {
+      const userID = String(envelope.data.userId ?? '');
+      if (!userID) {
         return;
       }
-      const name = String(envelope.data.name ?? '') || userId;
+      const name = String(envelope.data.name ?? '') || userID;
       const localId = localIdRef.current;
       const sentBySelf = event.message.isSentBySelf === true
         || (localId !== '' && event.message.from?.userID === localId);
       // The awarder already toasted on send. The awarded member hears the
       // self wording; everyone else hears the name.
       if (!sentBySelf) {
-        const key = userId === localId ? 'Education.Toast.TrophySelf' : 'Education.Toast.Trophy';
+        const key = userID === localId ? 'Education.Toast.TrophySelf' : 'Education.Toast.Trophy';
         TUIToast.info(t(key, { name }));
       }
-      pushTrophyFx(userId, name);
+      pushTrophyFx(userID, name);
     });
-  }, [roomId]);
+  }, [activeConversationID, messageListOnEvent]);
 }

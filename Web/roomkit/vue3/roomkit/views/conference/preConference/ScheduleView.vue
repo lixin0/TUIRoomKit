@@ -5,7 +5,7 @@
       :load-contact-list="loadContactList"
       :user-name="userName"
       :default-room-name="defaultRoomName"
-      :schedule="input => scheduleRoomWithId(roomId, input)"
+      :schedule="input => scheduleRoom(input, { roomID })"
       @closed="emit('closed')"
     />
   </RoomKitProvider>
@@ -13,15 +13,15 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { useLoginState } from 'tuikit-atomicx-vue3/room';
+import { useLoginStore } from 'tuikit-atomicx-vue3/room';
 import { RoomKitProvider } from '../../../base';
 import { useRoomKitState } from '../../../core';
 import { useContactLoader } from '../../../features/Participants/contactData';
-import { scheduleRoomWithId } from '../../../features/Schedule/scheduleActions';
+import { scheduleRoom } from '../../../features/Schedule/scheduleActions';
 import SchedulePanel from '../../../features/Schedule/SchedulePanel/SchedulePanel.vue';
 
 defineProps<{
-  roomId: string;
+  roomID: string;
   defaultRoomName?: string;
 }>();
 
@@ -31,8 +31,8 @@ const emit = defineEmits<{
 
 const { contactList } = useRoomKitState();
 const loadContactList = useContactLoader(contactList);
-const { loginUserInfo } = useLoginState();
-const userName = computed(() => loginUserInfo.value?.userName || loginUserInfo.value?.userId || '');
+const { loginUserInfo } = useLoginStore();
+const userName = computed(() => loginUserInfo.value?.nickname || loginUserInfo.value?.userID || '');
 const isPanelOpen = ref(false);
 
 onMounted(() => {

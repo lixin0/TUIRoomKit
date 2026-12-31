@@ -6,6 +6,7 @@ export interface OverflowSubmenuItem {
   icon?: Component;
   disabled?: boolean;
   checked?: boolean;
+  danger?: boolean;
   divider?: boolean;
 }
 

@@ -5,11 +5,11 @@ import {
   render,
   watch,
 } from 'vue';
-import { TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
+import { TUIErrorCode } from '../../utils/roomError';
 import { isElectron } from '../../utils/environment';
 import { appHost } from '../../platform/appHost';
 import { getPlatform } from '@tencentcloud/universal-api';
-import { DeviceError, DeviceType, useDeviceState } from 'tuikit-atomicx-vue3/room';
+import { DeviceError, DeviceType, useDeviceStore } from 'tuikit-atomicx-vue3/room';
 import { TUIToast, t, resolveOverlayHost } from '../../base';
 import { Orientation, resolveOrientation } from '../../base/headless/useOrientation';
 import DeviceFaultDialog from './DeviceFaultDialog.vue';
@@ -220,7 +220,7 @@ function openSystemSettings() {
 
 /** Electron only: a plugged-in device closes the no-device dialog, as its body promises. */
 function startElectronNoDeviceWatch() {
-  const { cameraList, microphoneList } = useDeviceState();
+  const { cameraList, microphoneList } = useDeviceStore();
   (['camera', 'microphone'] as const).forEach((target) => {
     const list = target === 'camera' ? cameraList : microphoneList;
     watch(list, (devices) => {
@@ -690,7 +690,7 @@ function renderDialog() {
 
 /* The only part that has to run inside a component: the device state comes from there. */
 function startWatching() {
-  const { cameraLastError, microphoneLastError } = useDeviceState();
+  const { cameraLastError, microphoneLastError } = useDeviceStore();
 
   if (isElectron) {
     startElectronNoDeviceWatch();

@@ -12,7 +12,7 @@ export type ScheduleFailure =
   | 'invalid-input'
   | 'failed';
 
-export type ScheduleOutcome = { roomId: string } | { failure: ScheduleFailure };
+export type ScheduleOutcome = { roomID: string } | { failure: ScheduleFailure };
 
 export interface ScheduleRoomInput {
   roomName: string;
@@ -41,8 +41,8 @@ export function isValidDuration(minutes: number): boolean {
   return Number.isInteger(minutes) && minutes >= DURATION_MIN && minutes <= DURATION_MAX;
 }
 
-export function isValidParticipantId(userId: string): boolean {
-  const next = userId.trim();
+export function isValidParticipantId(userID: string): boolean {
+  const next = userID.trim();
   if (!next || /\s/.test(next)) {
     return false;
   }
@@ -53,33 +53,33 @@ export function isValidParticipantId(userId: string): boolean {
 export function uniqueParticipantIds(ids: string[]): string[] {
   const next: string[] = [];
   for (const id of ids) {
-    const userId = id.trim();
-    if (isValidParticipantId(userId) && !next.includes(userId)) {
-      next.push(userId);
+    const userID = id.trim();
+    if (isValidParticipantId(userID) && !next.includes(userID)) {
+      next.push(userID);
     }
   }
   return next;
 }
 
 export interface AttendeeContact {
-  userId: string;
+  userID: string;
   userName: string;
   avatarUrl?: string;
 }
 
 /** First real username wins. A value equal to the user id is not a name. */
-export function attendeeChipLabel(userId: string, names: readonly string[]): string {
+export function attendeeChipLabel(userID: string, names: readonly string[]): string {
   for (const value of names) {
     const name = value.trim();
-    if (name && name !== userId) {
+    if (name && name !== userID) {
       return name;
     }
   }
-  return userId;
+  return userID;
 }
 
 export interface AttendeeHit {
-  userId: string;
+  userID: string;
   displayName: string;
   avatarUrl: string;
 }
@@ -97,14 +97,14 @@ export function attendeeSearchHits(
   const selectedIds = new Set(selected);
   return contacts
     .filter(item =>
-      !selectedIds.has(item.userId)
+      !selectedIds.has(item.userID)
       && (
         item.userName.toLowerCase().includes(keyword)
-        || item.userId.toLowerCase().includes(keyword)
+        || item.userID.toLowerCase().includes(keyword)
       ),
     )
     .map(item => ({
-      userId: item.userId,
+      userID: item.userID,
       displayName: item.userName,
       avatarUrl: item.avatarUrl ?? '',
     }));

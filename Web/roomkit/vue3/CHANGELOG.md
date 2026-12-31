@@ -4,6 +4,17 @@
 
 ---
 
+## [7.4.0] - 2026-12-31
+
+- Added AI meeting summaries, meeting history, hand raising in small classes, and content watermarks.
+- Upgraded `tuikit-atomicx-vue3` to 7.0.1 and `trtc-cloud-js-sdk` to 2.16.3.
+
+### Breaking changes
+
+- `RoomKitManager` now uses `sdkAppID`, `userID`, `avatarURL` and `roomID`. Contact pickers use `userID`. Legacy `RoomKit` login, join and exit fields are unchanged.
+- Use `coursewareID` and `previewImageURL` for courseware in both APIs.
+- Invitation links and scheduling results now use `roomID`. Update pre-meeting props to `defaultRoomID` and `resumeRoomID` and regenerate existing links.
+
 ## [7.3.0] - 2026-12-18
 
 ### Added

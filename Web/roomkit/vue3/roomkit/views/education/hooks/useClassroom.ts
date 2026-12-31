@@ -1,8 +1,14 @@
+import { useScreenShare } from '../../../features/ScreenShare/useScreenShare';
 import { computed, ref, watch } from 'vue';
-import { useLoginState, useRoomParticipantState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useLoginStore, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 import { useParticipantAutoLoad } from '../../../features/Participants/participantData';
-import { readBoardAuthorized, readSwapped, setSwapped } from '../../../features/EduTools/classroomProtocol';
+import {
+  MAX_STUDENT_STAGE_SEATS,
+  readBoardAuthorized,
+  readSwapped,
+  setSwapped,
+} from '../../../features/EduTools/classroomProtocol';
 
 export type SeatRole = 'teacher' | 'student';
 
@@ -14,17 +20,14 @@ export enum ClassMode {
   Small = 'small',
 }
 
-/** A small class shows this many students from list order. 1v1 keeps one seated student instead. */
-const SMALL_CLASS_STUDENT_LIMIT = 6;
-
 /** `edu_small_*` is a small (1v6) class. Every other room id, including `edu_1v1_*`, stays onetoone. */
-export function parseClassMode(roomId?: string): ClassMode {
-  return roomId?.startsWith('edu_small_') ? ClassMode.Small : ClassMode.OneToOne;
+export function parseClassMode(roomID?: string): ClassMode {
+  return roomID?.startsWith('edu_small_') ? ClassMode.Small : ClassMode.OneToOne;
 }
 
 /** Portrait H5 small class fills every seat; an empty seat is `undefined`. PC and landscape show only who has joined. */
 export function padStudentSeats(students: RoomParticipant[]): (RoomParticipant | undefined)[] {
-  const missing = SMALL_CLASS_STUDENT_LIMIT - students.length;
+  const missing = MAX_STUDENT_STAGE_SEATS - students.length;
   return missing > 0 ? [...students, ...Array.from({ length: missing }, () => undefined)] : students;
 }
 
@@ -37,27 +40,27 @@ export function padStudentSeats(students: RoomParticipant[]): (RoomParticipant |
  * seated student until they leave. A small class shows the first six in list order.
  */
 export function useClassroom() {
-  // The participant list stays empty until something loads it.
   useParticipantAutoLoad();
 
-  const { currentRoom } = useRoomState();
-  const { localParticipant, participantList, participantWithScreen } = useRoomParticipantState();
-  const { loginUserInfo } = useLoginState();
+  const { currentRoom } = useRoomStore();
+  const { displayedSharer: participantWithScreen } = useScreenShare();
+  const { localParticipant, participantList } = useRoomParticipantStore();
+  const { loginUserInfo } = useLoginStore();
 
-  const classMode = computed(() => parseClassMode(currentRoom.value?.roomId));
-  const teacherId = computed(() => currentRoom.value?.roomOwner?.userId ?? '');
-  const isTeacher = computed(() => !!teacherId.value && teacherId.value === loginUserInfo.value?.userId);
+  const classMode = computed(() => parseClassMode(currentRoom.value?.roomID));
+  const teacherId = computed(() => currentRoom.value?.roomOwner?.userID ?? '');
+  const isTeacher = computed(() => !!teacherId.value && teacherId.value === loginUserInfo.value?.userID);
 
   /** The local entry carries live device state, so it replaces the list copy; list order is kept. */
   const members = computed(() => {
     const local = localParticipant.value;
     const list = participantList.value.map(item => (
-      local && item.userId === local.userId ? local : item
+      local && item.userID === local.userID ? local : item
     ));
-    return local && !list.some(item => item.userId === local.userId) ? [...list, local] : list;
+    return local && !list.some(item => item.userID === local.userID) ? [...list, local] : list;
   });
 
-  const teacher = computed(() => members.value.find(item => item.userId === teacherId.value));
+  const teacher = computed(() => members.value.find(item => item.userID === teacherId.value));
 
   // 1v1: once seated, the student keeps the seat while still in the room.
   const seatedStudentId = ref('');
@@ -65,20 +68,20 @@ export function useClassroom() {
     if (!ownerId) {
       return;
     }
-    const isStillSeated = list.some(item => item.userId === seatedStudentId.value && item.userId !== ownerId);
+    const isStillSeated = list.some(item => item.userID === seatedStudentId.value && item.userID !== ownerId);
     if (!isStillSeated) {
-      seatedStudentId.value = list.find(item => item.userId !== ownerId)?.userId ?? '';
+      seatedStudentId.value = list.find(item => item.userID !== ownerId)?.userID ?? '';
     }
   }, { immediate: true });
 
   const students = computed(() => {
     if (classMode.value === ClassMode.OneToOne) {
-      const seated = members.value.find(item => item.userId === seatedStudentId.value);
+      const seated = members.value.find(item => item.userID === seatedStudentId.value);
       return seated ? [seated] : [];
     }
     return members.value
-      .filter(item => item.userId !== teacherId.value)
-      .slice(0, SMALL_CLASS_STUDENT_LIMIT);
+      .filter(item => item.userID !== teacherId.value)
+      .slice(0, MAX_STUDENT_STAGE_SEATS);
   });
 
   /** Moving the share out of the main area needs both pictures: the teacher present and a whiteboard or screen share up. */

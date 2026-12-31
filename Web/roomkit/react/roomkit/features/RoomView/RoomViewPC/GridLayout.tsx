@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   FillMode,
@@ -8,7 +8,7 @@ import {
 import { IconChevron } from '../../../base/icons';
 import { useI18n } from '../../../i18n';
 import { fitTileSize } from '../layoutRules';
-import { useParticipantStreams } from '../useParticipantStreams';
+import { isStreamStopped, useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo, TileSlotScope } from '../useParticipantStreams';
 import './GridLayout.scss';
 
@@ -48,45 +48,64 @@ export function GridLayout({
   }, [pageCount]);
 
   const bodyRef = useRef<HTMLDivElement>(null);
-  const [bodySize, setBodySize] = useState({ width: 0, height: 0 });
+  const contentRef = useRef<HTMLDivElement>(null);
+  const streamCount = participantStreamList.length;
 
-  useEffect(() => {
-    const resizeObserver = new ResizeObserver(([entry]) => {
-      setBodySize({ width: entry.contentRect.width, height: entry.contentRect.height });
-    });
-    resizeObserver.observe(bodyRef.current as HTMLElement);
-    return () => resizeObserver.disconnect();
-  }, []);
-
-  /** The grid is sized to its tiles, so a short last row can center. */
-  const contentStyle = ((): CSSProperties => {
-    const count = Math.max(1, Math.min(participantStreamList.length, PAGE_SIZE));
+  /** Apply tile dimensions directly to the DOM so ResizeObserver updates land in the
+      same frame before paint, avoiding 1-frame lag jitter during sidebar transitions. */
+  const applyGridSize = useCallback((width: number, height: number) => {
+    const content = contentRef.current;
+    if (!content) {
+      return;
+    }
+    const count = Math.max(1, Math.min(streamCount, PAGE_SIZE));
     const columns = Math.min(Math.ceil(Math.sqrt(count)), MAX_COLUMN);
     const rows = Math.min(Math.ceil(count / columns), MAX_ROW);
     const { width: tileWidth, height: tileHeight } = fitTileSize(
-      bodySize.width, bodySize.height, columns, rows, GAP, TILE_RATIO,
+      width, height, columns, rows, GAP, TILE_RATIO,
     );
     if (!tileWidth) {
-      return {};
+      content.style.removeProperty('--grid-layout-tile-width');
+      content.style.removeProperty('--grid-layout-tile-height');
+      content.style.removeProperty('width');
+      content.style.removeProperty('height');
+      return;
     }
-    return {
-      '--grid-layout-tile-width': `${tileWidth}px`,
-      '--grid-layout-tile-height': `${tileHeight}px`,
-      'width': `${tileWidth * columns + (columns - 1) * GAP}px`,
-      'height': `${tileHeight * rows + (rows - 1) * GAP}px`,
-    } as CSSProperties;
-  })();
+    content.style.setProperty('--grid-layout-tile-width', `${tileWidth}px`);
+    content.style.setProperty('--grid-layout-tile-height', `${tileHeight}px`);
+    content.style.width = `${tileWidth * columns + (columns - 1) * GAP}px`;
+    content.style.height = `${tileHeight * rows + (rows - 1) * GAP}px`;
+  }, [streamCount]);
+
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (body) {
+      applyGridSize(body.clientWidth, body.clientHeight);
+    }
+  }, [applyGridSize]);
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) {
+      return undefined;
+    }
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      applyGridSize(entry.contentRect.width, entry.contentRect.height);
+    });
+    resizeObserver.observe(body);
+    return () => resizeObserver.disconnect();
+  }, [applyGridSize]);
 
   return (
     <div className={['grid-layout', className].filter(Boolean).join(' ')} style={style}>
       <div ref={bodyRef} className="grid-layout-body">
         <div
+          ref={contentRef}
           className={['grid-layout-content', isPaged ? '' : 'is-center-last'].filter(Boolean).join(' ')}
-          style={contentStyle}
         >
           {currentPageStreamList.map(streamInfo => (
             <div
-              key={`${streamInfo.participant.userId}_${streamInfo.streamType}`}
+              key={`${streamInfo.participant.userID}_${streamInfo.streamType}`}
               className="grid-layout-tile"
               onDoubleClick={() => onStreamDoubleClick?.(streamInfo)}
             >
@@ -100,11 +119,10 @@ export function GridLayout({
                   participant={streamInfo.participant}
                   streamType={streamInfo.streamType}
                   fillMode={FillMode.Fit}
-                  lazyLoad={streamInfo.streamType === VideoStreamType.Screen ? { enable: false } : undefined}
-                  renderParticipantView={({ isStreamStopped }) => participantViewUISlot?.({
+                  renderParticipantView={() => participantViewUISlot?.({
                     ...streamInfo,
                     tileRole: 'thumb',
-                    isStreamStopped,
+                    isStreamStopped: isStreamStopped(streamInfo),
                   })}
                 />
               </div>

@@ -15,13 +15,11 @@
 <script setup lang="ts">
 import { IconMembers, t } from '../../../base';
 import ToolbarButtonMobile from '../../../layouts/ToolbarButtonMobile/ToolbarButtonMobile.vue';
-import { useParticipantAutoLoad, useParticipantCount } from '../participantData';
+import { useParticipantCount } from '../participantData';
 
 withDefaults(defineProps<{ active?: boolean }>(), { active: false });
 const emit = defineEmits<{ click: [] }>();
 
-// The member sheet mounts only when opened, so this button, mounted for the whole meeting, starts the load.
-useParticipantAutoLoad();
 const { count, countLabel } = useParticipantCount();
 </script>
 

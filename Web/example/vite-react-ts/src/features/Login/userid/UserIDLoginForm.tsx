@@ -7,14 +7,14 @@ import { useUserIDLogin } from './useUserIDLogin';
 import '../styles/form.scss';
 
 interface UserIDLoginFormProps {
-  sdkAppId: number;
+  sdkAppID: number;
   generateUserSig: (userID: string) => string | Promise<string>;
   onLogin: LoginHandler;
   /** Shows "stay signed in for 30 days"; off for the GitHub demo. */
   isAutoLoginEnabled?: boolean;
 }
 
-export function UserIDLoginForm({ sdkAppId, generateUserSig, onLogin, isAutoLoginEnabled = false }: UserIDLoginFormProps) {
+export function UserIDLoginForm({ sdkAppID, generateUserSig, onLogin, isAutoLoginEnabled = false }: UserIDLoginFormProps) {
   const { t } = useI18n();
   const {
     form,
@@ -25,7 +25,7 @@ export function UserIDLoginForm({ sdkAppId, generateUserSig, onLogin, isAutoLogi
     toggleAgreement,
     setAutoLoginChecked,
     updateUserID,
-  } = useUserIDLogin(sdkAppId, generateUserSig, onLogin, isAutoLoginEnabled);
+  } = useUserIDLogin(sdkAppID, generateUserSig, onLogin, isAutoLoginEnabled);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,7 +38,7 @@ export function UserIDLoginForm({ sdkAppId, generateUserSig, onLogin, isAutoLogi
         <TUIInput
           modelValue={form.userID}
           status={errors.userID ? 'error' : 'default'}
-          placeholder={t('Login.UserIdPlaceholder')}
+          placeholder={t('Login.UserIDPlaceholder')}
           onInput={value => updateUserID(String(value ?? ''))}
         />
       </LoginField>

@@ -1,10 +1,10 @@
-import { loginClient, LoginStatus } from 'tuikit-atomicx-react/room';
+import { LoginStatus } from 'tuikit-atomicx-react/room';
 import { atomicState, releaseAtomicState } from '../../atomicState';
 import type { RoomKitCredentials } from '../types';
 
 export function createRoomLogin(credentials: RoomKitCredentials) {
   function isCurrentUserLoggedIn(): boolean {
-    return atomicState.loginStatus === LoginStatus.LOGINED && atomicState.loginUserId === credentials.userId;
+    return atomicState.loginStatus === LoginStatus.LOGINED && atomicState.loginUserId === credentials.userID;
   }
 
   async function ensureLoggedIn(signal: AbortSignal): Promise<void> {
@@ -13,7 +13,7 @@ export function createRoomLogin(credentials: RoomKitCredentials) {
       return;
     }
     try {
-      await loginClient.login({ ...credentials });
+      await atomicState.login.login(credentials);
     } catch (error) {
       signal.throwIfAborted();
       if (!isCurrentUserLoggedIn()) {
@@ -23,16 +23,20 @@ export function createRoomLogin(credentials: RoomKitCredentials) {
   }
 
   async function syncUserProfile(): Promise<void> {
-    const { userName, avatarUrl } = credentials;
-    if (userName !== undefined || avatarUrl !== undefined) {
-      await loginClient.setSelfInfo({ userName, avatarUrl });
+    const { userName, avatarURL } = credentials;
+    if (userName !== undefined || avatarURL !== undefined) {
+      await atomicState.login.setSelfInfo({
+        userID: credentials.userID,
+        nickname: userName,
+        avatarURL,
+      });
     }
   }
 
   async function logout(): Promise<void> {
     try {
       if (isCurrentUserLoggedIn()) {
-        await loginClient.logout();
+        await atomicState.login.logout();
       }
     } finally {
       releaseAtomicState();

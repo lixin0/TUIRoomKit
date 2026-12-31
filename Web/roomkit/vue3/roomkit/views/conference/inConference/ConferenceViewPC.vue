@@ -3,16 +3,24 @@
     <div class="conference-view">
       <template v-if="!isEnteringRoom">
         <header class="conference-topbar">
-          <div class="conference-topbar-left">
+          <div ref="topbarLeftRef" class="conference-topbar-left">
             <CurrentRoomInfoPC :share-link="shareLink" :narrow="size === 'thin'" />
             <LocalNetworkInfoPC />
-            <CloudRecordingStatusPC />
+            <CloudRecordingStatusPC :compact="statusCompact" />
+            <SummaryStatusPC
+              v-if="widgetVisible.SummaryWidget !== false"
+              :compact="statusCompact"
+            />
+            <TranscriptionStatusPC
+              v-if="widgetVisible.AIToolsWidget !== false"
+              :compact="statusCompact"
+            />
           </div>
 
-          <div class="conference-topbar-right">
+          <div ref="topbarRightRef" class="conference-topbar-right">
             <LayoutButton :layout-template="layoutTemplate" @update:layout-template="setLayoutTemplate" />
             <div v-if="localUserName" class="conference-user">
-              <TUIAvatar :size="20" :src="loginUserInfo?.avatarUrl" :alt="localUserName" />
+              <TUIAvatar :size="20" :src="loginUserInfo?.avatarURL" :alt="localUserName" />
               <span class="conference-user-name" :title="localUserName">{{ localUserName }}</span>
             </div>
           </div>
@@ -20,28 +28,36 @@
 
         <main class="conference-body">
           <section class="conference-stage" :class="{ 'conference-stage-docked': size === 'wide' && openedPanels.length > 0 }">
-            <!-- Unmounted, not hidden: a hidden stage still holds the share's view, and the SDK binds an annotation to the first one. -->
-            <RoomViewPC
-              v-if="!isStageInPip"
-              :layout-template="layoutTemplate"
-              :stage-stream="stageStream"
-              :hide-overlay="Boolean(participantViewUI)"
-              @stream-double-click="handleStreamDoubleClick"
-            >
-              <template #participantViewUI="{ participant, streamType, tileRole }">
-                <WhiteboardView :participant="participant" :stream-type="streamType" />
-                <component
-                  :is="participantViewUI"
-                  v-if="participantViewUI"
-                  :participant="participant"
-                  :stream-type="streamType"
-                />
-                <!-- A thumbnail is too small to draw on; the room holds the stage while annotating. -->
-                <div v-if="tileRole === 'stage'" class="conference-share-actions">
-                  <AnnotationButton v-if="widgetVisible.AnnotationWidget !== false" :participant="participant" :stream-type="streamType" />
-                </div>
-              </template>
-            </RoomViewPC>
+            <!-- Keep an active share view mounted and teleport it into PiP so its video and annotation canvases stay intact. -->
+            <Teleport :disabled="!pipTarget" :to="pipTarget ?? 'body'">
+              <TUIWatermark
+                v-if="!isStageInPip || reuseStage"
+                v-show="!isStageInPip || Boolean(pipTarget)"
+                :content="watermarkText"
+              >
+                <RoomViewPC
+                  :layout-template="layoutTemplate"
+                  :stage-stream="stageStream"
+                  :hide-actions="isStageInPip"
+                  :hide-overlay="Boolean(participantViewUI)"
+                  @stream-double-click="handleStreamDoubleClick"
+                >
+                  <template #participantViewUI="{ participant, streamType, tileRole }">
+                    <WhiteboardView :participant="participant" :stream-type="streamType" />
+                    <component
+                      :is="participantViewUI"
+                      v-if="participantViewUI"
+                      :participant="participant"
+                      :stream-type="streamType"
+                    />
+                    <!-- A thumbnail is read-only. Only the stage offers annotation controls. -->
+                    <div v-if="tileRole === 'stage' && !isStageInPip" class="conference-share-actions">
+                      <AnnotationButton v-if="widgetVisible.AnnotationWidget !== false" :participant="participant" :stream-type="streamType" />
+                    </div>
+                  </template>
+                </RoomViewPC>
+              </TUIWatermark>
+            </Teleport>
             <div v-if="isStageInPip" class="conference-pip-holder">
               <IconPipEmpty class="conference-pip-holder-art" />
               <div class="conference-pip-holder-title">
@@ -56,7 +72,7 @@
             </div>
             <CaptionOverlay
               v-if="isCaptionShown"
-              :transcript-open="openedPanels.includes('transcript')"
+              :transcript-open="activePanel === 'transcript'"
               @toggle-transcript="sidePanelRef?.toggle('transcript')"
             />
 
@@ -76,11 +92,17 @@
                   <WhiteboardButton v-if="widgetVisible.WhiteboardWidget !== false" />
                 </ScreenShareButton>
                 <CloudRecordingButtonPC v-if="widgetVisible.RecordingWidget !== false" />
+                <SummaryButtonPC
+                  v-if="widgetVisible.SummaryWidget !== false"
+                  :active="openedPanels.includes('minutes')"
+                  :panel-open="activePanel === 'minutes'"
+                  @toggle-panel="toggleMinutesPanel"
+                />
                 <CaptionButton
                   v-if="widgetVisible.AIToolsWidget !== false"
-                  :active="isCaptionShown || openedPanels.includes('transcript')"
-                  :transcript-open="openedPanels.includes('transcript')"
-                  @toggle-transcript="toggleTranscriptPanel"
+                  :active="openedPanels.includes('transcript')"
+                  :transcript-open="activePanel === 'transcript'"
+                  @toggle-transcript="sidePanelRef?.toggle('transcript')"
                 />
                 <SettingButtonPC v-if="widgetVisible.SettingsWidget !== false" :active="settingsOpen" @click="openSettings()" />
               </OverflowToolbarPC>
@@ -150,6 +172,10 @@
                   v-if="openedPanels.includes('transcript')"
                   v-show="activeId === 'transcript'"
                 />
+                <LiveSummary
+                  v-if="openedPanels.includes('minutes')"
+                  v-show="activeId === 'minutes'"
+                />
               </slot>
             </template>
           </RoomSidePanelPC>
@@ -157,7 +183,7 @@
 
         <SettingsDialogPC :open="settingsOpen" :active-tab="settingsTab" @select="settingsTab = $event" @close="settingsOpen = false" />
 
-        <MiniWindow ref="miniViewRef" />
+        <MiniWindow ref="miniViewRef" :reuse-stage="reuseStage" />
       </template>
 
       <div v-if="loadingText" class="conference-join-loading">
@@ -193,13 +219,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
-import { useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { VideoStreamType, useLoginStore, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconMembers,
   IconChat,
-  IconAITranscription,
+  IconSpeechToText,
+  IconMinutes,
   IconPhone,
   IconPipEmpty,
   RoomKitProvider,
@@ -210,6 +237,7 @@ import {
   TUILoading,
   TUIMessageBox,
   TUIPopover,
+  TUIWatermark,
   useFullscreen,
   t,
 } from '../../../base';
@@ -225,6 +253,7 @@ import {
   CloudRecordingStatusPC,
   CurrentRoomInfoPC,
   LayoutButton,
+  LiveSummary,
   LocalNetworkInfoPC,
   MicButton,
   MiniWindow,
@@ -236,10 +265,14 @@ import {
   ScreenShareButton,
   SettingButtonPC,
   SettingsDialogPC,
+  SummaryButtonPC,
+  SummaryStatusPC,
   TranscriptList,
+  TranscriptionStatusPC,
   useASRState,
   useContactLoader,
   useShareLink,
+  useSummaryState,
   WhiteboardButton,
   WhiteboardView,
 } from '../../../features';
@@ -252,6 +285,7 @@ import { useConferenceSize } from './hooks/useConferenceSize';
 import { useRoomExit } from './hooks/useRoomExit';
 import { useRoomLayoutState } from './hooks/useRoomLayoutState';
 import { useRoomTips } from './hooks/useRoomTips';
+import { useStatusOverflow } from '../../../layouts/TopbarStatusButton/useStatusOverflow';
 
 const emit = defineEmits<{
   leave: [];
@@ -269,13 +303,12 @@ const {
 const hostRef = ref<ComponentPublicInstance | null>(null);
 const rootRef = computed<HTMLElement | null>(() => (hostRef.value?.$el as HTMLElement | null) ?? null);
 
-const { layoutTemplate, stageStream, setLayoutTemplate, handleStreamDoubleClick } = useRoomLayoutState();
 const { widgetVisible, shareLink: configuredLink, participantViewUI, contactList, runInterceptors } = useRoomKitState();
 const loadContactList = useContactLoader(contactList);
 const shareLinkOf = useShareLink(configuredLink);
 const beforeStartScreenShare = () => runInterceptors('startScreenShare');
-const { currentRoom } = useRoomState();
-const shareLink = computed(() => shareLinkOf(currentRoom.value?.roomId));
+const { currentRoom } = useRoomStore();
+const shareLink = computed(() => shareLinkOf(currentRoom.value?.roomID));
 const participantCount = computed(() => currentRoom.value?.participantCount ?? 0);
 // Mounted before the join runs, unlike the meeting chrome below, which is what the
 // recording notice inside needs to catch the start event a late joiner receives.
@@ -301,8 +334,14 @@ async function exit(action: 'leave' | 'end') {
   emit('leave');
 }
 
-const { loginUserInfo } = useLoginState();
-const localUserName = computed(() => loginUserInfo.value?.userName || loginUserInfo.value?.userId || '');
+const { loginUserInfo } = useLoginStore();
+const { localParticipant } = useRoomParticipantStore();
+const localUserName = computed(() => loginUserInfo.value?.nickname || loginUserInfo.value?.userID || '');
+const watermarkText = computed(() => {
+  const name = localParticipant.value?.nameCard || localParticipant.value?.userName || loginUserInfo.value?.nickname || '';
+  const userID = localParticipant.value?.userID || loginUserInfo.value?.userID || '';
+  return name && userID && name !== userID ? `${name} ${userID}` : (name || userID);
+});
 
 const settingsOpen = ref(false);
 const settingsTab = ref<SettingsTab>('audio');
@@ -316,6 +355,7 @@ const { size } = useConferenceSize(rootRef);
 const { fullscreen, toggle: toggleFullscreen } = useFullscreen(rootRef);
 
 const miniViewRef = ref<{
+  picture: HTMLElement | null;
   minimize: (options?: { pipOnly?: boolean; auto?: boolean }) => void;
   restore: () => void;
   dismissAuto: () => void;
@@ -324,34 +364,42 @@ const miniViewRef = ref<{
 // While the meeting plays in the system window, the stage gives way to a placeholder so the
 // two never show the same picture side by side.
 const isStageInPip = computed(() => Boolean(miniViewRef.value?.isPip));
+const { layoutTemplate, stageStream, setLayoutTemplate, handleStreamDoubleClick } = useRoomLayoutState(isStageInPip);
+const reuseStage = computed(() => stageStream.value?.streamType === VideoStreamType.Screen);
+const pipTarget = computed(() => (reuseStage.value && isStageInPip.value ? miniViewRef.value?.picture ?? null : null));
 // Without Document PiP there is nowhere useful to minimize to, so the menu entry stays hidden.
 const pipSupported = isPictureInPictureSupported();
 
 const { isCaptionShown } = useASRState();
+const { isSummaryOn } = useSummaryState();
 
 const PANEL_TABS = computed<SidePanelTab[]>(() => [
   { id: 'chat', label: t('Room.ChatPanel'), icon: IconChat },
   { id: 'participants', label: t('Participants.PanelCount', { count: participantCount.value }), icon: IconMembers },
-  { id: 'transcript', label: t('AITools.RealtimeMessageList'), icon: IconAITranscription },
+  { id: 'transcript', label: t('AITools.RealtimeMessageList'), icon: IconSpeechToText },
+  { id: 'minutes', label: t('Summary.InMeetingTitle'), icon: IconMinutes },
 ]);
+
+const topbarLeftRef = ref<HTMLElement | null>(null);
+const topbarRightRef = ref<HTMLElement | null>(null);
+const statusCompact = useStatusOverflow(() => topbarLeftRef.value, () => topbarRightRef.value);
 
 const sidePanelRef = ref<InstanceType<typeof RoomSidePanelPC> | null>(null);
 const openedPanels = ref<string[]>([]);
 const activePanel = ref<string | null>(null);
 
-/**
- * The caption menu's transcript action is labelled by state ("关闭文字转写" /
- * "显示文字转写"), so the behaviour must always match the label: when the
- * panel is open — even while another tab is active — the action CLOSES it.
- * `toggle()` cannot do that: with another tab active it would focus the
- * transcript tab instead of closing it.
- */
-function toggleTranscriptPanel() {
-  if (openedPanels.value.includes('transcript')) {
-    sidePanelRef.value?.close('transcript');
+watch(isSummaryOn, (on) => {
+  if (!on) {
+    sidePanelRef.value?.close('minutes');
+  }
+});
+
+function toggleMinutesPanel(open: boolean) {
+  if (open) {
+    sidePanelRef.value?.open('minutes');
     return;
   }
-  sidePanelRef.value?.open('transcript');
+  sidePanelRef.value?.close('minutes');
 }
 </script>
 
@@ -405,6 +453,7 @@ function toggleTranscriptPanel() {
 }
 
 .conference-topbar-right {
+  flex-shrink: 0;
   gap: 8px;
 }
 
@@ -515,7 +564,7 @@ function toggleTranscriptPanel() {
   width: calc(100% - var(--side-panel-width) - var(--side-panel-gap));
 }
 
-.conference-stage > :not(.conference-toolbar):not(.conference-caption) {
+.conference-stage > :not(.conference-toolbar, .conference-caption) {
   flex: 1;
   min-width: 0;
   min-height: 0;

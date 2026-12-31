@@ -17,20 +17,20 @@ import { useScheduleDetail } from '../useScheduleDetail';
 import './MeetingDetailMobile.scss';
 
 export interface MeetingDetailMobileProps {
-  roomId: string;
+  roomID: string;
   onBack?: () => void;
-  onJoin?: (roomId: string) => void;
-  onCancelled?: (roomId: string) => void;
+  onJoin?: (roomID: string) => void;
+  onCancelled?: (roomID: string) => void;
 }
 
 export function MeetingDetailMobile(props: MeetingDetailMobileProps) {
-  const { roomId, onBack, onJoin, onCancelled } = props;
+  const { roomID, onBack, onJoin, onCancelled } = props;
   const { t } = useI18n();
   const {
     page, setPage, attendeeQuery, setAttendeeQuery, copiedFieldKey, isCancelOpen, setIsCancelOpen, isCancelling,
     meeting, host, scheduleAttendees, filteredAttendees, attendeeCountText, canManage, timeFields,
     copyFields, copyField, copyInvite, openMembers, handleMeetingCommand, confirmCancel,
-  } = useScheduleDetail(roomId, { onBack, onCancelled });
+  } = useScheduleDetail(roomID, { onBack, onCancelled });
 
   return (
     <div className={['meeting-detail-mobile', page === 'members' ? 'is-members' : ''].filter(Boolean).join(' ')}>
@@ -84,7 +84,7 @@ export function MeetingDetailMobile(props: MeetingDetailMobileProps) {
                   <span className="meeting-detail-value">
                     <span className="meeting-detail-faces">
                       {scheduleAttendees.slice(0, 3).map(member => (
-                        <TUIAvatar key={member.userId} className="meeting-detail-face" src={member.avatarUrl} alt={member.userName} size={24} />
+                        <TUIAvatar key={member.userID} className="meeting-detail-face" src={member.avatarURL} alt={member.userName} size={24} />
                       ))}
                     </span>
                     <span className="meeting-detail-text is-fit">{attendeeCountText}</span>
@@ -118,7 +118,7 @@ export function MeetingDetailMobile(props: MeetingDetailMobileProps) {
           <TUIButton className="meeting-detail-foot-btn" variant="secondary" size="lg" disabled={!meeting} onClick={() => void copyInvite()}>
             {t('Schedule.CopyInvite')}
           </TUIButton>
-          <TUIButton className="meeting-detail-foot-btn" variant="primary" size="lg" disabled={!meeting} onClick={() => onJoin?.(roomId)}>
+          <TUIButton className="meeting-detail-foot-btn" variant="primary" size="lg" disabled={!meeting} onClick={() => onJoin?.(roomID)}>
             {t('Calendar.Enter')}
           </TUIButton>
         </footer>
@@ -146,8 +146,8 @@ export function MeetingDetailMobile(props: MeetingDetailMobileProps) {
             ? (
               <ul className="meeting-detail-card">
                 {filteredAttendees.map(member => (
-                  <li key={member.userId} className="meeting-detail-row meeting-detail-member">
-                    <TUIAvatar src={member.avatarUrl} alt={member.userName} size={36} />
+                  <li key={member.userID} className="meeting-detail-row meeting-detail-member">
+                    <TUIAvatar src={member.avatarURL} alt={member.userName} size={36} />
                     <span className="meeting-detail-member-name">{member.userName}</span>
                     {member.isHost && <span className="meeting-detail-tag">{t('RoomInfo.Host')}</span>}
                   </li>

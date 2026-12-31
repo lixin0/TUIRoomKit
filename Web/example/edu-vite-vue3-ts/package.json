@@ -1,25 +1,24 @@
 {
-  "name": "@tencentcloud/roomkit-web-vue3-next-education-sample",
+  "name": "atomic-roomkit-web-education-demo",
   "version": "0.1.0",
   "scripts": {
     "dev": "vite --force",
     "dev:deep": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "./node_modules/.bin/eslint ./src --no-error-on-unmatched-pattern"
+    "lint": "eslint ./src --no-error-on-unmatched-pattern",
+    "type-check": "vue-tsc --noEmit"
   },
   "dependencies": {
-    "@tencentcloud/tuiroom-engine-js": "4.3.8",
-    "@tencentcloud/roomkit-web-vue3": "7.3.0",
+    "@tencentcloud/roomkit-web-vue3": "7.4.0",
     "@tencentcloud/universal-api": "2.4.1",
-    "@tencentcloud/uikit-base-component-vue3": "1.5.1",
-    "tuikit-atomicx-vue3": "6.8.2",
+    "trtc-cloud-js-sdk": "2.16.3",
+    "tuikit-atomicx-vue3": "7.0.1",
     "vconsole": "^3.15.1",
     "vue": "^3.2.25",
     "vue-router": "^4.0.14"
   },
   "devDependencies": {
-    "@tencentcloud/eslint-config-hybrid": "~0.0.1",
     "@types/node": "^18.19.31",
     "@vitejs/plugin-vue": "^5.0.4",
     "sass": "^1.50.0",

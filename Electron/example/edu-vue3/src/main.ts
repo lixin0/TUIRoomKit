@@ -1,27 +1,30 @@
 import { createApp } from 'vue';
-
-import { i18next } from '@tencentcloud/uikit-base-component-vue3';
-import { callExperimentalAPI } from 'tuikit-atomicx-vue3/room';
-import { i18n, setUIConfig } from '@tencentcloud/roomkit-web-vue3';
+import TRTCCloud from 'trtc-cloud-js-sdk';
 import { enResource, zhResource } from './i18n';
-import router from './router/index';
-import App from '@/App.vue';
 
-// Forwarded immediately to static setAssetsPath. Must run before getInstance().
 // Deploy the assets directory of the trtc-sdk-v5 npm package and set its URL here.
 const TRTC_SDK_ASSETS_PATH = '';
 
-callExperimentalAPI({
-  api: 'setRtcAssetsPath',
+TRTCCloud.callExperimentalAPI(JSON.stringify({
+  api: 'enableSEI',
+  params: { enable: true },
+}));
+
+TRTCCloud.callExperimentalAPI(JSON.stringify({
+  api: 'setAssetsPath',
   params: { assetsPath: TRTC_SDK_ASSETS_PATH },
-});
+}));
 
-export const addI18n = (lng: string, resource: any, deep = true, overwrite = false) => {
-  i18next.addResourceBundle(lng, 'translation', resource.translation, deep, overwrite);
-};
+const [
+  { i18n, setUIConfig },
+  { default: router },
+  { default: App },
+] = await Promise.all([
+  import('@tencentcloud/roomkit-web-vue3'),
+  import('./router/index'),
+  import('@/App.vue'),
+]);
 
-addI18n('en-US', { translation: enResource }, true, true);
-addI18n('zh-CN', { translation: zhResource }, true, true);
 // RoomKit's i18n is an i18next instance; app copy goes into its base 'translation' namespace.
 i18n.addResourceBundle('en-US', 'translation', enResource, true, true);
 i18n.addResourceBundle('zh-CN', 'translation', zhResource, true, true);

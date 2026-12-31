@@ -34,7 +34,7 @@ const LazyPreClassView = lazy(() => (getPlatform() === 'pc'
 
 /**
  * The education lobby, loaded on demand like the education scene so conference-only hosts never
- * download it. Props: `role`, `resumeRoomId`; events: `onJoin`, `onLogout`, `onRoleChange`, `onResumeDismiss`.
+ * download it. Props: `role`, `resumeRoomID`; events: `onJoin`, `onLogout`, `onRoleChange`, `onResumeDismiss`.
  * PC owns teacher/assistant/student; H5 switches assistant/student and never shows teacher actions.
  */
 export function PreClassView(props: PreClassViewProps) {

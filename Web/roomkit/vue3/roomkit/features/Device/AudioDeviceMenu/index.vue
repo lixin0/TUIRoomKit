@@ -58,7 +58,7 @@
 
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue';
-import { useDeviceState } from 'tuikit-atomicx-vue3/room';
+import { useDeviceStore } from 'tuikit-atomicx-vue3/room';
 import { IconCheck, TUIToast, t } from '../../../base';
 
 const microphoneListRef = ref<HTMLElement | null>(null);
@@ -73,7 +73,7 @@ const {
   getSpeakerList,
   setCurrentMicrophone,
   setCurrentSpeaker,
-} = useDeviceState();
+} = useDeviceStore();
 
 async function selectMicrophone(deviceId: string) {
   try {

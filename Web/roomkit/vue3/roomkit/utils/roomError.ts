@@ -1,5 +1,27 @@
 import { TUIToast, activeScene, i18n } from '../base';
 
+export const TUIErrorCode = {
+  ERR_FREQ_LIMIT: -1006,
+  ERR_SDK_NOT_INITIALIZED: -1002,
+  ERR_REQUIRE_PAYMENT: -1004,
+  ERR_ROOM_ID_NOT_EXIST: -1009,
+  ERR_CAMERA_START_FAILED: -1301,
+  ERR_CAMERA_NOT_AUTHORIZED: -1314,
+  ERR_CAMERA_OCCUPIED: -1316,
+  ERR_CAMERA_DEVICE_EMPTY: -1103,
+  ERR_MICROPHONE_START_FAILED: -1302,
+  ERR_MICROPHONE_NOT_AUTHORIZED: -1317,
+  ERR_MICROPHONE_OCCUPIED: -1319,
+  ERR_MICROPHONE_DEVICE_EMPTY: -1107,
+  ERR_LOGIN_QUOTA_EXCEEDED: -6007,
+  ERR_NOT_LOGGED_IN: -6014,
+  ERR_OPEN_SCREEN_SHARE_NEED_PERMISSION_FROM_ADMIN: 100006,
+  ERR_ROOM_ID_OCCUPIED: 100003,
+  ERR_ROOM_USER_FULL: 100008,
+  ERR_NEED_PASSWORD: 100018,
+  ERR_WRONG_PASSWORD: 100019,
+} as const;
+
 export interface RoomErrorRule {
   /** i18n key of the toast; scenes reword it in their own namespace. */
   key?: string;
@@ -17,7 +39,11 @@ const COMMON_ERRORS: Record<number, RoomErrorRule> = {
   [-1]: { key: 'RoomError.Failure.Default' },
   [-2]: { key: 'RoomError.Failure.TooFrequent', level: 'warning' },
   [-1001]: { key: 'RoomError.Failure.InvalidParameter' },
-  [-1002]: { key: 'RoomError.Failure.NotLoggedIn' },
+  [-1002]: { key: 'RoomError.Failure.Default' },
+  [-1006]: { key: 'RoomError.Failure.TooFrequent', level: 'warning' },
+  [-1008]: { key: 'RoomError.Failure.Server' },
+  [-1009]: { key: 'RoomError.Failure.RoomNotFound' },
+  [-6014]: { key: 'RoomError.Failure.NotLoggedIn' },
   100001: { key: 'RoomError.Failure.Server' },
   100002: { key: 'RoomError.Failure.Default' },
   100004: { key: 'RoomError.Failure.RoomNotFound' },

@@ -1,0 +1,10 @@
+.edu-trophy-count {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  font-size: var(--rk-fs-xs);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}

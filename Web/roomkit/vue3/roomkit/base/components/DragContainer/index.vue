@@ -133,7 +133,7 @@ function avoidInset(boundary: HTMLElement): number {
   return Math.max(0, boundary.getBoundingClientRect().bottom - avoided.getBoundingClientRect().top);
 }
 
-function measureGaps(boundary: HTMLElement | null) {
+function measureGaps(boundary: HTMLElement | null | undefined) {
   const bottom = props.padding + (boundary ? avoidInset(boundary) : 0);
   bottomGap.value = Math.max(bottomGap.value, bottom);
   return { top: props.padding, bottom };

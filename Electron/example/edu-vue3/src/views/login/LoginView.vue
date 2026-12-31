@@ -1,6 +1,6 @@
 <template>
   <LoginPage>
-    <UserIDLoginForm :sdk-app-id="SDKAPPID" :generate-user-sig="genTestUserSig" :on-login="handleLogin" />
+    <UserIDLoginForm :sdkAppID="SDKAPPID" :generate-user-sig="genTestUserSig" :on-login="handleLogin" />
   </LoginPage>
 </template>
 

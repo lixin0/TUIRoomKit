@@ -30,8 +30,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import TUIRoomEngine from '@tencentcloud/tuiroom-engine-js';
-import { DeviceError, DeviceType, useDeviceState, useLoginState } from 'tuikit-atomicx-vue3/room';
+import { DeviceError, DeviceType, useDeviceStore, useLoginStore } from 'tuikit-atomicx-vue3/room';
 import { IconAlertCircle, TUILoading } from '../../../base';
 import { useDeviceFault } from '../useDeviceFault';
 
@@ -40,9 +39,10 @@ defineProps<{
   tag?: string;
 }>();
 
-const { loginUserInfo } = useLoginState();
+const isCameraTestLoading = ref(false);
+const { loginUserInfo } = useLoginStore();
 const displayName = computed(() =>
-  loginUserInfo.value?.userName || loginUserInfo.value?.userId || '',
+  loginUserInfo.value?.nickname || loginUserInfo.value?.userID || '',
 );
 const initial = computed(() => Array.from(displayName.value)[0]?.toUpperCase() ?? '');
 
@@ -50,11 +50,10 @@ const viewRef = ref<HTMLDivElement | null>(null);
 
 const {
   isCameraTesting,
-  isCameraTestLoading,
   cameraLastError,
   startCameraTest,
   stopCameraTest,
-} = useDeviceState();
+} = useDeviceStore();
 
 const {
   errorTitle,
@@ -74,7 +73,8 @@ async function start() {
     if (!viewRef.value) {
       return;
     }
-    await startCameraTest({ view: viewRef.value });
+    isCameraTestLoading.value = true;
+    try { await startCameraTest({ view: viewRef.value }); } finally { isCameraTestLoading.value = false; }
     clearDeviceFault(DeviceType.Camera);
   } catch (error) {
     await handleDeviceError(DeviceType.Camera, error);
@@ -89,9 +89,7 @@ function stop() {
 defineExpose({ start, stop });
 
 onMounted(() => {
-  TUIRoomEngine.once('ready', () => {
-    start().catch(() => {});
-  });
+  start().catch(() => {});
 });
 
 onBeforeUnmount(() => {

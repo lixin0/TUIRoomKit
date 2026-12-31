@@ -1,7 +1,7 @@
-import { forwardRef, useContext, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { DeviceStatus, useDeviceState } from 'tuikit-atomicx-react/room';
-import { IconRestore, OVERLAY_CONTEXT_KEY, TUIToast, useUIConfig } from '../../base';
+import { DeviceStatus, useDeviceStore } from 'tuikit-atomicx-react/room';
+import { IconRestore, OVERLAY_CONTEXT_KEY, useUIConfig } from '../../base';
 import { useI18n } from '../../i18n';
 import { RoomLayoutTemplate } from '../RoomView/layoutRules';
 import ToolbarButtonPC from '../../layouts/ToolbarButtonPC/ToolbarButtonPC';
@@ -9,7 +9,7 @@ import CameraButton from '../Device/CameraButton/index';
 import MicButton from '../Device/MicButton/index';
 import RoomViewPC from '../RoomView/RoomViewPC/RoomViewPC';
 import { useSingleStageStream } from '../RoomView/useParticipantStreams';
-import { useWhiteboardState } from '../Whiteboard/WhiteboardState';
+import WhiteboardView from '../Whiteboard/WhiteboardView/WhiteboardView';
 import { useMiniWindow } from './useMiniWindow';
 import type { MinimizeOptions } from './useMiniWindow';
 import './MiniWindow.scss';
@@ -21,39 +21,31 @@ export interface MiniWindowExpose {
 }
 
 export interface MiniWindowProps {
+  /** Reuse the conference stage's mounted share view in PiP instead of mounting a new one. */
+  reuseStage?: boolean;
   /** The scene swaps its stage for a placeholder while the meeting plays in the system window. */
   onPipChange?: (isPip: boolean) => void;
+  /** Reports the picture container element so the host can move its active share stage into PiP. */
+  onPictureChange?: (element: HTMLElement | null) => void;
 }
 
-export const MiniWindow = forwardRef<MiniWindowExpose, MiniWindowProps>(({ onPipChange }, ref) => {
+export const MiniWindow = forwardRef<MiniWindowExpose, MiniWindowProps>(({
+  reuseStage = false,
+  onPipChange,
+  onPictureChange,
+}, ref) => {
   const { t } = useI18n();
   const { uiConfig } = useUIConfig();
-  const { isSessionActive } = useWhiteboardState();
   const { stageStream } = useSingleStageStream();
   /* The picture-in-picture document needs the opener's theme carrier copied onto its
      mount point, and the provider already holds that element. */
   const overlay = useContext(OVERLAY_CONTEXT_KEY);
-  const { screenStatus } = useDeviceState();
-  const { minimized, container, minimize: openWindow, restore, dismissAuto, close } = useMiniWindow(
+  const { screenStatus } = useDeviceStore();
+  const { minimized, container, minimize, restore, dismissAuto } = useMiniWindow(
     overlay?.root ?? null,
   );
   const isPip = Boolean(container);
   const { theme } = uiConfig;
-
-  /* The mini window cannot carry a board or an annotation, so either one keeps it shut from
-     the moment it starts: before the SDK binds an annotation, and while a board is still
-     faking the local share it has no picture for. */
-  const blocked = isSessionActive;
-
-  async function minimize(options?: MinimizeOptions) {
-    if (blocked) {
-      if (!options?.auto) {
-        TUIToast.info(t('Room.PipUnavailableWithWhiteboard'));
-      }
-      return;
-    }
-    await openWindow(options);
-  }
 
   const minimizeRef = useRef(minimize);
   minimizeRef.current = minimize;
@@ -78,12 +70,34 @@ export const MiniWindow = forwardRef<MiniWindowExpose, MiniWindowProps>(({ onPip
     onPipChange?.(isPip);
   }, [isPip, onPipChange]);
 
-  // Also watches `minimized`, so a window that finishes opening after the session starts still closes.
-  useEffect(() => {
-    if (blocked && minimized) {
-      close();
+  const pictureSlotRef = useRef<HTMLDivElement | null>(null);
+  const pictureHostRef = useRef<HTMLDivElement | null>(null);
+  const pictureContentRef = useRef<HTMLDivElement | null>(null);
+  const onPictureChangeRef = useRef(onPictureChange);
+  onPictureChangeRef.current = onPictureChange;
+
+  const setPictureSlot = useCallback((element: HTMLDivElement | null) => {
+    pictureSlotRef.current = element;
+    onPictureChangeRef.current?.(element);
+  }, []);
+
+  /* Keep RoomViewPC created in the opener document so its video container stays an
+     instance of window.HTMLElement (required by AtomicEngine / TRTC), then move the
+     DOM subtree into the PiP picture slot — matching Vue's <Teleport> behavior. */
+  useLayoutEffect(() => {
+    const slot = pictureSlotRef.current;
+    const content = pictureContentRef.current;
+    const host = pictureHostRef.current;
+    if (!minimized || !isPip || reuseStage || !slot || !content) {
+      return undefined;
     }
-  }, [blocked, minimized, close]);
+    slot.appendChild(content);
+    return () => {
+      if (host && content.parentNode !== host) {
+        host.appendChild(content);
+      }
+    };
+  }, [minimized, isPip, reuseStage, container]);
 
   useImperativeHandle(ref, () => ({ minimize, restore, dismissAuto }));
 
@@ -91,14 +105,25 @@ export const MiniWindow = forwardRef<MiniWindowExpose, MiniWindowProps>(({ onPip
     return null;
   }
 
+  const pictureView = !reuseStage ? (
+    /* Info only: the tile chrome reads at this size, its more menu does not. */
+    <RoomViewPC
+      layoutTemplate={RoomLayoutTemplate.SingleLayout}
+      stageStream={stageStream}
+      hideActions
+      participantViewUISlot={({ participant, streamType }) => (
+        <WhiteboardView participant={participant} streamType={streamType} />
+      )}
+    />
+  ) : null;
+
   const node = (
     <div
       className={['rk-root mini-window', isPip ? 'mini-window-pip' : 'mini-window-floating'].join(' ')}
       data-rk-theme={theme}
     >
-      <div className="mini-window-picture">
-        {/* Info only: the tile chrome reads at this size, its more menu does not. */}
-        <RoomViewPC layoutTemplate={RoomLayoutTemplate.SingleLayout} stageStream={stageStream} hideActions />
+      <div ref={setPictureSlot} className="mini-window-picture">
+        {!isPip && pictureView}
       </div>
 
       <div className="mini-window-controls">
@@ -114,7 +139,22 @@ export const MiniWindow = forwardRef<MiniWindowExpose, MiniWindowProps>(({ onPip
     </div>
   );
 
-  return isPip && container ? createPortal(node, container) : node;
+  if (isPip && container) {
+    return (
+      <>
+        {createPortal(node, container)}
+        {!reuseStage && (
+          <div ref={pictureHostRef} className="mini-window-picture-host" aria-hidden="true">
+            <div ref={pictureContentRef} className="mini-window-picture-content">
+              {pictureView}
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  return node;
 });
 
 MiniWindow.displayName = 'MiniWindow';

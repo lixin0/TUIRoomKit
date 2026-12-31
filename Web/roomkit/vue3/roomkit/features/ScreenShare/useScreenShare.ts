@@ -1,16 +1,14 @@
+import { TUIErrorCode } from '../../utils/roomError';
 import { computed, effectScope, readonly, ref, shallowRef, watch } from 'vue';
 import type { Component, InjectionKey, Ref } from 'vue';
-import { TRTCVideoResolution, TRTCVideoResolutionMode } from '@tencentcloud/tuiroom-engine-js';
 import {
   DeviceError,
   DeviceStatus,
-  RoomParticipantRole,
-  TUIErrorCode,
-  useDeviceState,
-  useLoginState,
-  useRoomEngine,
-  useRoomParticipantState,
-  useRoomState,
+  ParticipantRole as RoomParticipantRole,
+  useDeviceStore,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-vue3/room';
 import { TUIMessageBox, TUIToast, t } from '../../base';
 import { getElectronScreenShareBridge } from './electronScreenSource';
@@ -19,14 +17,6 @@ import { useDeviceFault } from '../Device/useDeviceFault';
 
 /** Webinar speaker-count ceiling from RoomEngine; kept named so it is not a magic number. */
 const ERROR_SPEAKER_LIMIT_EXCEEDED = 100253;
-
-/** Screen share encoding; the engine reads it only when a share starts. Bitrate is in kbps. */
-const SCREEN_SHARE_ENCODER_PARAM = {
-  videoResolution: TRTCVideoResolution.TRTCVideoResolution_1920_1080,
-  resMode: TRTCVideoResolutionMode.TRTCVideoResolutionModeLandscape,
-  videoFps: 15,
-  videoBitrate: 3000,
-};
 
 /**
  * Who holds the share slot. A room carries one share at a time, and a local board takes the
@@ -66,17 +56,16 @@ const isSafari = typeof navigator !== 'undefined'
 export const shareSystemAudio = ref(true);
 
 function createScreenShare() {
-  const { currentRoom } = useRoomState();
-  const { loginUserInfo } = useLoginState();
+  const { currentRoom } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
   const {
     screenStatus,
     screenLastError,
     startScreenShare: startEngine,
     stopScreenShare: stopEngine,
-  } = useDeviceState();
-  const { localParticipant, participantWithScreen } = useRoomParticipantState();
+  } = useDeviceStore();
+  const { localParticipant, participantWithScreen } = useRoomParticipantStore();
   const { handleScreenShareError } = useDeviceFault();
-  const roomEngine = useRoomEngine();
 
   const board = shallowRef<ShareSlotBoard | null>(null);
   /**
@@ -93,10 +82,13 @@ function createScreenShare() {
     if (board.value?.active.value) {
       return 'local-board';
     }
-    const sharerId = participantWithScreen.value?.userId;
-    return sharerId && sharerId !== loginUserInfo.value?.userId ? 'remote' : 'none';
+    const sharerId = participantWithScreen.value?.userID;
+    return sharerId && sharerId !== loginUserInfo.value?.userID ? 'remote' : 'none';
   });
 
+  // A local board owns a UI tile without writing into the SDK participant snapshot.
+  const displayedSharer = computed(() => board.value?.active.value && localParticipant.value
+    ? localParticipant.value : participantWithScreen.value);
   const pickerOpen = ref(false);
 
   /**
@@ -108,11 +100,11 @@ function createScreenShare() {
     if (!currentRoom.value?.isAllScreenShareDisabled) {
       return true;
     }
-    const userId = loginUserInfo.value?.userId;
-    if (!userId) {
+    const userID = loginUserInfo.value?.userID;
+    if (!userID) {
       return false;
     }
-    if (currentRoom.value.roomOwner?.userId === userId) {
+    if (currentRoom.value.roomOwner?.userID === userID) {
       return true;
     }
     return localParticipant.value?.role === RoomParticipantRole.Admin;
@@ -158,16 +150,7 @@ function createScreenShare() {
     return true;
   }
 
-  /**
-   * Shared tail of both start paths: point the share sub-stream at the encoder profile, then
-   * start. Every failure raises its own UI, so callers just await it.
-   */
   async function startEngineFromFreeSlot(): Promise<void> {
-    try {
-      await roomEngine.instance?.getTRTCCloud().setSubStreamEncoderParam(SCREEN_SHARE_ENCODER_PARAM);
-    } catch (error) {
-      console.warn('[RoomKit.startScreenShare] Failed to set the screen share encoder param:', error);
-    }
     try {
       await startEngine({ screenAudio: shareSystemAudio.value });
     } catch (error) {
@@ -180,7 +163,7 @@ function createScreenShare() {
       if (err.code === TUIErrorCode.ERR_OPEN_SCREEN_SHARE_NEED_PERMISSION_FROM_ADMIN) {
         // The ban can land between our check and the engine's.
         TUIToast.warning(t('ScreenShare.Failure.not-allowed'));
-      } else if (err.code === TUIErrorCode.ERR_FREQ_LIMIT) {
+      } else if (err.code === TUIErrorCode.ERR_FREQ_LIMIT || err.code === 100012) {
         TUIToast.warning(t('ScreenShare.Failure.frequency-limit'));
       } else if (err.code === ERROR_SPEAKER_LIMIT_EXCEEDED) {
         TUIToast.warning(t('ScreenShare.Failure.speaker-limit'));
@@ -310,6 +293,7 @@ function createScreenShare() {
 
   return {
     holder,
+    displayedSharer,
     canShare,
     isBusy: readonly(isBusy),
     pickerOpen,

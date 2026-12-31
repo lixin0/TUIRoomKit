@@ -30,7 +30,11 @@
       :placeholder="placeholder"
       :disabled="inputDisabled"
       :active="active"
-    />
+    >
+      <template v-if="$slots['input-prefix']" #input-prefix>
+        <slot name="input-prefix" />
+      </template>
+    </MessageInputMobile>
     <MessageInputPC
       v-else
       class="chat-panel-input"
@@ -44,7 +48,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useLoginStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import { t } from '../../../base';
 import { useChatChannel } from '../useChatChannel';
 import { useChatInputDisabled } from '../useChatInputDisabled';
@@ -83,11 +87,11 @@ const props = withDefaults(defineProps<{
   isShowNewMessages: false,
 });
 
-const { currentRoom } = useRoomState();
-const { loginUserInfo } = useLoginState();
+const { currentRoom } = useRoomStore();
+const { loginUserInfo } = useLoginStore();
 
-const channel = computed(() => currentRoom.value?.roomId || '');
-const canUseChatContext = computed(() => Boolean(currentRoom.value?.roomId && loginUserInfo.value?.userId));
+const channel = computed(() => currentRoom.value?.roomID || '');
+const canUseChatContext = computed(() => Boolean(currentRoom.value?.roomID && loginUserInfo.value?.userID));
 const { inputDisabled, placeholder } = useChatInputDisabled(
   () => props.placeholder ?? t('RoomChat.input_placeholder'),
 );

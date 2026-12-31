@@ -1,0 +1,190 @@
+@use '../../../base/theme/mixins';
+@use '../mixin' as edu-mixins;
+
+.edu-stage-manage-panel {
+  @include mixins.edu-float-panel;
+
+  position: absolute;
+  right: calc(100% + 8px);
+  bottom: 0;
+  z-index: 2;
+  width: max-content;
+  min-width: 280px;
+  max-width: min(440px, calc(100vw - 24px));
+  font-size: var(--rk-fs-md);
+  pointer-events: auto;
+  cursor: grab;
+
+  &.is-dragging {
+    cursor: grabbing;
+  }
+}
+
+.edu-stage-manage-close {
+  @include mixins.icon-button(24px);
+
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  color: var(--rk-text-secondary);
+  border-radius: 6px;
+
+  &:hover {
+    color: var(--rk-text-primary);
+    background: var(--rk-bg-hover);
+  }
+}
+
+.edu-stage-manage-section-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-right: 10px;
+}
+
+.edu-stage-manage-section:first-of-type .edu-stage-manage-section-head {
+  padding-right: 40px;
+}
+
+.edu-stage-manage-section-title {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  align-items: center;
+  padding: 10px 0 8px 14px;
+  font-size: var(--rk-fs-sm);
+  font-weight: 600;
+  color: var(--rk-text-secondary);
+
+  em {
+    font-style: normal;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.edu-stage-manage-clear-btn,
+.edu-stage-manage-action-btn {
+  font-size: var(--rk-fs-sm);
+  color: var(--rk-brand);
+  white-space: nowrap;
+  cursor: pointer;
+  border: 0;
+}
+
+.edu-stage-manage-clear-btn {
+  flex: none;
+  height: 22px;
+  padding: 0 6px;
+  background: transparent;
+  border-radius: 5px;
+
+  &:disabled {
+    color: var(--rk-text-tertiary);
+    cursor: not-allowed;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--rk-brand-soft);
+  }
+}
+
+.edu-stage-manage-section + .edu-stage-manage-section,
+.edu-stage-manage-footer {
+  position: relative;
+
+  &::before {
+    position: absolute;
+    top: 0;
+    right: 14px;
+    left: 14px;
+    height: 1px;
+    content: '';
+    background: var(--rk-border);
+  }
+}
+
+.edu-stage-manage-list {
+  max-height: 280px;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  list-style: none;
+  cursor: default;
+}
+
+.edu-stage-manage-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 14px;
+
+  &:last-child {
+    padding-bottom: 10px;
+  }
+}
+
+.edu-stage-manage-name {
+  @include mixins.ellipsis;
+}
+
+.edu-stage-manage-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.edu-stage-manage-icon-btn {
+  @include mixins.icon-button(28px);
+
+  position: relative;
+  color: var(--rk-text-tertiary);
+  border-radius: 4px;
+
+  &:hover {
+    color: var(--rk-text-primary);
+    background: var(--rk-bg-hover);
+  }
+
+  @include edu-mixins.edu-board-trophy-control-states;
+}
+
+.edu-stage-manage-action-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-weight: 500;
+  background: var(--rk-brand-soft);
+  border-radius: 6px;
+
+  &:hover {
+    background: color-mix(in srgb, var(--rk-brand) 24%, transparent);
+  }
+
+  &.is-secondary {
+    color: var(--rk-text-secondary);
+    background: var(--rk-bg-hover);
+
+    &:hover {
+      color: var(--rk-text-primary);
+      background: color-mix(in srgb, var(--rk-text-primary) 12%, transparent);
+    }
+  }
+}
+
+.edu-stage-manage-empty {
+  padding: 18px 16px 22px;
+  font-size: var(--rk-fs-sm);
+  line-height: 1.4;
+  color: var(--rk-text-secondary);
+  text-align: center;
+}
+
+.edu-stage-manage-footer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 10px 14px;
+}

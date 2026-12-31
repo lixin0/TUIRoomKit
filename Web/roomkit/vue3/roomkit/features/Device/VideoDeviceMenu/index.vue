@@ -83,7 +83,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import {
   MirrorType,
   VideoQuality,
-  useDeviceState,
+  useDeviceStore,
 } from 'tuikit-atomicx-vue3/room';
 import { IconCheck, TUISwitch, TUIToast, t } from '../../../base';
 import type { SettingsTab } from '../../Setting/SettingsDialogPC/SettingsDialogPC.vue';
@@ -109,7 +109,7 @@ const {
   setCurrentCamera,
   switchMirror,
   updateVideoQuality,
-} = useDeviceState();
+} = useDeviceStore();
 
 const mirrorEnabled = computed(() =>
   localMirrorType.value !== MirrorType.Disable,

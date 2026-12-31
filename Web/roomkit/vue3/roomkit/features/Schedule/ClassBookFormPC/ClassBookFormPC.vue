@@ -196,7 +196,7 @@ function selectMode(value: ClassMode) {
     return;
   }
   if (maxMembers !== undefined && members.value.length > maxMembers) {
-    TUIToast.warning(t(value === 'small' ? 'Preclass.SmallMember' : 'Preclass.OneMember'));
+    TUIToast.warning(t('Preclass.OneMember'));
     return;
   }
   classMode.value = value;

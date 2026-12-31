@@ -1,16 +1,27 @@
 import { ref, shallowReadonly, shallowRef } from 'vue';
 import type { Component } from 'vue';
-import type { ContactListProvider, ShareLink, WidgetVisible } from './roomkit/types';
-import type { CoursewareItem, RoomKitContact, RoomKitInterceptorAction, RoomKitInterceptorHandler } from './roomkitManager/types';
+import type { ShareLink, WidgetVisible } from './roomkit/types';
+import type { RoomKitContact, CoursewareItem, RoomKitCredentials, RoomKitInterceptorAction, RoomKitInterceptorHandler } from './roomkitManager/types';
 
 type InterceptorAction = `${RoomKitInterceptorAction}`;
+type CredentialsProvider = () => Pick<RoomKitCredentials, 'sdkAppID' | 'userID' | 'userSig'>;
+type RoomKitContactListProvider = () => RoomKitContact[] | Promise<RoomKitContact[]>;
 
+let credentialsProvider: CredentialsProvider | undefined;
 const participantViewUI = shallowRef<Component>();
 const widgetVisible = ref<WidgetVisible>({});
 const shareLink = shallowRef<ShareLink>();
-const contactList = shallowRef<ContactListProvider>();
+const contactList = shallowRef<RoomKitContactListProvider>();
 const coursewareList = shallowRef<readonly CoursewareItem[]>([]);
 const interceptors = new Map<InterceptorAction, Set<RoomKitInterceptorHandler>>();
+
+function setCredentialsProvider(provider: CredentialsProvider) {
+  credentialsProvider = provider;
+}
+
+function getCredentials() {
+  return credentialsProvider?.();
+}
 
 function setParticipantViewUI(component?: Component) {
   participantViewUI.value = component;
@@ -24,7 +35,7 @@ function setShareLink(link?: ShareLink) {
   shareLink.value = link;
 }
 
-function setContactList(provider?: RoomKitContact[] | ContactListProvider) {
+function setContactList(provider?: RoomKitContact[] | RoomKitContactListProvider) {
   if (Array.isArray(provider)) {
     const contacts = [...provider];
     contactList.value = () => contacts;
@@ -71,6 +82,7 @@ async function runHandlers(action: InterceptorAction, handlers: Set<RoomKitInter
 }
 
 function reset() {
+  credentialsProvider = undefined;
   interceptors.forEach(handlers => handlers.clear());
   interceptors.clear();
   coursewareList.value = [];
@@ -79,6 +91,8 @@ function reset() {
 }
 
 const roomKitState = {
+  getCredentials,
+  setCredentialsProvider,
   participantViewUI,
   widgetVisible,
   shareLink,

@@ -4,8 +4,8 @@ import { useScheduleList } from '../useScheduleList';
 import './ScheduledListMobile.scss';
 
 export interface ScheduledListMobileProps {
-  onJoin?: (roomId: string) => void;
-  onDetail?: (roomId: string) => void;
+  onJoin?: (roomID: string) => void;
+  onDetail?: (roomID: string) => void;
 }
 
 export function ScheduledListMobile(props: ScheduledListMobileProps) {
@@ -44,13 +44,13 @@ export function ScheduledListMobile(props: ScheduledListMobileProps) {
         <div className="scheduled-list-mobile-group-label">{group.label}</div>
         {group.meetings.map(meeting => (
           <div
-            key={meeting.roomId}
+            key={meeting.roomID}
             className={`scheduled-list-mobile-item is-${meeting.status}`}
             role="button"
             tabIndex={0}
-            onClick={() => onDetail?.(meeting.roomId)}
+            onClick={() => onDetail?.(meeting.roomID)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') onDetail?.(meeting.roomId);
+              if (event.key === 'Enter') onDetail?.(meeting.roomID);
             }}
           >
             <div className="scheduled-list-mobile-time">
@@ -64,17 +64,17 @@ export function ScheduledListMobile(props: ScheduledListMobileProps) {
                 {meeting.isOwner && <i className="scheduled-list-mobile-meta-sep" aria-hidden="true" />}
                 <span className="scheduled-list-mobile-meta-text">{meeting.timeRange}</span>
                 <i className="scheduled-list-mobile-meta-sep" aria-hidden="true" />
-                <span className="scheduled-list-mobile-meta-text">{meeting.roomId}</span>
+                <span className="scheduled-list-mobile-meta-text">{meeting.roomID}</span>
               </div>
             </div>
-            {meeting.roomId && (
+            {meeting.roomID && (
               <TUIButton
                 className="scheduled-list-mobile-join"
                 variant="ghost"
                 size="sm"
                 onClick={(event) => {
                   event.stopPropagation();
-                  onJoin?.(meeting.roomId);
+                  onJoin?.(meeting.roomID);
                 }}
               >
                 {t('Calendar.Join')}

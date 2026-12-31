@@ -1,3 +1,5 @@
+import type TRTCCloud from 'trtc-cloud-js-sdk';
+
 /** Default wasm/assets path used by the TRTC virtual-background plugin. */
 export const VIRTUAL_BACKGROUND_ASSETS_PATH = 'https://web.sdk.qcloud.com/hybrid/trtc-sdk-v5/assets';
 
@@ -24,6 +26,28 @@ export interface VirtualBackgroundParams {
   enable: boolean;
   type?: 'blur' | 'image';
   imagePath?: string;
+}
+
+type Credentials = Pick<Parameters<TRTCCloud['setVirtualBackground']>[0], 'sdkAppId' | 'userId' | 'userSig'>;
+let getCredentials: () => Credentials | undefined = () => undefined;
+
+export function registerVirtualBackgroundCredentials(provider: () => Credentials | undefined) {
+  getCredentials = provider;
+}
+
+export async function applyVirtualBackground(
+  cloud: Pick<TRTCCloud, 'setTestVirtualBackground' | 'setVirtualBackground'>,
+  config: VirtualBackgroundParams,
+  isCameraTesting: boolean,
+) {
+  const credentials = getCredentials();
+  if (!credentials) {
+    if (!config.enable) return;
+    throw new Error('Virtual background requires RoomKit credentials');
+  }
+  const params = { ...credentials, ...config };
+  if (isCameraTesting) await cloud.setTestVirtualBackground(params);
+  await cloud.setVirtualBackground(params);
 }
 
 function photoThumbnail(imagePath: string): string {

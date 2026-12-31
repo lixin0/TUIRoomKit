@@ -1,5 +1,5 @@
 import { computed, onMounted, ref } from 'vue';
-import { useLoginState } from 'tuikit-atomicx-vue3/room';
+import { useLoginStore } from 'tuikit-atomicx-vue3/room';
 import { TUIToast, t } from '../../base';
 import { useResolvedContacts, useUserIdLookup } from '../Participants/contactData';
 import type { ContactLoader, PickedContact } from '../Participants/contactData';
@@ -14,10 +14,10 @@ export function useScheduleAttendees(
   const isAttendeeMenuOpen = ref(false);
   const isContactsOpen = ref(false);
   const attendeeNames = ref(new Map<string, string>());
-  const { loginUserInfo } = useLoginState();
-  const excludeIds = computed(() => loginUserInfo.value?.userId ? [loginUserInfo.value.userId] : []);
+  const { loginUserInfo } = useLoginStore();
+  const excludeIds = computed(() => loginUserInfo.value?.userID ? [loginUserInfo.value.userID] : []);
   const { contacts, refreshContacts } = useResolvedContacts([], excludeIds, props.loadContactList);
-  const contactsById = computed(() => new Map(contacts.value.map(contact => [contact.userId, contact])));
+  const contactsById = computed(() => new Map(contacts.value.map(contact => [contact.userID, contact])));
   const attendeeHits = ref<AttendeeHit[]>([]);
   const typedUserId = computed(() => searchKeyword.value.trim());
   const isTypedUserIdTaken = computed(() => props.modelValue.includes(typedUserId.value)
@@ -27,20 +27,20 @@ export function useScheduleAttendees(
   const isUserIdChecking = computed(() => userIdLookupStatus.value === 'checking');
   const attendeeEmptyText = computed(() => {
     if (userIdLookupStatus.value === 'invalid') {
-      return t('UserPicker.UserIdInvalid');
+      return t('UserPicker.UserIDInvalid');
     }
     if (userIdLookupStatus.value === 'checking') {
       return t('Schedule.AttendeeSearch');
     }
     return t('Schedule.AttendeeEmpty');
   });
-  const scheduleAttendees = computed(() => props.modelValue.map(userId => ({
-    userId,
-    avatarUrl: contactsById.value.get(userId)?.avatarUrl ?? '',
-    displayName: attendeeChipLabel(userId, [
-      attendeeNames.value.get(userId) ?? '',
-      props.knownNames[userId] ?? '',
-      contactsById.value.get(userId)?.userName ?? '',
+  const scheduleAttendees = computed(() => props.modelValue.map(userID => ({
+    userID,
+    avatarUrl: contactsById.value.get(userID)?.avatarUrl ?? '',
+    displayName: attendeeChipLabel(userID, [
+      attendeeNames.value.get(userID) ?? '',
+      props.knownNames[userID] ?? '',
+      contactsById.value.get(userID)?.userName ?? '',
     ]),
   })));
   onMounted(() => {
@@ -55,56 +55,56 @@ export function useScheduleAttendees(
     isContactsOpen.value = true;
   }
   function applyContacts(users: PickedContact[]) {
-    const userIds = uniqueParticipantIds(users.map(user => user.userId));
-    attendeeNames.value = new Map(users.map(user => [user.userId, user.userName.trim() || user.userId]));
+    const userIds = uniqueParticipantIds(users.map(user => user.userID));
+    attendeeNames.value = new Map(users.map(user => [user.userID, user.userName.trim() || user.userID]));
     emit('update:modelValue', userIds);
     isContactsOpen.value = false;
   }
-  function removeAttendee(userId: string) {
-    attendeeNames.value.delete(userId);
-    emit('update:modelValue', props.modelValue.filter(selectedId => selectedId !== userId));
+  function removeAttendee(userID: string) {
+    attendeeNames.value.delete(userID);
+    emit('update:modelValue', props.modelValue.filter(selectedId => selectedId !== userID));
   }
-  function commitAttendee(userId?: string) {
-    if (userId && !props.modelValue.includes(userId)) {
-      emit('update:modelValue', [...props.modelValue, userId]);
+  function commitAttendee(userID?: string) {
+    if (userID && !props.modelValue.includes(userID)) {
+      emit('update:modelValue', [...props.modelValue, userID]);
     }
     searchKeyword.value = '';
     isAttendeeMenuOpen.value = false;
     attendeeHits.value = [];
   }
-  function pickAttendee(userId: string) {
-    const attendee = attendeeHits.value.find(user => user.userId === userId);
+  function pickAttendee(userID: string) {
+    const attendee = attendeeHits.value.find(user => user.userID === userID);
     if (attendee) {
-      attendeeNames.value.set(userId, attendee.displayName.trim() || userId);
+      attendeeNames.value.set(userID, attendee.displayName.trim() || userID);
     }
-    commitAttendee(userId);
+    commitAttendee(userID);
   }
   function addTypedUserId() {
     if (!canAddTypedUserId.value) {
       return;
     }
-    const userId = typedUserId.value;
-    commitAttendee(userId);
-    TUIToast.success(t('UserPicker.UserIdAdded', { name: userId }));
+    const userID = typedUserId.value;
+    commitAttendee(userID);
+    TUIToast.success(t('UserPicker.UserIDAdded', { name: userID }));
   }
   function resolveContactId() {
-    const userId = searchKeyword.value.trim();
-    if (!userId) {
+    const userID = searchKeyword.value.trim();
+    if (!userID) {
       return undefined;
     }
-    if (contactsById.value.has(userId)) {
-      return userId;
+    if (contactsById.value.has(userID)) {
+      return userID;
     }
-    return attendeeHits.value.length === 1 ? attendeeHits.value[0].userId : undefined;
+    return attendeeHits.value.length === 1 ? attendeeHits.value[0].userID : undefined;
   }
   function addAttendee() {
     if (canAddTypedUserId.value) {
       addTypedUserId();
       return;
     }
-    const userId = resolveContactId();
-    if (userId || !searchKeyword.value.trim()) {
-      commitAttendee(userId);
+    const userID = resolveContactId();
+    if (userID || !searchKeyword.value.trim()) {
+      commitAttendee(userID);
     } else {
       isAttendeeMenuOpen.value = true;
       attendeeHits.value = [];

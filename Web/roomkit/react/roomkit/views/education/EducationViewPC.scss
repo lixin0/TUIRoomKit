@@ -1,3 +1,5 @@
+@use '../../base/theme/mixins';
+
 .education-root {
   height: 100%;
 }
@@ -535,58 +537,32 @@
   text-align: center;
 }
 
-.education-float-chat-fab {
+.education-small-float-dock {
   position: fixed;
   right: 16px;
   bottom: 16px;
   z-index: 220;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  color: var(--rk-text-secondary);
-  cursor: pointer;
-  background: color-mix(in srgb, var(--rk-bg-surface) 72%, transparent);
-  backdrop-filter: saturate(180%) blur(20px);
-  border: 1px solid var(--rk-border);
-  border-radius: 50%;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.education-float-chat-fab {
+  @include mixins.edu-float-fab;
 }
 
 .education-float-chat-badge {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  box-sizing: border-box;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 600;
-  line-height: 16px;
-  color: #fff;
-  text-align: center;
-  pointer-events: none;
-  background: var(--rk-danger);
-  border-radius: 8px;
-}
-
-.education-float-chat-fab:hover,
-.education-float-chat-fab.is-open {
-  color: var(--rk-brand);
-  border-color: var(--rk-brand);
+  @include mixins.edu-float-badge(var(--rk-danger));
 }
 
 .education-float-chat {
+  @include mixins.edu-float-panel;
+
   z-index: 200;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--rk-bg-surface);
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--rk-border);
 }
 
 .education-float-chat.is-dragging {
@@ -659,18 +635,11 @@
 }
 
 .education-float-chat-close {
+  @include mixins.icon-button(24px);
+
   position: relative;
   z-index: 7;
-  display: grid;
-  place-items: center;
-  align-self: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
   color: var(--rk-text-secondary);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
   border-radius: 6px;
 }
 

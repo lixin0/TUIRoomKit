@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useLoginState, useRoomParticipantState } from 'tuikit-atomicx-react/room';
+import { useLoginStore, useRoomParticipantStore } from 'tuikit-atomicx-react/room';
 import { IconMark } from '../../../base';
 import { useI18n } from '../../../i18n';
 import ToolbarButtonMobile from '../../../layouts/ToolbarButtonMobile/ToolbarButtonMobile';
@@ -15,12 +15,12 @@ export function AnnotationButtonMobile(props: AnnotationButtonMobileProps) {
   const { onUpdateActive } = props;
   const { t } = useI18n();
   // The phone only follows: drawing on someone else's board or screen share.
-  const { loginUserInfo } = useLoginState();
-  const { participantWithScreen } = useRoomParticipantState();
+  const { loginUserInfo } = useLoginStore();
+  const { participantWithScreen } = useRoomParticipantStore();
   const { isAnnotationOn, isSessionActive, startAnnotation, stopAnnotation } = useWhiteboardState();
 
-  const shareUserId = participantWithScreen?.userId ?? '';
-  const sharerId = shareUserId !== loginUserInfo?.userId ? shareUserId : '';
+  const shareUserId = participantWithScreen?.userID ?? '';
+  const sharerId = shareUserId !== loginUserInfo?.userID ? shareUserId : '';
   /** With a remote sharer present the state can only be following that sharer. */
   const active = isAnnotationOn;
 

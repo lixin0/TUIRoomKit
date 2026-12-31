@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RoomType } from 'tuikit-atomicx-react/room';
+import { RoomType, useLoginStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import type { RoomInfo } from 'tuikit-atomicx-react/room';
 import { TUIToast } from '../../base';
 import { t } from '../../i18n';
@@ -8,7 +8,7 @@ import {
   isPasswordComplete, isValidTopic, randomPassword, sanitizePassword,
 } from './SchedulePanel/scheduleForm';
 import type { ScheduleOutcome, ScheduleRoomInput } from './SchedulePanel/scheduleForm';
-import { scheduleRoom, updateScheduledRoom } from './scheduleActions';
+import { bindScheduleRoomApi, scheduleRoom, updateScheduledRoom } from './scheduleActions';
 import {
   DURATION_MINUTES, clampScheduleDate, dateKey, epochMsToWall, localTimezone, wallTimeToEpochMs,
 } from './SchedulePanel/scheduleUtils';
@@ -35,10 +35,14 @@ export function useScheduleForm(
     meeting?: RoomInfo | null;
     schedule?: (input: ScheduleRoomInput) => Promise<ScheduleOutcome>;
     onUpdateOpen?: (open: boolean) => void;
-    onScheduled?: (roomId: string, input: ScheduleRoomInput) => void;
+    onScheduled?: (roomID: string, input: ScheduleRoomInput) => void;
   },
   flushInput: () => void,
 ) {
+  bindScheduleRoomApi(useRoomStore());
+  const { loginUserInfo } = useLoginStore();
+  const loginUserIDRef = useRef(loginUserInfo?.userID);
+  loginUserIDRef.current = loginUserInfo?.userID;
   const [form, setFormState] = useState<ScheduleFormState>(() => ({
     roomName: '', date: '', time: '', duration: DEFAULT_DURATION, timezone: localTimezone(),
     scheduleAttendees: [], password: '', isPasswordProtected: false,
@@ -47,11 +51,11 @@ export function useScheduleForm(
   const formRef = useRef(form);
   const [isSubmitting, setIsSubmittingState] = useState(false);
   const isSubmittingRef = useRef(false);
-  const isEditing = !!props.meeting?.roomId;
+  const isEditing = !!props.meeting?.roomID;
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [shareMeeting, setShareMeeting] = useState<RoomInfo>();
   const knownAttendeeNames = Object.fromEntries(
-    (props.meeting?.scheduleAttendees ?? []).map(user => [user.userId, user.userName]),
+    (props.meeting?.scheduleAttendees ?? []).map(user => [user.userID, user.userName]),
   );
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -78,13 +82,18 @@ export function useScheduleForm(
         time: `${String(nextStart.getHours()).padStart(2, '0')}:${String(Math.floor(nextStart.getMinutes() / 15) * 15).padStart(2, '0')}`,
       };
     const duration = meeting ? Math.round(((meeting.scheduledEndTime ?? start) - start) / 60) : DEFAULT_DURATION;
+    const rawName = userName.trim();
+    const loginUserID = loginUserIDRef.current?.trim() ?? '';
+    const topicOwner = rawName && rawName !== loginUserID
+      ? [...rawName].slice(0, 10).join('')
+      : (loginUserID ? t('Schedule.DefaultUserName', { userID: [...loginUserID].slice(0, 10).join('') }) : '');
     setForm({
       ...wall,
       timezone,
       roomName: meeting?.roomName
-        ?? (defaultRoomName?.trim() || t('Schedule.DefaultTopic', { name: [...userName.trim()].slice(0, 10).join('') })),
+        ?? (defaultRoomName?.trim() || t('Schedule.DefaultTopic', { name: topicOwner })),
       duration: (DURATION_MINUTES as readonly number[]).includes(duration) ? duration : DEFAULT_DURATION,
-      scheduleAttendees: (meeting?.scheduleAttendees ?? []).map(user => user.userId),
+      scheduleAttendees: (meeting?.scheduleAttendees ?? []).map(user => user.userID),
       isPasswordProtected: !!meeting?.password,
       password: meeting?.password || '',
       hasPasswordError: false,
@@ -108,11 +117,11 @@ export function useScheduleForm(
     if (schedule) {
       return schedule(input);
     }
-    if (!meeting?.roomId) {
+    if (!meeting?.roomID) {
       return scheduleRoom(input);
     }
-    const previousAttendeeIds = (meeting.scheduleAttendees ?? []).map(user => user.userId);
-    return updateScheduledRoom(meeting.roomId, input, previousAttendeeIds);
+    const previousAttendeeIds = (meeting.scheduleAttendees ?? []).map(user => user.userID);
+    return updateScheduledRoom(meeting.roomID, input, previousAttendeeIds);
   }
   async function submit() {
     if (isSubmittingRef.current) {
@@ -137,7 +146,7 @@ export function useScheduleForm(
       return;
     }
     flushInput();
-    const editing = !!propsRef.current.meeting?.roomId;
+    const editing = !!propsRef.current.meeting?.roomID;
     if (!editing && current.isPasswordProtected && !isPasswordComplete(current.password)) {
       setForm({ hasPasswordError: true });
       TUIToast.error(t('Schedule.Error.Password', { length: PASSWORD_LENGTH }));
@@ -160,20 +169,20 @@ export function useScheduleForm(
         TUIToast.error(t(`Schedule.Failure.${outcome.failure}`));
         return;
       }
-      propsRef.current.onScheduled?.(outcome.roomId, input);
+      propsRef.current.onScheduled?.(outcome.roomID, input);
       propsRef.current.onUpdateOpen?.(false);
       if (editing) {
         TUIToast.success(t('Schedule.Updated'));
       } else {
         setShareMeeting({
-          roomId: outcome.roomId,
+          roomID: outcome.roomID,
           roomType: RoomType.Standard,
           roomName: input.roomName,
-          roomOwner: { userId: '', userName: '', avatarUrl: '' },
+          roomOwner: { userID: '', userName: '', avatarURL: '' },
           scheduledStartTime: input.scheduledStartTime,
           scheduledEndTime: input.scheduledEndTime,
           password: input.password,
-          scheduleAttendees: input.scheduleAttendees.map(userId => ({ userId, userName: '', avatarUrl: '' })),
+          scheduleAttendees: input.scheduleAttendees.map(userID => ({ userID, userName: '', avatarURL: '' })),
         });
         setIsShareOpen(true);
       }

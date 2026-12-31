@@ -24,6 +24,14 @@
   background: var(--rk-brand-soft);
 }
 
+.toolbar-button-mobile.is-running {
+  color: var(--rk-brand);
+}
+
+.toolbar-button-mobile.is-stopped {
+  color: var(--rk-text-primary);
+}
+
 .toolbar-button-mobile.is-blocked,
 .toolbar-button-mobile.is-disabled {
   cursor: not-allowed;

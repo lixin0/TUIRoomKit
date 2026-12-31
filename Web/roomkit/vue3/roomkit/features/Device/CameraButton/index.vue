@@ -22,8 +22,8 @@ import {
   DeviceError,
   DeviceStatus,
   DeviceType,
-  useDeviceState,
-  useRoomState,
+  useDeviceStore,
+  useRoomStore,
 } from 'tuikit-atomicx-vue3/room';
 import { IconCam, IconCamOff, TUIToast, t } from '../../../base';
 import { useParticipantPermission } from '../../Participants/participantData';
@@ -49,8 +49,8 @@ const {
   cameraLastError,
   openLocalCamera,
   closeLocalCamera,
-} = useDeviceState();
-const { currentRoom } = useRoomState();
+} = useDeviceStore();
+const { currentRoom } = useRoomStore();
 const { handleDeviceError, cameraFault } = useDeviceFault();
 
 const isProcessing = ref(false);

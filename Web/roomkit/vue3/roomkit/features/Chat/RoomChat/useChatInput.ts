@@ -1,7 +1,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import type { InjectionKey } from 'vue';
-import type { SendMessagePayload } from 'tuikit-atomicx-vue3/chat';
-import { useChatContext } from 'tuikit-atomicx-vue3/chat';
+import type { SendMessagePayload } from 'tuikit-atomicx-vue3/room';
+import { useChatContext } from '../useChatChannel';
 import { TUIToast, t } from '../../../base';
 import { emojiChars } from './emoji';
 import { getSendErrorMessage } from '../getSendErrorMessage';

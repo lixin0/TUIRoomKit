@@ -40,7 +40,7 @@
           </p>
           <button
             v-for="hit in hits"
-            :key="hit.userId"
+            :key="hit.userID"
             type="button"
             class="preclass-member-hit"
             @click="pick(hit)"
@@ -51,17 +51,17 @@
           <template v-if="canAddTypedUserId">
             <div v-if="hits.length" class="preclass-member-uid-sep" />
             <p v-else class="preclass-member-uid-hint">
-              {{ t('UserPicker.UserIdNotInContacts', { id: typedUserId }) }}
+              {{ t('UserPicker.UserIDNotInContacts', { id: typedUserId }) }}
             </p>
             <button type="button" class="preclass-member-hit preclass-member-uid-action" @click="addTypedUserId">
               <span class="preclass-member-uid-icon"><IconUserPlus :size="18" /></span>
               <span class="preclass-member-uid-text">
                 <span class="preclass-member-uid-title">
-                  {{ t('UserPicker.UserIdAddTitle') }}<code>{{ typedUserId }}</code>
+                  {{ t('UserPicker.UserIDAddTitle') }}<code>{{ typedUserId }}</code>
                 </span>
-                <span class="preclass-member-uid-desc">{{ t('UserPicker.UserIdAddDesc') }}</span>
+                <span class="preclass-member-uid-desc">{{ t('UserPicker.UserIDAddDesc') }}</span>
               </span>
-              <span class="preclass-member-uid-btn">{{ t('UserPicker.UserIdAdd') }}</span>
+              <span class="preclass-member-uid-btn">{{ t('UserPicker.UserIDAdd') }}</span>
             </button>
           </template>
         </div>
@@ -69,14 +69,14 @@
     </TUIPopover>
 
     <div v-if="modelValue.length" class="preclass-member-chips">
-      <span v-for="user in modelValue" :key="user.userId" class="preclass-member-chip">
-        <TUIAvatar :size="18" :src="avatarOf(user.userId)" :alt="user.userName" />
+      <span v-for="user in modelValue" :key="user.userID" class="preclass-member-chip">
+        <TUIAvatar :size="18" :src="avatarOf(user.userID)" :alt="user.userName" />
         <b>{{ user.userName }}</b>
         <button
           type="button"
           class="preclass-member-remove"
-          :aria-label="t('Schedule.RemoveParticipant', { userId: user.userName })"
-          @click="remove(user.userId)"
+          :aria-label="t('Schedule.RemoveParticipant', { userID: user.userName })"
+          @click="remove(user.userID)"
         >
           <IconClose :size="10" />
         </button>
@@ -89,25 +89,25 @@
       v-model:open="pickerOpen"
       mode="schedule"
       can-add-by-user-id
-      :selected-ids="modelValue.map(user => user.userId)"
+      :selected-ids="modelValue.map(user => user.userID)"
       @confirm="onPicked"
     />
     <TUIDialog
       v-model:open="oneMemberOpen"
       width="380px"
-      :title="t(isSmallLimit ? 'Preclass.SmallMemberTitle' : 'Preclass.OneMemberTitle')"
+      :title="t('Preclass.OneMemberTitle')"
       :confirm-text="t('Preclass.GotIt')"
       cancel-text=""
       @confirm="oneMemberOpen = false"
     >
-      {{ t(isSmallLimit ? 'Preclass.SmallMember' : 'Preclass.OneMember') }}
+      {{ t('Preclass.OneMember') }}
     </TUIDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { useLoginState } from 'tuikit-atomicx-vue3/room';
+import { useLoginStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconClose,
   IconUserPlus,
@@ -122,7 +122,6 @@ import {
 import UserPickerPC from '../../Participants/UserPickerPC/UserPickerPC.vue';
 import { useResolvedContacts, useUserIdLookup } from '../../Participants/contactData';
 import type { ContactLoader, PickedContact, PickerContact } from '../../Participants/contactData';
-import { CLASS_MODES } from '../classMode';
 
 const props = defineProps<{
   loadContactList?: ContactLoader;
@@ -135,10 +134,10 @@ const emit = defineEmits<{
   'update:modelValue': [value: PickedContact[]];
 }>();
 
-const { loginUserInfo } = useLoginState();
+const { loginUserInfo } = useLoginStore();
 const excludeIds = computed(() => {
-  const userId = loginUserInfo.value?.userId;
-  return userId ? [userId] : [];
+  const userID = loginUserInfo.value?.userID;
+  return userID ? [userID] : [];
 });
 const { contacts, refreshContacts } = useResolvedContacts([], excludeIds, props.loadContactList);
 
@@ -148,24 +147,23 @@ const menuOpen = ref(false);
 const menuWidth = ref(0);
 const pickerOpen = ref(false);
 const oneMemberOpen = ref(false);
-const isSmallLimit = computed(() => props.maxCount === CLASS_MODES.small.maxMembers);
 
 const hits = computed<PickerContact[]>(() => {
   const keyword = query.value.trim().toLowerCase();
   if (!keyword) return [];
-  return contacts.value.filter(item => !props.modelValue.some(user => user.userId === item.userId)
+  return contacts.value.filter(item => !props.modelValue.some(user => user.userID === item.userID)
     && (item.userName.toLowerCase().includes(keyword)
-      || item.userId.toLowerCase().includes(keyword)));
+      || item.userID.toLowerCase().includes(keyword)));
 });
 
 const typedUserId = computed(() => query.value.trim());
-const isTypedUserIdTaken = computed(() => props.modelValue.some(user => user.userId === typedUserId.value)
-  || contacts.value.some(item => item.userId === typedUserId.value));
+const isTypedUserIdTaken = computed(() => props.modelValue.some(user => user.userID === typedUserId.value)
+  || contacts.value.some(item => item.userID === typedUserId.value));
 const userIdLookupStatus = useUserIdLookup(() => (isTypedUserIdTaken.value ? '' : typedUserId.value));
 const canAddTypedUserId = computed(() => userIdLookupStatus.value === 'found');
-/* A missing userId falls through to the plain "not found" text. */
+/* A missing userID falls through to the plain "not found" text. */
 const emptyText = computed(() => {
-  if (userIdLookupStatus.value === 'invalid') return t('UserPicker.UserIdInvalid');
+  if (userIdLookupStatus.value === 'invalid') return t('UserPicker.UserIDInvalid');
   if (userIdLookupStatus.value === 'checking') return t('Schedule.AttendeeSearch');
   return t('Schedule.AttendeeEmpty');
 });
@@ -174,8 +172,8 @@ onMounted(() => {
   refreshContacts();
 });
 
-function avatarOf(userId: string) {
-  return contacts.value.find(item => item.userId === userId)?.avatarUrl ?? '';
+function avatarOf(userID: string) {
+  return contacts.value.find(item => item.userID === userID)?.avatarUrl ?? '';
 }
 
 function openMenu() {
@@ -193,7 +191,7 @@ function onMenuToggle(open: boolean) {
 }
 
 function pick(contact: PickerContact) {
-  const user = { userId: contact.userId, userName: contact.userName };
+  const user = { userID: contact.userID, userName: contact.userName };
   emit('update:modelValue', [...props.modelValue, user]);
   query.value = '';
   menuOpen.value = false;
@@ -210,9 +208,9 @@ function onEnter(event: KeyboardEvent) {
 }
 
 function addTypedUserId() {
-  const userId = typedUserId.value;
-  emit('update:modelValue', [...props.modelValue, { userId, userName: userId }]);
-  TUIToast.success(t('UserPicker.UserIdAdded', { name: userId }));
+  const userID = typedUserId.value;
+  emit('update:modelValue', [...props.modelValue, { userID, userName: userID }]);
+  TUIToast.success(t('UserPicker.UserIDAdded', { name: userID }));
   query.value = '';
   menuOpen.value = false;
 }
@@ -222,8 +220,8 @@ function openPicker() {
   pickerOpen.value = true;
 }
 
-function remove(userId: string) {
-  emit('update:modelValue', props.modelValue.filter(user => user.userId !== userId));
+function remove(userID: string) {
+  emit('update:modelValue', props.modelValue.filter(user => user.userID !== userID));
 }
 
 function onPicked(users: PickedContact[]) {

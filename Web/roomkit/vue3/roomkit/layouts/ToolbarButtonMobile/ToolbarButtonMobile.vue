@@ -1,7 +1,13 @@
 <template>
   <div
     class="toolbar-button-mobile"
-    :class="{ 'is-active': active, 'is-blocked': blocked, 'is-disabled': disabled }"
+    :class="{
+      'is-active': active,
+      'is-running': running === true,
+      'is-stopped': running === false,
+      'is-blocked': blocked,
+      'is-disabled': disabled,
+    }"
     role="button"
     :tabindex="disabled ? -1 : 0"
     :aria-label="label"
@@ -22,6 +28,8 @@ const props = withDefaults(defineProps<{
   /** Accessible name; the more sheet also prints it under the circle. */
   label: string;
   active?: boolean;
+  /** Independent background task state: tints only the icon while active controls the circle fill. */
+  running?: boolean;
   /** Reported as `aria-pressed`; toggles that open a panel set it, plain actions leave it out. */
   pressed?: boolean;
   /** Looks unavailable but still emits click, so the handler can explain why */
@@ -29,6 +37,7 @@ const props = withDefaults(defineProps<{
   disabled?: boolean;
 }>(), {
   active: false,
+  running: undefined,
   pressed: undefined,
   blocked: false,
   disabled: false,
@@ -69,6 +78,14 @@ function handleClick() {
 .toolbar-button-mobile.is-active {
   color: var(--rk-brand);
   background: var(--rk-brand-soft);
+}
+
+.toolbar-button-mobile.is-running {
+  color: var(--rk-brand);
+}
+
+.toolbar-button-mobile.is-stopped {
+  color: var(--rk-text-primary);
 }
 
 .toolbar-button-mobile.is-blocked,

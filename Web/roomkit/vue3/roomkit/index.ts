@@ -1,14 +1,39 @@
-import TUIRoomEngine from '@tencentcloud/tuiroom-engine-js';
+import { effectScope } from 'vue';
+import { useRoomStore } from 'tuikit-atomicx-vue3/room';
 // Host-style isolation; must precede the theme so its `.rk-root *` rules win.
 import './base/theme/reset.scss';
 import './base/theme/index.scss';
 // Registers the built-in locale bundles onto the shared i18n table
 import './i18n';
 import { registerViews } from './core/roomkitManager/session/viewMount';
+import { useRoomKitState } from './core';
+import { registerHistoryRoomCredentials } from './features/HistoryRoom/useHistoryRoomState';
+import { registerVirtualBackgroundCredentials } from './features/VideoEffect/VirtualBackgroundSettings/virtualBackground';
 import { SCENE_VIEWS, SCHEDULE_VIEW } from './views';
 
 // Core mounts whatever the views layer registers here, so core never imports views.
 registerViews({ scenes: SCENE_VIEWS, schedule: SCHEDULE_VIEW });
+registerVirtualBackgroundCredentials(() => {
+  const credentials = useRoomKitState().getCredentials();
+  return credentials && { sdkAppId: credentials.sdkAppID, userId: credentials.userID, userSig: credentials.userSig };
+});
+registerHistoryRoomCredentials(() => {
+  const credentials = useRoomKitState().getCredentials();
+  return credentials && { sdkAppID: credentials.sdkAppID };
+});
+
+void (async () => {
+  const scope = effectScope();
+  try {
+    const request = JSON.stringify({
+      api: 'LoginModule.setFramework',
+      params: { component: 18, language: 6 },
+    });
+    await scope.run(() => useRoomStore().callExperimentalAPI(request));
+  } finally {
+    scope.stop();
+  }
+})().catch(error => console.warn('[RoomKit] setFramework failed:', error));
 
 // Core API
 export { RoomLayoutTemplate } from './features/RoomView/layoutRules';
@@ -137,15 +162,3 @@ export type {
   ScheduleRoomInput,
   SettingsTab,
 } from './features';
-
-TUIRoomEngine.once('ready', () => {
-  TUIRoomEngine.callExperimentalAPI(
-    JSON.stringify({
-      api: 'setFramework',
-      params: {
-        component: 'TUIRoomKit',
-        language: 'vue3',
-      },
-    }),
-  );
-});

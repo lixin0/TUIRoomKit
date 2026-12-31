@@ -1,18 +1,13 @@
-import { TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
 import { atomicState } from '../../atomicState';
 import {
   LoginEvent,
   RoomEvent as AtomicRoomEvent,
   RoomParticipantEvent,
-  RoomParticipantRole,
-  loginClient,
-  deviceClient,
-  roomParticipantClient,
-  roomClient,
+  ParticipantRole,
 } from 'tuikit-atomicx-react/room';
 import type { KickedOutOfRoomReason } from 'tuikit-atomicx-react/room';
 import { t } from '../../../base';
-import { getRoomErrorKey } from '../../../utils/roomError';
+import { TUIErrorCode, getRoomErrorKey } from '../../../utils/roomError';
 import { createSceneMount, createScheduleMount } from './viewMount';
 import { reportSceneEntry } from './report';
 import { RoomKitExitReason, RoomKitScene } from '../types';
@@ -31,7 +26,7 @@ interface RoomSessionOptions {
 }
 
 interface ActiveRoom {
-  roomId: string;
+  roomID: string;
   entryState: RoomEntryState;
   controller: AbortController;
   isJoined: boolean;
@@ -68,16 +63,16 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
     return result.finally(() => inFlight.delete(result));
   }
 
-  function schedule(roomId: string, options?: RoomKitScheduleOptions): Promise<void> {
+  function schedule(roomID: string, options?: RoomKitScheduleOptions): Promise<void> {
     const defaultRoomName = options?.defaultRoomName;
     return runAfterAccountReady('schedule', async () => {
       await login.ensureLoggedIn(lifetime.signal);
       checkLifetime('schedule');
-      scheduleMount.mount({ roomId, defaultRoomName });
+      scheduleMount.mount({ roomID, defaultRoomName });
     });
   }
 
-  function enqueueEntry(kind: RoomEntryKind, roomId: string, options: RoomKitCreateOptions): Promise<void> {
+  function enqueueEntry(kind: RoomEntryKind, roomID: string, options: RoomKitCreateOptions): Promise<void> {
     const { container, scene = RoomKitScene.conference, ...entryOptions } = options;
     const { appendTo } = container;
     const target = typeof appendTo === 'string' ? document.querySelector<HTMLElement>(appendTo)! : appendTo;
@@ -86,7 +81,7 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
 
     function startEntry() {
       signal.throwIfAborted();
-      const mount = { roomId, scene, container: mountContainer, entryState: createRoomEntryState() };
+      const mount = { roomID, scene, container: mountContainer, entryState: createRoomEntryState() };
       return enterRoom(kind, mount, entryOptions, signal);
     }
 
@@ -107,7 +102,7 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
     options: Omit<RoomKitCreateOptions, 'container' | 'scene'>,
     signal: AbortSignal,
   ): Promise<void> {
-    const { roomId, scene, entryState } = mount;
+    const { roomID, scene, entryState } = mount;
     const { autoOpenMicrophone, autoOpenCamera, ...roomOptions } = options;
     try {
       const room = activeRoom?.isJoined ? activeRoom : mountView(mount);
@@ -119,12 +114,12 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
 
       entryState.setStatus(RoomEntryStatus.JoiningRoom);
       if (kind === 'createAndJoin') {
-        await roomClient.createAndJoinRoom({ roomId, options: roomOptions });
+        await atomicState.room.createAndJoinRoom({ roomID, options: roomOptions });
       } else {
-        await joinWithPassword(roomId, roomOptions.password, room.entryState, signal);
+        await joinWithPassword(roomID, roomOptions.password, room.entryState, signal);
       }
       signal.throwIfAborted();
-      if (atomicState.currentRoom?.roomId !== roomId) {
+      if (atomicState.currentRoom?.roomID !== roomID) {
         if (!room.isJoined) {
           unmountView();
         }
@@ -135,7 +130,7 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
       subscribeToKickedOutEvent(joinedRoom);
       joinedRoom.isJoined = true;
       entryState.resetEntryState();
-      reportSceneEntry(scene);
+      void reportSceneEntry(scene);
       void applyMediaPreference(joinedRoom.controller.signal, autoOpenMicrophone, autoOpenCamera);
     } catch (error) {
       const ownsView = activeRoom?.entryState === entryState;
@@ -146,19 +141,19 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
         unmountView();
       }
       if (!signal.aborted || ownsView) {
-        onExit({ roomId, error });
+        onExit({ roomID, error });
       }
       throw error;
     }
   }
 
-  async function joinWithPassword(roomId: string, initialPassword: string | undefined, entryState: RoomEntryState, signal: AbortSignal): Promise<void> {
-    const { joinRoom } = roomClient;
+  async function joinWithPassword(roomID: string, initialPassword: string | undefined, entryState: RoomEntryState, signal: AbortSignal): Promise<void> {
+    const { joinRoom } = atomicState.room;
     let password = initialPassword;
     for (;;) {
       try {
         // eslint-disable-next-line no-await-in-loop
-        await joinRoom({ roomId, password });
+        await joinRoom({ roomID, password });
         return;
       } catch (error) {
         const code = (error as { code?: number })?.code;
@@ -182,7 +177,7 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
         room.isLeaving = true;
       }
       try {
-        await (action === 'end' ? roomClient.endRoom() : roomClient.leaveRoom());
+        await (action === 'end' ? atomicState.room.endRoom() : atomicState.room.leaveRoom());
         if (activeRoom === room) {
           unmountView();
         }
@@ -216,10 +211,10 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
       await Promise.allSettled(inFlight);
       const errors: unknown[] = [];
       try {
-        if (atomicState.currentRoom?.roomId) {
-          await roomClient.leaveRoom().catch(error => errors.push(error));
+        if (atomicState.currentRoom?.roomID) {
+          await atomicState.room.leaveRoom().catch((error: unknown) => errors.push(error));
         }
-        await login.logout().catch(error => errors.push(error));
+        await login.logout().catch((error: unknown) => errors.push(error));
       } finally {
         scheduleMount.unmount();
       }
@@ -236,7 +231,7 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
   function mountView(options: MountOptions): ActiveRoom {
     clearActiveRoom();
     const room: ActiveRoom = {
-      roomId: options.roomId,
+      roomID: options.roomID,
       entryState: options.entryState,
       controller: new AbortController(),
       isJoined: false,
@@ -269,7 +264,8 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
     let messageKey: string;
     if (status === RoomEntryStatus.LoggingIn) {
       const code = (error as { code?: number })?.code;
-      messageKey = code === DAU_LIMIT_EXCEEDED_CODE ? 'RoomEntry.Failure.dauLimitExceeded' : 'RoomEntry.Failure.login';
+      const isQuotaExceeded = code === TUIErrorCode.ERR_LOGIN_QUOTA_EXCEEDED || code === DAU_LIMIT_EXCEEDED_CODE;
+      messageKey = isQuotaExceeded ? 'RoomEntry.Failure.dauLimitExceeded' : 'RoomEntry.Failure.login';
     } else if (status === RoomEntryStatus.UpdatingProfile) {
       messageKey = 'RoomEntry.Failure.profile';
     } else {
@@ -286,34 +282,34 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
     }
     cancelPendingEntries();
     unmountView();
-    onExit({ roomId: room.roomId, reason });
+    onExit({ roomID: room.roomID, reason });
   }
 
   function subscribeToRoomExitEvents(room: ActiveRoom): void {
-    const { roomId } = room;
+    const { roomID } = room;
     const { signal } = room.controller;
     const onCancel = (cleanup: () => void) => signal.addEventListener('abort', cleanup, { once: true });
-    const handleRoomEnded = (event?: { roomInfo?: { roomId?: string } }) => {
-      const endedId = event?.roomInfo?.roomId;
-      if (signal.aborted || room.isLeaving || (endedId && endedId !== roomId)) {
+    const handleRoomEnded = (event?: { roomInfo?: { roomID?: string } }) => {
+      const endedId = event?.roomInfo?.roomID;
+      if (signal.aborted || room.isLeaving || (endedId && endedId !== roomID)) {
         return;
       }
       sceneMount.notifyRoomEnded();
       handleRoomExit(room, RoomKitExitReason.roomDismiss);
     };
-    roomClient.subscribeEvent(AtomicRoomEvent.onRoomEnded, handleRoomEnded);
-    onCancel(() => roomClient.unsubscribeEvent(AtomicRoomEvent.onRoomEnded, handleRoomEnded));
-    let lastRoomId = atomicState.currentRoomId;
+    atomicState.room.subscribeEvent(AtomicRoomEvent.onRoomEnded, handleRoomEnded);
+    onCancel(() => atomicState.room.unsubscribeEvent(AtomicRoomEvent.onRoomEnded, handleRoomEnded));
+    let lastRoomID = atomicState.currentRoomID;
     onCancel(atomicState.subscribe(() => {
-      const previousId = lastRoomId;
-      const nextId = atomicState.currentRoomId;
-      lastRoomId = nextId;
+      const previousId = lastRoomID;
+      const nextId = atomicState.currentRoomID;
+      lastRoomID = nextId;
       // A direct room switch replaces the view on success. Only a cleared SDK room signals an exit.
-      if (nextId || previousId !== roomId || room.isLeaving) {
+      if (nextId || previousId !== roomID || room.isLeaving) {
         return;
       }
       queueMicrotask(() => {
-        if (!signal.aborted && !room.isLeaving && !atomicState.currentRoom?.roomId) {
+        if (!signal.aborted && !room.isLeaving && !atomicState.currentRoom?.roomID) {
           handleRoomExit(room, RoomKitExitReason.roomLeave);
         }
       });
@@ -324,8 +320,8 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
     ];
     loginEvents.forEach(([event, reason]) => {
       const handleLoginLost = () => handleRoomExit(room, reason);
-      loginClient.subscribeEvent(event, handleLoginLost);
-      onCancel(() => loginClient.unsubscribeEvent(event, handleLoginLost));
+      atomicState.login.subscribeEvent(event, handleLoginLost);
+      onCancel(() => atomicState.login.unsubscribeEvent(event, handleLoginLost));
     });
   }
 
@@ -337,8 +333,8 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
         handleRoomExit(room, RoomKitExitReason.kickedOut);
       }
     };
-    roomParticipantClient.subscribeEvent(RoomParticipantEvent.onKickedFromRoom, handleKickedOut);
-    signal.addEventListener('abort', () => roomParticipantClient.unsubscribeEvent(RoomParticipantEvent.onKickedFromRoom, handleKickedOut), { once: true });
+    atomicState.participant.subscribeEvent(RoomParticipantEvent.onKickedFromRoom, handleKickedOut);
+    signal.addEventListener('abort', () => atomicState.participant.unsubscribeEvent(RoomParticipantEvent.onKickedFromRoom, handleKickedOut), { once: true });
   }
 
   async function applyMediaPreference(signal: AbortSignal, autoOpenMicrophone?: boolean, autoOpenCamera?: boolean) {
@@ -346,8 +342,8 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
       return;
     }
     const { currentRoom } = atomicState;
-    const { openLocalMicrophone, openLocalCamera } = deviceClient;
-    const { unmuteMicrophone } = roomParticipantClient;
+    const { openLocalMicrophone, openLocalCamera } = atomicState.device;
+    const { unmuteMicrophone } = atomicState.participant;
     let roleCheck: Promise<boolean> | undefined;
     const openIfAllowed = async (enabled: boolean | undefined, disabledForAll: boolean | undefined, open: () => Promise<void>) => {
       if (!enabled || signal.aborted) {
@@ -374,8 +370,8 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
   }
 
   async function isOwnerOrAdmin(signal: AbortSignal): Promise<boolean> {
-    const userId = login.currentUserId;
-    if (userId && atomicState.currentRoom?.roomOwner?.userId === userId) {
+    const userID = login.currentUserId;
+    if (userID && atomicState.currentRoom?.roomOwner?.userID === userID) {
       return true;
     }
     if (atomicState.localParticipantRole === undefined) {
@@ -395,12 +391,12 @@ export function createRoomSession({ credentials, previousCleanup, onExit }: Room
         signal.addEventListener('abort', stopWaitingForRole, { once: true });
       });
     }
-    return atomicState.localParticipantRole === RoomParticipantRole.Admin;
+    return atomicState.localParticipantRole === ParticipantRole.Admin;
   }
 
   return {
-    createAndJoin: (roomId: string, options: RoomKitCreateOptions) => enqueueEntry('createAndJoin', roomId, options),
-    join: (roomId: string, options: RoomKitJoinOptions) => enqueueEntry('join', roomId, options),
+    createAndJoin: (roomID: string, options: RoomKitCreateOptions) => enqueueEntry('createAndJoin', roomID, options),
+    join: (roomID: string, options: RoomKitJoinOptions) => enqueueEntry('join', roomID, options),
     schedule,
     leave: () => exitRoom('leave'),
     end: () => exitRoom('end'),

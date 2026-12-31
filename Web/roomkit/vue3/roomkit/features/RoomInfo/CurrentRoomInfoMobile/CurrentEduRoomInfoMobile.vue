@@ -73,7 +73,7 @@ const props = defineProps<{
 }>();
 
 const isOpen = ref(false);
-const { roomId, displayRoomName } = useRoomIdentity(toRef(props, 'roomName'));
+const { roomID, displayRoomName } = useRoomIdentity(toRef(props, 'roomName'));
 
 /* Class timer shared with the PC chip: a booked class counts from the booked
    start, so an early entry shows no timer until the booked time arrives. */
@@ -88,7 +88,7 @@ function clickChipFromKeyboard(event: KeyboardEvent) {
   (event.currentTarget as HTMLElement).click();
 }
 
-watch([() => props.orientation, roomId], () => {
+watch([() => props.orientation, roomID], () => {
   isOpen.value = false;
 });
 </script>

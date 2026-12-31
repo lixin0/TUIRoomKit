@@ -28,3 +28,8 @@ declare module '*.svg' {
   const src: string;
   export default src;
 }
+
+type RTCEvents = {
+  on(event: string, listener: (...args: any[]) => void): void;
+  off(event: string, listener: (...args: any[]) => void): void;
+};

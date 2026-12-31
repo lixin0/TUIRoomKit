@@ -15,33 +15,17 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useDeviceState, useRoomParticipantState } from 'tuikit-atomicx-vue3/room';
+import { useDeviceStore } from 'tuikit-atomicx-vue3/room';
 import { IconMic } from '../../../base';
 
 withDefaults(defineProps<{ size?: number }>(), { size: 22 });
 
-const { currentMicVolume, testingMicVolume, isMicrophoneTesting } = useDeviceState();
-const { localParticipant, speakingUsers } = useRoomParticipantState();
+const { microphoneInputLevel: volume } = useDeviceStore();
 
 /** Conversation sits far below the reported ceiling of 100, so the bar tops out here. */
 const SPEECH_PEAK = 40;
 const WAVE_MIN_SCALE = 0.3;
 const WAVE_MAX_SCALE = 1;
-
-/**
- * Device test has its own meter. In a room, the tile reads `speakingUsers`
- * while `currentMicVolume` looks up the login id and stays 0 when the engine
- * reports the local user as "".
- */
-const volume = computed(() => {
-  if (isMicrophoneTesting.value) {
-    return testingMicVolume.value;
-  }
-  const userId = localParticipant.value?.userId;
-  const speaking = userId ? speakingUsers.value.get(userId) ?? 0 : 0;
-  const localEngine = speakingUsers.value.get('') ?? 0;
-  return Math.max(speaking, localEngine, currentMicVolume.value);
-});
 
 /**
  * Top inset of the whole icon. The fill is a viewBox rect of the capsule

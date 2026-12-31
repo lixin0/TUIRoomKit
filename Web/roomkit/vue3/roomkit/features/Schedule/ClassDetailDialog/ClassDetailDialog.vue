@@ -63,7 +63,7 @@
           <TUIButton @click="copyInvite">
             {{ copied === 'invite' ? t('Preclass.Copied') : t('Preclass.CopyInvite') }}
           </TUIButton>
-          <TUIButton variant="primary" @click="emit('join', course.roomId)">
+          <TUIButton variant="primary" @click="emit('join', course.roomID)">
             {{ t('Preclass.EnterClass') }}
           </TUIButton>
         </div>
@@ -88,7 +88,7 @@
             </template>
           </TUIInput>
           <div class="preclass-detail-member-list">
-            <div v-for="user in filteredAttendees" :key="user.userId" class="preclass-detail-member" :title="user.userName">
+            <div v-for="user in filteredAttendees" :key="user.userID" class="preclass-detail-member" :title="user.userName">
               <TUIAvatar :size="28" :alt="user.userName" />
               <span>{{ user.userName }}</span>
             </div>
@@ -130,7 +130,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:open': [open: boolean];
-  'join': [roomId: string];
+  'join': [roomID: string];
   /** The invite text or the class link reached the clipboard. */
   'invite': [];
 }>();
@@ -174,7 +174,7 @@ const copyRows = computed(() => {
   const { course } = props;
   if (!course) return [];
   return [
-    { key: 'room', label: t('Preclass.RoomId'), value: course.roomId, copyLabel: t('Preclass.CopyRoomId') },
+    { key: 'room', label: t('Preclass.RoomID'), value: course.roomID, copyLabel: t('Preclass.CopyRoomID') },
     ...(props.link ? [{ key: 'link', label: t('Preclass.ShareLink'), value: props.link, copyLabel: t('Preclass.CopyLink') }] : []),
   ];
 });

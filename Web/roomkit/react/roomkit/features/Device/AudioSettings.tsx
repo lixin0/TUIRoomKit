@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useDeviceState } from 'tuikit-atomicx-react/room';
+import { useDeviceStore } from 'tuikit-atomicx-react/room';
 import { TUIOption, TUISelect, TUIToast } from '../../base';
 import { useI18n } from '../../i18n';
 import './AudioSettings.scss';
@@ -15,8 +15,7 @@ export function AudioSettings() {
   const {
     microphoneList,
     currentMicrophone,
-    currentMicVolume,
-    testingMicVolume,
+    microphoneInputLevel,
     isMicrophoneTesting,
     speakerList,
     currentSpeaker,
@@ -29,17 +28,14 @@ export function AudioSettings() {
     stopMicrophoneTest,
     startSpeakerTest,
     stopSpeakerTest,
-  } = useDeviceState();
+  } = useDeviceStore();
 
   const isMicrophoneTestingRef = useRef(isMicrophoneTesting);
   isMicrophoneTestingRef.current = isMicrophoneTesting;
   const isSpeakerTestingRef = useRef(isSpeakerTesting);
   isSpeakerTestingRef.current = isSpeakerTesting;
 
-  /** The device test reports its own volume; the room's value only covers a published mic. */
-  const micVolume = isMicrophoneTesting ? testingMicVolume : currentMicVolume;
-
-  const activeBarCount = Math.round((Math.min(100, Math.max(0, micVolume)) / 100) * LEVEL_BAR_COUNT);
+  const activeBarCount = Math.round((Math.min(100, Math.max(0, microphoneInputLevel)) / 100) * LEVEL_BAR_COUNT);
 
   async function selectMicrophone(deviceId: string | number | null) {
     if (typeof deviceId !== 'string') {

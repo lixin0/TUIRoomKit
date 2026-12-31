@@ -12,18 +12,18 @@
     @transitionend.self="isSnapping = false"
   >
     <RoomParticipantView
-      :key="participant.userId"
+      :key="participant.userID"
       class="share-pip-window-video"
+      :active="true"
       :participant="participant"
       :stream-type="VideoStreamType.Camera"
       :fill-mode="FillMode.Fill"
-      :lazy-load="{ enable: false }"
     >
-      <template #participantViewUI="{ isStreamStopped }">
+      <template #participantViewUI>
         <slot
           :participant="participant"
           :stream-type="VideoStreamType.Camera"
-          :is-stream-stopped="isStreamStopped"
+          :is-stream-stopped="isStreamStopped({ participant, streamType: VideoStreamType.Camera })"
           :in-pip="true"
         />
       </template>
@@ -37,6 +37,7 @@
 import { computed, ref } from 'vue';
 import { FillMode, RoomParticipantView, VideoStreamType } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
+import { isStreamStopped } from '../useParticipantStreams';
 import { participantDisplayName } from '../../Participants/participantData';
 
 defineProps<{

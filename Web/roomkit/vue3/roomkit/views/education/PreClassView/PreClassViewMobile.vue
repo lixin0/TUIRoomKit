@@ -32,11 +32,11 @@
           </button>
         </header>
         <ResumeBanner
-          v-if="resumeRoomId"
-          :room-id="resumeRoomId"
-          :course="courses.find(course => course.roomId === resumeRoomId)"
+          v-if="resumeRoomID"
+          :roomID="resumeRoomID"
+          :course="courses.find(course => course.roomID === resumeRoomID)"
           :compact="isLandscape"
-          @back="enterClass(resumeRoomId)"
+          @back="enterClass(resumeRoomID)"
           @dismiss="emit('resumeDismiss')"
         />
 
@@ -75,9 +75,9 @@
               <div v-else class="preclass-mobile-cards">
                 <CourseCard
                   v-for="course in dayCourses"
-                  :key="course.roomId"
+                  :key="course.roomID"
                   :course="course"
-                  :link="shareLinkOf(course.roomId)"
+                  :link="shareLinkOf(course.roomID)"
                   :can-manage="false"
                   compact
                   @join="enterClass"
@@ -137,7 +137,7 @@
                 <span>{{ t('Preclass.Members') }}</span>
                 <b>
                   <span class="preclass-mobile-faces">
-                    <i v-for="user in faceAttendees" :key="user.userId">{{ mark(user.userName) }}</i>
+                    <i v-for="user in faceAttendees" :key="user.userID">{{ mark(user.userName) }}</i>
                   </span>
                   <span>{{ memberCount }}</span>
                   <IconChevronRightMobile v-if="attendees?.length" class="preclass-mobile-chev" :size="16" />
@@ -146,15 +146,15 @@
             </div>
             <div class="preclass-mobile-block">
               <div class="preclass-mobile-line">
-                <span>{{ t('Preclass.RoomId') }}</span>
+                <span>{{ t('Preclass.RoomID') }}</span>
                 <b>
-                  <span>{{ selected.roomId }}</span>
+                  <span>{{ selected.roomID }}</span>
                   <button
                     class="preclass-mobile-copy"
                     :class="{ 'is-copied': copied === 'room' }"
                     type="button"
-                    :aria-label="t('Preclass.CopyRoomId')"
-                    @click="copy('room', selected.roomId)"
+                    :aria-label="t('Preclass.CopyRoomID')"
+                    @click="copy('room', selected.roomID)"
                   >
                     <IconCheck v-if="copied === 'room'" :size="14" />
                     <IconCopy v-else :size="14" />
@@ -183,7 +183,7 @@
             <button class="preclass-mobile-go is-secondary" type="button" @click="copyInvite">
               {{ t('Preclass.CopyInvite') }}
             </button>
-            <button class="preclass-mobile-go" type="button" @click="enterClass(selected.roomId)">
+            <button class="preclass-mobile-go" type="button" @click="enterClass(selected.roomID)">
               {{ t('Preclass.EnterClass') }}
             </button>
           </footer>
@@ -203,7 +203,7 @@
               <p v-if="attendees && !attendees.length" class="preclass-mobile-member-empty">
                 {{ t('Schedule.NoScheduledMembers') }}
               </p>
-              <div v-for="user in attendees" :key="user.userId" class="preclass-mobile-member">
+              <div v-for="user in attendees" :key="user.userID" class="preclass-mobile-member">
                 <i>{{ mark(user.userName) }}</i>
                 <span>{{ user.userName }}</span>
               </div>
@@ -237,9 +237,9 @@
           </div>
         </div>
         <ProfileUserId
-          v-if="loginUserInfo?.userId"
+          v-if="loginUserInfo?.userID"
           class="preclass-mobile-account-uid"
-          :user-id="loginUserInfo.userId"
+          :userID="loginUserInfo.userID"
           size="lg"
         />
         <button class="preclass-mobile-logout" type="button" @click="askLogout">
@@ -266,7 +266,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { useLoginState } from 'tuikit-atomicx-vue3/room';
+import { useLoginStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconCheck,
   IconChevronRightMobile,
@@ -308,16 +308,16 @@ import { useShareLink } from '../../../features';
 import { useClassSchedule } from '../../../features/Schedule/useClassSchedule';
 
 withDefaults(defineProps<{
-  resumeRoomId?: string;
+  resumeRoomID?: string;
   /** The lobby identity switch on H5 is the student role. */
   role?: ClassRole;
 }>(), {
-  resumeRoomId: '',
+  resumeRoomID: '',
   role: 'student',
 });
 
 const emit = defineEmits<{
-  join: [roomId: string];
+  join: [roomID: string];
   logout: [];
   resumeDismiss: [];
   roleChange: [role: ClassRole];
@@ -327,9 +327,9 @@ const emit = defineEmits<{
 
 type Screen = 'home' | 'detail' | 'members';
 
-const { loginUserInfo } = useLoginState();
-const userName = computed(() => loginUserInfo.value?.userName || loginUserInfo.value?.userId || '');
-const avatarUrl = computed(() => loginUserInfo.value?.avatarUrl || '');
+const { loginUserInfo } = useLoginStore();
+const userName = computed(() => loginUserInfo.value?.nickname || loginUserInfo.value?.userID || '');
+const avatarUrl = computed(() => loginUserInfo.value?.avatarURL || '');
 
 const roleOptions = computed(() => [
   { value: 'student', label: t('Preclass.RoleStudent') },
@@ -352,8 +352,8 @@ const { copied, copy, reset } = useCopyFeedback();
 
 /* ── Enter flow: join first; the room opens the device check ───────────── */
 
-function enterClass(roomId: string) {
-  emit('join', roomId);
+function enterClass(roomID: string) {
+  emit('join', roomID);
 }
 
 const screen = ref<Screen>('home');
@@ -416,13 +416,13 @@ function goToday() {
 /* ── Detail sheet state ───────────────────────────────────────────────── */
 
 const attendees = computed(() => (
-  selected.value ? attendeeCache.value[selected.value.roomId] : undefined
+  selected.value ? attendeeCache.value[selected.value.roomID] : undefined
 ));
 const faceAttendees = computed(() => (attendees.value ?? []).slice(0, 3));
 const memberCount = computed(() => (
   attendees.value ? t('Schedule.AttendeeCount', { count: attendees.value.length }) : '—'
 ));
-const shareLink = computed(() => (selected.value ? shareLinkOf(selected.value.roomId) : ''));
+const shareLink = computed(() => (selected.value ? shareLinkOf(selected.value.roomID) : ''));
 const startLabel = computed(() => {
   if (!selected.value) {
     return '';
@@ -437,7 +437,7 @@ watch(courses, (list) => {
   if (!selected.value) {
     return;
   }
-  const next = list.find(course => course.roomId === selected.value?.roomId);
+  const next = list.find(course => course.roomID === selected.value?.roomID);
   if (next) {
     selected.value = next;
   }
@@ -454,13 +454,13 @@ function mark(name: string): string {
   return name.trim().slice(0, 1);
 }
 
-async function loadAttendees(roomId: string) {
-  if (!roomId || attendeeCache.value[roomId]) {
+async function loadAttendees(roomID: string) {
+  if (!roomID || attendeeCache.value[roomID]) {
     return;
   }
   try {
-    const list = await fetchAttendees(roomId);
-    attendeeCache.value = { ...attendeeCache.value, [roomId]: list };
+    const list = await fetchAttendees(roomID);
+    attendeeCache.value = { ...attendeeCache.value, [roomID]: list };
   } catch (error) {
     console.error('[PreclassMobile] Failed to load class members:', error);
   }
@@ -469,7 +469,7 @@ async function loadAttendees(roomId: string) {
 async function openDetail(course: ClassCourse) {
   selected.value = course;
   accountOpen.value = false;
-  loadAttendees(course.roomId);
+  loadAttendees(course.roomID);
   await nextTick();
   screen.value = 'detail';
 }

@@ -4,7 +4,7 @@
       <TUIInput
         v-model="form.userID"
         :status="errors.userID ? 'error' : 'default'"
-        :placeholder="t('Login.UserIdPlaceholder')"
+        :placeholder="t('Login.UserIDPlaceholder')"
         @input="clearError(form.userID)"
       />
     </LoginField>
@@ -28,7 +28,7 @@ import type { LoginHandler } from '../types';
 import { useUserIDLogin } from './useUserIDLogin';
 
 const props = withDefaults(defineProps<{
-  sdkAppId: number;
+  sdkAppID: number;
   generateUserSig: (userID: string) => string | Promise<string>;
   onLogin: LoginHandler;
   /** Shows "stay signed in for 30 days"; off for the GitHub demo. */
@@ -46,7 +46,7 @@ const {
   submit,
   toggleAgreement,
   clearError,
-} = useUserIDLogin(props.sdkAppId, props.generateUserSig, props.onLogin, props.isAutoLoginEnabled);
+} = useUserIDLogin(props.sdkAppID, props.generateUserSig, props.onLogin, props.isAutoLoginEnabled);
 </script>
 
 <style lang="scss" scoped src="../styles/form.scss"></style>

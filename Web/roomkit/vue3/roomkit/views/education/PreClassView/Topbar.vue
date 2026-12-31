@@ -36,7 +36,7 @@
                 {{ displayName }}
               </div>
             </div>
-            <ProfileUserId v-if="userId" :user-id="userId" size="sm" />
+            <ProfileUserId v-if="userID" :userID="userID" size="sm" />
             <button type="button" class="pre-profile-logout" @click="askLogout">
               <IconLogout :size="16" />
               {{ t('Preconference.Logout') }}
@@ -71,7 +71,7 @@ import ProfileUserId from './ProfileUserId.vue';
 
 const props = defineProps<{
   userName?: string;
-  userId?: string;
+  userID?: string;
   avatarUrl?: string;
 }>();
 

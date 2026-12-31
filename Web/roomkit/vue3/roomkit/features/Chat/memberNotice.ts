@@ -1,10 +1,10 @@
 import { watch } from 'vue';
-import { MessageStatus } from 'tuikit-atomicx-vue3/chat';
-import type { MessageInfo } from 'tuikit-atomicx-vue3/chat';
+import { MessageStatus } from 'tuikit-atomicx-vue3/room';
+import type { MessageInfo } from 'tuikit-atomicx-vue3/room';
 import {
-  useLoginState,
-  useRoomParticipantState,
-  useRoomState,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-vue3/room';
 import {
   EDU_CLASS_EVENT_ID,
@@ -79,38 +79,38 @@ export function findNoticeEvent(
 }
 
 export function selfDisplayName(): string {
-  const { loginUserInfo } = useLoginState();
-  const { localParticipant } = useRoomParticipantState();
+  const { loginUserInfo } = useLoginStore();
+  const { localParticipant } = useRoomParticipantStore();
   const participant = localParticipant.value;
   const login = loginUserInfo.value;
   return participant?.nameCard
     || participant?.userName
-    || login?.userName
-    || participant?.userId
-    || login?.userId
+    || login?.nickname
+    || participant?.userID
+    || login?.userID
     || '';
 }
 
-let announcedRoomId = '';
+let announcedRoomID = '';
 
 export function useSelfEnterAnnouncer(protocolId: string) {
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
 
   watch(
-    () => currentRoom.value?.roomId,
-    (roomId, previousRoomId) => {
-      if (roomId !== previousRoomId) {
-        announcedRoomId = '';
+    () => currentRoom.value?.roomID,
+    (roomID, previousRoomID) => {
+      if (roomID !== previousRoomID) {
+        announcedRoomID = '';
       }
-      if (!roomId || announcedRoomId === roomId) {
+      if (!roomID || announcedRoomID === roomID) {
         return;
       }
-      announcedRoomId = roomId;
+      announcedRoomID = roomID;
       const name = selfDisplayName();
       if (!name) {
         return;
       }
-      void sendNotice(protocolId, roomId, 'member-enter', { targetName: name }).catch((error) => {
+      void sendNotice(protocolId, roomID, 'member-enter', { targetName: name }).catch((error) => {
         console.error('[RoomKit.memberNotice] enter notice send failed:', error);
       });
     },
@@ -119,15 +119,15 @@ export function useSelfEnterAnnouncer(protocolId: string) {
 }
 
 export async function announceSelfLeave(protocolId: string): Promise<void> {
-  const { currentRoom } = useRoomState();
-  const roomId = currentRoom.value?.roomId || '';
-  announcedRoomId = roomId;
+  const { currentRoom } = useRoomStore();
+  const roomID = currentRoom.value?.roomID || '';
+  announcedRoomID = roomID;
   const name = selfDisplayName();
-  if (!name || !roomId) {
+  if (!name || !roomID) {
     return;
   }
   try {
-    await sendNotice(protocolId, roomId, 'member-leave', { targetName: name });
+    await sendNotice(protocolId, roomID, 'member-leave', { targetName: name });
   } catch {
     // Best-effort: the exit flow must never be blocked by a failed notice.
   }

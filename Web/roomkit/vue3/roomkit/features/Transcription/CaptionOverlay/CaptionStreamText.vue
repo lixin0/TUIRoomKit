@@ -38,12 +38,12 @@ const props = defineProps<{
   showCaret?: boolean;
 }>();
 
-const revealedCount = ref(0);
-const settledIndices = ref<Set<number>>(new Set());
+const graphemes = computed(() => splitGraphemes(props.text));
+const initialCount = graphemes.value.length;
+const revealedCount = ref(initialCount);
+const settledCount = ref(initialCount);
 let revealTimer: ReturnType<typeof setTimeout> | null = null;
 const settleTimers = new Map<number, ReturnType<typeof setTimeout>>();
-
-const graphemes = computed(() => splitGraphemes(props.text));
 
 const clearRevealTimer = () => {
   if (revealTimer === null) {
@@ -62,16 +62,11 @@ const clearSettleTimers = () => {
 
 const markSettled = (index: number) => {
   settleTimers.delete(index);
-  if (settledIndices.value.has(index)) {
-    return;
-  }
-  const next = new Set(settledIndices.value);
-  next.add(index);
-  settledIndices.value = next;
+  settledCount.value = Math.max(settledCount.value, index + 1);
 };
 
 const scheduleSettle = (index: number) => {
-  if (settleTimers.has(index) || settledIndices.value.has(index)) {
+  if (settleTimers.has(index) || index < settledCount.value) {
     return;
   }
   settleTimers.set(index, setTimeout(() => {
@@ -98,7 +93,7 @@ watch(
   ([length, isCompleted]) => {
     if (isCompleted) {
       revealedCount.value = length;
-      settledIndices.value = new Set(Array.from({ length }, (_, index) => index));
+      settledCount.value = length;
       clearRevealTimer();
       clearSettleTimers();
       return;
@@ -122,7 +117,7 @@ const words = computed(() => buildCaptionWords({
   graphemes: graphemes.value,
   revealedCount: revealedCount.value,
   isCompleted: Boolean(props.isCompleted),
-  settledIndices: settledIndices.value,
+  settledCount: settledCount.value,
 }));
 </script>
 

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useDeviceState } from 'tuikit-atomicx-react/room';
+import { useDeviceStore } from 'tuikit-atomicx-react/room';
 import { IconCam, IconMic, IconPlay, IconSpeaker, TUIOption, TUISelect, TUISwitch, TUIToast, useI18n } from '../../../base';
 import { DEVICE_LEVEL_BAR_COUNT, MIC_TEST_INTERVAL, SPEAKER_TEST_URL } from './useDeviceDetect';
 import './DeviceDetectCards.scss';
@@ -23,7 +23,7 @@ export default function DeviceDetectCards({ onToggleCamera, compact, mobilePrech
     setCurrentCamera,
     isCameraTesting,
     isMicrophoneTesting,
-    testingMicVolume,
+    microphoneInputLevel,
     microphoneList,
     currentMicrophone,
     getMicrophoneList,
@@ -37,11 +37,11 @@ export default function DeviceDetectCards({ onToggleCamera, compact, mobilePrech
     setCurrentSpeaker,
     startSpeakerTest,
     stopSpeakerTest,
-  } = useDeviceState();
+  } = useDeviceStore();
 
   /** Only a full bar's worth of volume lights up; ambient noise stays grey. */
   const activeBarCount = Math.floor(
-    (Math.min(100, Math.max(0, testingMicVolume)) / 100) * DEVICE_LEVEL_BAR_COUNT,
+    (Math.min(100, Math.max(0, microphoneInputLevel)) / 100) * DEVICE_LEVEL_BAR_COUNT,
   );
 
   function toggleMicrophone(enabled: boolean) {

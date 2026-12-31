@@ -5,7 +5,7 @@ import type { ClassCourse } from '../../../features/Schedule/classTypes';
 import './ResumeBanner.scss';
 
 export interface ResumeBannerProps {
-  roomId: string;
+  roomID: string;
   course?: ClassCourse;
   /** Shorter bar for the landscape phone lobby. */
   compact?: boolean;
@@ -13,10 +13,10 @@ export interface ResumeBannerProps {
   onDismiss: () => void;
 }
 
-export default function ResumeBanner({ roomId, course, compact = false, onBack, onDismiss }: ResumeBannerProps) {
+export default function ResumeBanner({ roomID, course, compact = false, onBack, onDismiss }: ResumeBannerProps) {
   const { t } = useI18n();
   const isPC = getPlatform() === 'pc';
-  const subtitle = [`${t('Preclass.RoomId')} ${roomId}`, course ? t(CLASS_MODES[course.classMode].label) : ''].filter(Boolean).join(' · ');
+  const subtitle = [`${t('Preclass.RoomID')} ${roomID}`, course ? t(CLASS_MODES[course.classMode].label) : ''].filter(Boolean).join(' · ');
   return (
     <div className={['preclass-resume', isPC ? '' : 'is-h5', !isPC && compact ? 'is-compact' : ''].filter(Boolean).join(' ')} role="status">
       <span className="preclass-resume-dot" aria-hidden="true" />

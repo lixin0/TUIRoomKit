@@ -1,0 +1,178 @@
+@use '../../../base/styles/mixins' as mixins;
+@use '../../Summary/mixin' as *;
+
+.history-room-notes {
+  --notes-pad: 24px;
+  --notes-line: color-mix(in srgb, var(--rk-text-primary) 8%, var(--rk-bg-surface));
+
+  @include summary-column;
+
+  min-width: 0;
+  min-height: 0;
+  padding: 0 var(--notes-pad) var(--notes-pad);
+  overflow: hidden;
+  background: var(--rk-bg-surface);
+  border-radius: var(--rk-radius-lg);
+}
+
+.history-room-notes.has-wash {
+  background:
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--rk-brand) 4.5%, transparent),
+      color-mix(in srgb, var(--rk-brand) 1.8%, transparent) 115px,
+      transparent 255px
+    )
+    var(--rk-bg-surface);
+}
+
+.history-room-notes.is-mobile {
+  --notes-pad: 16px;
+  --notes-line: var(--rk-border);
+
+  padding: 0 16px 18px;
+  overflow: visible;
+}
+
+.history-room-notes-bar {
+  @include summary-row(10px);
+
+  flex: none;
+  padding: 20px var(--notes-pad) 16px;
+  margin-inline: calc(-1 * var(--notes-pad));
+  border-bottom: 1px solid var(--notes-line);
+}
+
+.history-room-notes.is-mobile .history-room-notes-bar {
+  gap: 6px;
+  padding: 12px 16px;
+}
+
+.history-room-notes-bar.is-pending-mobile {
+  justify-content: space-between;
+  padding: 16px 0 0;
+  margin-inline: 0;
+  border-bottom: 0;
+}
+
+.history-room-notes-pending-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.history-room-notes-doc {
+  @include summary-centered-box(34px, var(--rk-radius-md));
+
+  color: var(--rk-brand);
+  background: var(--rk-brand-soft);
+}
+
+.history-room-notes.is-mobile .history-room-notes-doc {
+  width: 28px;
+  height: 28px;
+}
+
+.history-room-notes-title {
+  margin: 0;
+  font-size: var(--rk-fs-xl);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.history-room-notes.is-mobile .history-room-notes-title {
+  font-size: 16px;
+}
+
+.history-room-notes-ai {
+  @include summary-row(4px, inline-flex);
+
+  flex: none;
+  height: 22px;
+  padding-inline: 8px;
+  font-size: var(--rk-fs-sm);
+  font-weight: 500;
+  line-height: 18px;
+  color: #2b6bff;
+  background: color-mix(in srgb, currentcolor 10%, var(--rk-bg-surface));
+  border-radius: 6px;
+}
+
+.history-room-notes.is-mobile .history-room-notes-ai {
+  line-height: 16px;
+}
+
+.history-room-notes-ai-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.rk-root[data-rk-theme='dark'] .history-room-notes-ai {
+  color: color-mix(in srgb, var(--rk-brand) 65%, var(--rk-text-primary));
+}
+
+.history-room-notes-status {
+  margin-inline-start: auto;
+  font-size: var(--rk-fs-sm);
+  color: var(--rk-text-secondary);
+}
+
+.history-room-notes-actions {
+  @include summary-row(8px);
+
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.history-room-notes-action {
+  @include mixins.icon-button(34px);
+
+  color: var(--rk-text-primary);
+  background: color-mix(in srgb, var(--rk-text-primary) 6%, transparent);
+  border-radius: var(--rk-radius-md);
+  transition: background-color 0.15s ease;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: var(--rk-disabled-opacity);
+  }
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--rk-text-primary) 11%, transparent);
+  }
+}
+
+.history-room-notes-scroll,
+.history-room-notes-loading {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.history-room-notes-scroll {
+  overscroll-behavior: contain;
+}
+
+.history-room-notes-loading {
+  padding-top: 16px;
+}
+
+.history-room-notes.is-mobile .history-room-notes-scroll,
+.history-room-notes.is-mobile .history-room-notes-loading {
+  overflow: visible;
+}
+
+@include summary-skeleton;
+
+.history-room-notes-empty {
+  @include mixins.panel-empty-state;
+}
+
+.history-room-notes-empty-art {
+  @include mixins.panel-empty-art;
+}
+
+.history-room-notes-empty-title {
+  @include mixins.panel-empty-title;
+}

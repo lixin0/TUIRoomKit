@@ -1,67 +1,50 @@
-/* Each room id probe depends on the previous one. */
-/* eslint-disable no-await-in-loop */
-import { TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
-import { roomClient } from 'tuikit-atomicx-react/room';
+import { ScheduleRoomOptionsModifyFlag, useRoomStore } from 'tuikit-atomicx-react/room';
+import { TUIErrorCode } from '../../utils/roomError';
 import type { ScheduleOutcome, ScheduleRoomInput } from './SchedulePanel/scheduleForm';
 
-const ROOM_ID_ATTEMPTS = 5;
+type ScheduleRoomApi = Pick<
+  ReturnType<typeof useRoomStore>,
+  'scheduleRoom' | 'updateScheduledRoom' | 'addScheduledAttendees' | 'removeScheduledAttendees'
+>;
 
-function errorCode(error: unknown): number | undefined {
-  return (error as { code?: number })?.code;
+let boundRoomApi: ScheduleRoomApi | null = null;
+
+/** Binds the room actions from a React hook so async schedule callbacks avoid calling hooks outside render. */
+export function bindScheduleRoomApi(api: ScheduleRoomApi) {
+  boundRoomApi = api;
 }
 
-async function isRoomIdFree(roomId: string): Promise<boolean> {
+function getRoomApi(): ScheduleRoomApi {
+  return boundRoomApi ?? useRoomStore();
+}
+
+export async function scheduleRoom(
+  input: ScheduleRoomInput,
+  options: { roomID?: string; roomIDPrefix?: string } = {},
+): Promise<ScheduleOutcome> {
   try {
-    await roomClient.getRoomInfo({ roomId });
-    return false;
-  } catch (error) {
-    if (errorCode(error) === TUIErrorCode.ERR_ROOM_ID_NOT_EXIST) return true;
-    throw error;
-  }
-}
-
-function buildScheduleOptions(input: ScheduleRoomInput) {
-  return {
-    roomName: input.roomName,
-    scheduleStartTime: input.scheduledStartTime,
-    scheduleEndTime: input.scheduledEndTime,
-    scheduleAttendees: input.scheduleAttendees,
-    password: input.password || '',
-    isAllMicrophoneDisabled: !!input.isAllMicrophoneDisabled,
-    isAllCameraDisabled: !!input.isAllCameraDisabled,
-  };
-}
-
-/** Books a room under a free random six-digit id; a scene marks its rooms with `roomIdPrefix`. */
-export async function scheduleRoom(input: ScheduleRoomInput, roomIdPrefix = ''): Promise<ScheduleOutcome> {
-  const options = buildScheduleOptions(input);
-  try {
-    for (let attempt = 0; attempt < ROOM_ID_ATTEMPTS; attempt += 1) {
-      const roomId = `${roomIdPrefix}${Math.floor(100000 + Math.random() * 900000)}`;
-      if (await isRoomIdFree(roomId)) {
-        try {
-          await roomClient.scheduleRoom({ roomId, options });
-          return { roomId };
-        } catch (error) {
-          if (errorCode(error) !== TUIErrorCode.ERR_ROOM_ID_OCCUPIED) throw error;
-        }
-      }
+    let { roomID } = options;
+    if (roomID === undefined) {
+      const random = crypto.getRandomValues(new Uint32Array(1))[0];
+      const numericRoomID = 100_000_000 + Math.floor((random / 2 ** 32) * 900_000_000);
+      roomID = (options.roomIDPrefix ?? '') + numericRoomID;
     }
-    return { failure: 'id-exhausted' };
+    await getRoomApi().scheduleRoom({
+      roomID,
+      options: {
+        roomName: input.roomName,
+        scheduleStartTime: input.scheduledStartTime,
+        scheduleEndTime: input.scheduledEndTime,
+        scheduleAttendees: input.scheduleAttendees,
+        password: input.password || '',
+        isAllMicrophoneDisabled: !!input.isAllMicrophoneDisabled,
+        isAllCameraDisabled: !!input.isAllCameraDisabled,
+      },
+    });
+    return { roomID };
   } catch (error) {
-    console.error('[Schedule] Failed to schedule room:', error);
-    return { failure: 'failed' };
-  }
-}
-
-/** Books a room under the id the host chose; an id that is already taken is reported, not replaced. */
-export async function scheduleRoomWithId(roomId: string, input: ScheduleRoomInput): Promise<ScheduleOutcome> {
-  try {
-    await roomClient.scheduleRoom({ roomId, options: buildScheduleOptions(input) });
-    return { roomId };
-  } catch (error) {
-    if (errorCode(error) === TUIErrorCode.ERR_ROOM_ID_OCCUPIED) {
-      return { failure: 'id-occupied' };
+    if ((error as { code?: number })?.code === TUIErrorCode.ERR_ROOM_ID_OCCUPIED) {
+      return { failure: options.roomID === undefined ? 'id-exhausted' : 'id-occupied' };
     }
     console.error('[Schedule] Failed to schedule room:', error);
     return { failure: 'failed' };
@@ -70,24 +53,30 @@ export async function scheduleRoomWithId(roomId: string, input: ScheduleRoomInpu
 
 /** The engine only updates the name and times; attendees are diffed against `previousAttendeeIds`. */
 export async function updateScheduledRoom(
-  roomId: string,
+  roomID: string,
   input: ScheduleRoomInput,
   previousAttendeeIds: string[],
 ): Promise<ScheduleOutcome> {
-  const added = input.scheduleAttendees.filter(userId => !previousAttendeeIds.includes(userId));
-  const removed = previousAttendeeIds.filter(userId => !input.scheduleAttendees.includes(userId));
+  const roomApi = getRoomApi();
+  const added = input.scheduleAttendees.filter(userID => !previousAttendeeIds.includes(userID));
+  const removed = previousAttendeeIds.filter(userID => !input.scheduleAttendees.includes(userID));
   try {
-    await roomClient.updateScheduledRoom({
-      roomId,
+    await roomApi.updateScheduledRoom({
+      modifyFlag: [
+        ScheduleRoomOptionsModifyFlag.roomName,
+        ScheduleRoomOptionsModifyFlag.scheduleStartTime,
+        ScheduleRoomOptionsModifyFlag.scheduleEndTime,
+      ],
+      roomID,
       options: {
         roomName: input.roomName,
         scheduleStartTime: input.scheduledStartTime,
         scheduleEndTime: input.scheduledEndTime,
       },
     });
-    if (added.length) await roomClient.addScheduledAttendees({ roomId, userIdList: added });
-    if (removed.length) await roomClient.removeScheduledAttendees({ roomId, userIdList: removed });
-    return { roomId };
+    if (added.length) await roomApi.addScheduledAttendees({ roomID, userIDList: added });
+    if (removed.length) await roomApi.removeScheduledAttendees({ roomID, userIDList: removed });
+    return { roomID };
   } catch (error) {
     console.error('[Schedule] Failed to update scheduled room:', error);
     return { failure: 'failed' };

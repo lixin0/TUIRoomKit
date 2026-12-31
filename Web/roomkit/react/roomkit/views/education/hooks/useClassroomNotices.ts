@@ -3,15 +3,15 @@ import {
   DeviceType,
   RoomParticipantEvent,
   RoomType,
-  roomParticipantClient,
-  useLoginState,
-  useRoomParticipantState,
-  useRoomState,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import type { DeviceRequestInfo, RoomUser } from 'tuikit-atomicx-react/room';
 import { TUIMessageBox, TUIToast, t } from '../../../base';
 import type { MessageBoxHandle } from '../../../base';
 import { useRecordingNotice } from '../../../features/Recording/useRecordingNotice';
+import { StageCode, useClassroomProtocol } from '../../../features/EduTools/classroomProtocol';
 import { ClassMode } from './useClassroom';
 import type { Classroom } from './useClassroom';
 import { useRoomExit } from './useRoomExit';
@@ -30,23 +30,30 @@ const DEVICE_NAME_KEYS: Partial<Record<DeviceType, string>> = {
 };
 
 function nameOf(user: RoomUser): string {
-  return user.userName || user.userId;
+  return user.userName || user.userID;
 }
 
 /**
  * Every toast and dialog raised by someone else's action in class: device and chat
  * controls, role changes, invitations, drawing permission, recording. A user's own
  * action reports its result where it runs instead.
- * Wait for a roomId before subscribing to participant events so RoomKit
+ * Wait for a roomID before subscribing to participant events so RoomKit
  * entry does not act on participant state too early.
  */
 export function useClassroomNotices(classroom: Classroom, options: { onLeave: () => void }) {
-  const { currentRoom } = useRoomState();
-  const { localParticipant } = useRoomParticipantState();
-  const { loginUserInfo } = useLoginState();
+  const { currentRoom } = useRoomStore();
+  const {
+    localParticipant,
+    disableUserMessage,
+    acceptOpenDeviceInvitation,
+    declineOpenDeviceInvitation,
+    subscribeEvent,
+    unsubscribeEvent,
+  } = useRoomParticipantStore();
+  const { loginUserInfo } = useLoginStore();
   const { leaveRoom } = useRoomExit();
 
-  // Outside the roomId gate on purpose: recording events come from room state rather
+  // Outside the roomID gate on purpose: recording events come from room state rather
   // than participant state, and someone joining a room that already records is told
   // through an event the SDK replays before the room record lands.
   useRecordingNotice({
@@ -56,8 +63,10 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
     },
   });
 
-  const roomId = currentRoom?.roomId;
+  const roomID = currentRoom?.roomID;
   const { isTeacher, classMode, isSelfDrawingAllowed } = classroom;
+  const { getStageCode } = useClassroomProtocol();
+  const isLocalStaged = getStageCode(localParticipant || undefined) === StageCode.Staged;
 
   // Event handlers outlive the render that bound them; they read the latest state here.
   const latestRef = useRef({ currentRoom, localParticipant, loginUserInfo, isTeacher, classMode });
@@ -68,45 +77,40 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
   useEffect(() => {
     const previous = previousDrawingRef.current;
     previousDrawingRef.current = isSelfDrawingAllowed;
-    if (!roomId || isSelfDrawingAllowed === undefined || previous === undefined || previous === isSelfDrawingAllowed) {
+    if (!roomID || isSelfDrawingAllowed === undefined || previous === undefined || previous === isSelfDrawingAllowed) {
+      return;
+    }
+    if (!isSelfDrawingAllowed && classMode === ClassMode.Small && !isTeacher && !isLocalStaged) {
       return;
     }
     TUIToast.info(t(isSelfDrawingAllowed ? 'Education.AuthOnSelf' : 'Education.AuthOffSelf', { operatorName: t('Education.Teacher') }));
-  }, [roomId, isSelfDrawingAllowed]);
+  }, [roomID, isSelfDrawingAllowed, classMode, isTeacher, isLocalStaged]);
 
   useEffect(() => {
-    if (!roomId) {
+    if (!roomID) {
       return undefined;
     }
 
-    const {
-      disableUserMessage,
-      approveOpenDeviceRequest,
-      rejectOpenDeviceRequest,
-      subscribeEvent,
-      unsubscribeEvent,
-    } = roomParticipantClient;
-
     async function onOwnerChanged({ newOwner }: { newOwner: RoomUser }) {
-      if (newOwner.userId === latestRef.current.localParticipant?.userId) {
+      if (newOwner.userID === latestRef.current.localParticipant?.userID) {
         TUIToast.info(t('RoomNotifications.BecomeOwner'));
       }
       if (latestRef.current.localParticipant?.isMessageDisabled) {
         await disableUserMessage({
-          userId: newOwner.userId,
+          userID: newOwner.userID,
           disable: false,
         });
       }
     }
 
     function onAdminSet({ userInfo }: { userInfo: RoomUser }) {
-      if (userInfo.userId === latestRef.current.localParticipant?.userId) {
+      if (userInfo.userID === latestRef.current.localParticipant?.userID) {
         TUIToast.info(t('RoomNotifications.BecomeAdmin'));
       }
     }
 
     function onAdminRevoked({ userInfo }: { userInfo: RoomUser }) {
-      if (userInfo.userId === latestRef.current.localParticipant?.userId) {
+      if (userInfo.userID === latestRef.current.localParticipant?.userID) {
         TUIToast.info(t('RoomNotifications.AdminRevoked'));
       }
     }
@@ -125,7 +129,7 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
       }
     }
 
-    function onParticipantMessageMuted({ muted }: { muted: boolean; operator: RoomUser }) {
+    function onParticipantMessageMuted({ disable: muted }: { disable: boolean; operator: RoomUser }) {
       TUIToast({
         type: muted ? 'warning' : 'info',
         message: t(muted ? 'Education.Sync.YouMuted' : 'Education.Sync.YouUnmuted', { operatorName: t('Education.Teacher') }),
@@ -133,7 +137,7 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
     }
 
     function onAllDevicesDisabled({ device, disable, operator }: { device: DeviceType; disable: boolean; operator: RoomUser }) {
-      if (operator.userId === latestRef.current.loginUserInfo?.userId) {
+      if (operator.userID === latestRef.current.loginUserInfo?.userID) {
         return;
       }
       switch (device) {
@@ -173,7 +177,7 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
     }
 
     function onAllMessagesDisabled({ disable, operator }: { disable: boolean; operator: RoomUser }) {
-      if (operator.userId === latestRef.current.loginUserInfo?.userId) {
+      if (operator.userID === latestRef.current.loginUserInfo?.userID) {
         return;
       }
       TUIToast({
@@ -186,8 +190,8 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
     }
 
     // Only the teacher hears who walks out; the chat notice covers everyone else.
-    function onParticipantLeft({ userInfo }: { userInfo: RoomUser }) {
-      if (latestRef.current.isTeacher && userInfo.userId !== latestRef.current.localParticipant?.userId) {
+    function onParticipantLeft({ participant: userInfo }: { participant: RoomUser }) {
+      if (latestRef.current.isTeacher && userInfo.userID !== latestRef.current.localParticipant?.userID) {
         TUIToast.info(t('Education.Sync.LeftClass', { name: nameOf(userInfo) }));
       }
     }
@@ -195,10 +199,11 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
     const messageBoxMap = new Map<string, MessageBoxHandle>();
 
     function onDeviceInvitationReceived({ invitation }: { invitation: DeviceRequestInfo }) {
-      const { deviceType, senderUserId, senderNameCard, senderUserName } = invitation;
-      const senderName = senderNameCard || senderUserName || senderUserId;
+      const { device: deviceType, senderUserID, senderNameCard, senderUserName } = invitation;
+      const senderName = senderNameCard || senderUserName || senderUserID;
       const invitationText = INVITATION_TEXT_KEYS[deviceType];
-      const invitationKey = `${deviceType}-${senderUserId}`;
+      const invitationKey = `${deviceType}-${senderUserID}`;
+      messageBoxMap.get(invitationKey)?.close();
       const messageBox = TUIMessageBox.confirm({
         title: t('RoomCommon.Notification'),
         message: invitationText ? t(invitationText.message, { senderName }) : '',
@@ -207,22 +212,18 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
         cancelText: t('RoomNotifications.KeepOff'),
       });
       messageBoxMap.set(invitationKey, messageBox);
-      void messageBox.then(async (confirmed) => {
-        const stillPending = messageBoxMap.has(invitationKey);
+      void messageBox.then((confirmed) => {
+        if (messageBoxMap.get(invitationKey) !== messageBox) {
+          return;
+        }
         messageBoxMap.delete(invitationKey);
-        if (!stillPending) {
-          return;
-        }
-        if (confirmed) {
-          await approveOpenDeviceRequest({ device: deviceType, userId: senderUserId });
-          return;
-        }
-        await rejectOpenDeviceRequest({ device: deviceType, userId: senderUserId });
-      });
+        const respond = confirmed ? acceptOpenDeviceInvitation : declineOpenDeviceInvitation;
+        return respond({ device: deviceType, userID: senderUserID });
+      }).catch(error => console.error('[RoomKit] Device invitation failed:', error));
     }
 
     function onDeviceRequestRejected({ request }: { request: DeviceRequestInfo }) {
-      const { deviceType } = request;
+      const { device: deviceType } = request;
       if (latestRef.current.currentRoom?.roomType === RoomType.Webinar) {
         TUIToast.warning(t('RoomNotifications.RaiseHandsRequestRejected'));
         return;
@@ -234,7 +235,7 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
     }
 
     function closeInvitationBox({ invitation }: { invitation: DeviceRequestInfo }) {
-      const invitationKey = `${invitation.deviceType}-${invitation.senderUserId}`;
+      const invitationKey = `${invitation.device}-${invitation.senderUserID}`;
       const messageBox = messageBoxMap.get(invitationKey);
       if (messageBox) {
         messageBoxMap.delete(invitationKey);
@@ -243,12 +244,12 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
     }
 
     function onAudiencePromotedToParticipant({ userInfo }: { userInfo: RoomUser }) {
-      if (userInfo.userId === latestRef.current.localParticipant?.userId) {
+      if (userInfo.userID === latestRef.current.localParticipant?.userID) {
         TUIToast.info(t('RoomNotifications.YouArePromotedToParticipant'));
         return;
       }
       TUIToast.info(t('RoomNotifications.AudiencePromotedToParticipant', {
-        userName: userInfo.userName || userInfo.userId,
+        userName: userInfo.userName || userInfo.userID,
       }));
     }
 
@@ -257,7 +258,7 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
       [RoomParticipantEvent.onAdminSet, onAdminSet],
       [RoomParticipantEvent.onAdminRevoked, onAdminRevoked],
       [RoomParticipantEvent.onParticipantDeviceClosed, onParticipantDeviceClosed],
-      [RoomParticipantEvent.onParticipantMessageMuted, onParticipantMessageMuted],
+      [RoomParticipantEvent.onUserMessageDisabled, onParticipantMessageMuted],
       [RoomParticipantEvent.onAllDevicesDisabled, onAllDevicesDisabled],
       [RoomParticipantEvent.onAllMessagesDisabled, onAllMessagesDisabled],
       [RoomParticipantEvent.onDeviceInvitationReceived, onDeviceInvitationReceived],
@@ -274,5 +275,5 @@ export function useClassroomNotices(classroom: Classroom, options: { onLeave: ()
       messageBoxMap.forEach(box => box.close());
       messageBoxMap.clear();
     };
-  }, [roomId]);
+  }, [roomID]);
 }

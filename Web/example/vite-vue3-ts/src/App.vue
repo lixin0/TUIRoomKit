@@ -7,14 +7,14 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue';
 import { TUIMessageBox, t } from '@tencentcloud/roomkit-web-vue3';
-import { LoginEvent, useLoginState } from 'tuikit-atomicx-vue3/room';
+import { LoginEvent, useLoginStore } from 'tuikit-atomicx-vue3/room';
 import { useRoute, useRouter } from 'vue-router';
 import { endSession } from './features/Login';
 import type { SessionEndReason } from './features/Login';
 
 const EXIT_OVERLAY_TARGET = 'body';
 
-const { subscribeEvent, unsubscribeEvent } = useLoginState();
+const { subscribeEvent, unsubscribeEvent } = useLoginStore();
 const router = useRouter();
 const route = useRoute();
 

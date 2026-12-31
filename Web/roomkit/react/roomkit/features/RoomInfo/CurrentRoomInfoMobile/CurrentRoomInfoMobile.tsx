@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { ShareLink } from '../../../core';
 import { useEffect, useState } from 'react';
 import { IconCheck, IconChevron, TUIButton, TUICopyButton, TUIPopup } from '../../../base';
@@ -8,14 +9,15 @@ import './CurrentRoomInfoMobile.scss';
 export interface CurrentRoomInfoMobileProps {
   shareLink?: ShareLink;
   roomName?: string;
+  metaSlot?: ReactNode;
 }
 
 export function CurrentRoomInfoMobile(props: CurrentRoomInfoMobileProps) {
-  const { roomName } = props;
+  const { roomName, metaSlot } = props;
   const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const {
-    roomId,
+    roomID,
     displayRoomName,
     ownerName,
     fields,
@@ -29,28 +31,37 @@ export function CurrentRoomInfoMobile(props: CurrentRoomInfoMobileProps) {
 
   useEffect(() => {
     setIsOpen(false);
-  }, [roomId]);
+  }, [roomID]);
+
+  function toggleOpen() {
+    setIsOpen(open => !open);
+  }
 
   return (
     <>
-      <div
-        className={['current-room-info-mobile', isOpen ? 'is-open' : ''].filter(Boolean).join(' ')}
-        role="button"
-        tabIndex={0}
-        aria-label={t('RoomInfo.Details')}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen(!isOpen)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            setIsOpen(!isOpen);
-          }
-        }}
-      >
-        <span className="current-room-info-mobile-title">{displayRoomName}</span>
-        <span className="current-room-info-mobile-time">{elapsedTime}</span>
-        <IconChevron className="current-room-info-mobile-caret" size={11} />
+      <div className={['current-room-info-mobile', isOpen ? 'is-open' : ''].filter(Boolean).join(' ')}>
+        <div
+          className="current-room-info-mobile-trigger"
+          role="button"
+          tabIndex={0}
+          aria-label={t('RoomInfo.Details')}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          onClick={toggleOpen}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              toggleOpen();
+            }
+          }}
+        >
+          <span className="current-room-info-mobile-title">{displayRoomName}</span>
+          <IconChevron className="current-room-info-mobile-caret" size={14} />
+        </div>
+        <div className="current-room-info-mobile-meta">
+          <span className="current-room-info-mobile-time" onClick={toggleOpen}>{elapsedTime}</span>
+          {metaSlot}
+        </div>
       </div>
 
       <TUIPopup
@@ -73,7 +84,7 @@ export function CurrentRoomInfoMobile(props: CurrentRoomInfoMobileProps) {
               size="lg"
               block
               icon={isInvitationCopied ? IconCheck : undefined}
-              disabled={!roomId}
+              disabled={!roomID}
               onClick={() => {
                 void copyInvitation();
               }}

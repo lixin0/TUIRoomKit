@@ -32,7 +32,7 @@ export function LoginView() {
 
   return (
     <LoginPage>
-      <UserIDLoginForm sdkAppId={SDKAPPID} generateUserSig={genTestUserSig} onLogin={handleLogin} />
+      <UserIDLoginForm sdkAppID={SDKAPPID} generateUserSig={genTestUserSig} onLogin={handleLogin} />
     </LoginPage>
   );
 }

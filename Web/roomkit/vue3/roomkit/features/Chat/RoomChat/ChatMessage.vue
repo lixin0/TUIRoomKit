@@ -143,7 +143,7 @@
 </template>
 
 <script setup lang="ts">
-import type { MessageInfo } from 'tuikit-atomicx-vue3/chat';
+import type { MessageInfo } from 'tuikit-atomicx-vue3/room';
 import {
   TUIAvatar,
   TUIDropdown,

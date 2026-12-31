@@ -1,13 +1,13 @@
 .participant-list-mobile-row {
+  box-sizing: border-box;
   display: flex;
   gap: 10px;
   align-items: center;
-  padding: 8px 0;
+  width: 100%;
+  padding: 8px 16px;
 }
 
 .participant-list-mobile-row.is-tappable {
-  padding: 8px 16px;
-  margin: 0 -16px;
   cursor: pointer;
   outline: none;
   -webkit-tap-highlight-color: transparent;
@@ -87,6 +87,7 @@
 
 .participant-list-mobile-icons {
   display: flex;
+  flex-shrink: 0;
   gap: 6px;
   align-items: center;
 }

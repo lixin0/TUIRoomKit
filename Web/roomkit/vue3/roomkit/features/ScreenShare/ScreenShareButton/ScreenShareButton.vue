@@ -33,7 +33,7 @@
 
 <script setup lang="ts">
 import { computed, provide, ref, shallowRef } from 'vue';
-import { DeviceError, useDeviceState } from 'tuikit-atomicx-vue3/room';
+import { DeviceError, useDeviceStore } from 'tuikit-atomicx-vue3/room';
 import { IconShare, TUIDropdown, TUIDropdownItem, t } from '../../../base';
 import type { OverflowBehavior } from '../../../layouts/OverflowToolbarPC/overflowItem';
 import ToolbarButtonPC from '../../../layouts/ToolbarButtonPC/ToolbarButtonPC.vue';
@@ -70,7 +70,7 @@ const {
   pickerOpen,
   confirmScreenShare,
 } = useScreenShare(() => props.beforeStart?.());
-const { screenLastError } = useDeviceState();
+const { screenLastError } = useDeviceStore();
 
 const hasScreenFault = computed(() => screenLastError.value !== DeviceError.NoError);
 const activeEntry = computed(() => entries.value.find(entry => entry.active));

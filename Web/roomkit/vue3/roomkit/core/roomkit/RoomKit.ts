@@ -45,7 +45,7 @@ export class RoomKit {
         return;
       }
       this.exitHandlers.emit({
-        roomId: event.roomId,
+        roomId: event.roomID,
         reason: 'reason' in event ? exitReasons[event.reason] : ExitReason.EnterFailed,
         ...('error' in event && event.error !== undefined ? { error: event.error } : {}),
       });
@@ -54,7 +54,13 @@ export class RoomKit {
 
   @validateParameters('getInstance')
   static getInstance(credentials: Credentials): RoomKit {
-    const manager = RoomKitManager.getInstance(credentials);
+    const manager = RoomKitManager.getInstance({
+      sdkAppID: credentials.sdkAppId,
+      userID: credentials.userId,
+      userSig: credentials.userSig,
+      ...(credentials.userName !== undefined ? { userName: credentials.userName } : {}),
+      ...(credentials.avatarUrl !== undefined ? { avatarURL: credentials.avatarUrl } : {}),
+    });
     if (this.instance?.manager !== manager) {
       this.instance = new RoomKit(manager);
     }

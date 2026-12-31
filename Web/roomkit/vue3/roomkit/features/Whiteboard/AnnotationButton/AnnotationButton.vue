@@ -9,7 +9,7 @@
     <template #icon>
       <IconMark :size="16" />
     </template>
-    {{ isAnnotationOn ? t('Whiteboard.EndAnnotation') : t('Whiteboard.Annotation') }}
+    {{ isSessionActive ? t('Whiteboard.EndAnnotation') : t('Whiteboard.Annotation') }}
   </TUIButton>
 </template>
 
@@ -18,8 +18,8 @@ import { computed } from 'vue';
 import {
   DeviceStatus,
   VideoStreamType,
-  useDeviceState,
-  useLoginState,
+  useDeviceStore,
+  useLoginStore,
 } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 import { IconMark, TUIButton, t } from '../../../base';
@@ -33,17 +33,17 @@ const props = defineProps<{
   toolBarApps?: WhiteboardToolbarApps;
 }>();
 
-const { loginUserInfo } = useLoginState();
-const { screenStatus } = useDeviceState();
-const { isAnnotationOn, startAnnotation, stopAnnotation } = useWhiteboardState();
+const { loginUserInfo } = useLoginStore();
+const { screenStatus } = useDeviceStore();
+const { isSessionActive, startAnnotation, stopAnnotation } = useWhiteboardState();
 
-const isLocal = computed(() => props.participant.userId === loginUserInfo.value?.userId);
+const isLocal = computed(() => props.participant.userID === loginUserInfo.value?.userID);
 /** A local share tile without a real screen share is the local board, whose toolbar stays open. */
 const isLocalBoard = computed(() => isLocal.value && screenStatus.value === DeviceStatus.Off);
 const isShareTile = computed(() => props.streamType === VideoStreamType.Screen && !isLocalBoard.value);
 
 function toggle() {
-  const isStopping = isAnnotationOn.value;
+  const isStopping = isSessionActive.value;
   const run = isStopping
     ? stopAnnotation()
     : startAnnotation(props.toolBarApps ? { toolBarApps: props.toolBarApps } : undefined);

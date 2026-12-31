@@ -33,15 +33,21 @@ import { useScheduledRoomActions } from '../useScheduleDetail';
 import MeetingCalendar from './MeetingCalendar.vue';
 import ScheduleCancelDialog from './ScheduleCancelDialog.vue';
 import ScheduleShareDialog from './ScheduleShareDialog.vue';
+
 const emit = defineEmits<{
-  join: [roomId: string];
+  join: [roomID: string];
   edit: [meeting: RoomInfo];
 }>();
+
 const { scheduledRoomList, currentUserId, now, isLoading, loadError, getScheduledRoomList } = useScheduleList();
 const {
   isShareOpen, shareMeeting, shareMode, hostName, isCancelOpen, isCancelling,
   openShare, editScheduledRoom, openCancel, confirmCancel,
 } = useScheduledRoomActions(meeting => emit('edit', meeting), scheduledRoomList);
+
 const calendar = ref<InstanceType<typeof MeetingCalendar>>();
-defineExpose({ selectDate: (date: Date) => calendar.value?.selectDate(date) });
+
+defineExpose({
+  selectDate: (date: Date) => calendar.value?.selectDate(date),
+});
 </script>

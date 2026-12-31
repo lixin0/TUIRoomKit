@@ -4,14 +4,14 @@ import {
   FillMode,
   RoomParticipantView,
   VideoStreamType,
-  useLoginState,
+  useLoginStore,
 } from 'tuikit-atomicx-react/room';
 import type { RoomParticipant } from 'tuikit-atomicx-react/room';
 import { IconChevron, IconShare, TUISwiper, TUISwiperItem, usePinchZoom, useTap } from '../../../base';
 import type { SwiperExpose } from '../../../base/components/Swiper/Swiper';
 import { useI18n } from '../../../i18n';
 import { participantDisplayName } from '../../Participants/participantData';
-import { useParticipantStreams } from '../useParticipantStreams';
+import { isStreamStopped, useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo } from '../useParticipantStreams';
 import SharePipWindow from './SharePipWindow';
 import {
@@ -49,7 +49,7 @@ export function GridLayoutMobile({
   style,
 }: GridLayoutMobileProps) {
   const { t } = useI18n();
-  const { loginUserInfo } = useLoginState();
+  const { loginUserInfo } = useLoginStore();
   const { cameraStreamList, screenStream } = useParticipantStreams();
 
   const [requestedPage, setRequestedPage] = useState(0);
@@ -59,8 +59,8 @@ export function GridLayoutMobile({
   const [chromeVisible, setChromeVisible] = useState(false);
 
   /** Empty for no share or a local share; the sharer's id for a remote share. */
-  const sharerId = screenStream?.participant.userId ?? '';
-  const remoteSharerId = sharerId === loginUserInfo?.userId ? '' : sharerId;
+  const sharerId = screenStream?.participant.userID ?? '';
+  const remoteSharerId = sharerId === loginUserInfo?.userID ? '' : sharerId;
 
   function buildPage(page: number) {
     return paginateMobileStreams<StreamInfo>({
@@ -90,16 +90,6 @@ export function GridLayoutMobile({
       'gridTemplateRows': `repeat(${pageView.rows}, ${height}px)`,
       'gap': `${GAP}px`,
     } as CSSProperties;
-  }
-
-  /* The current page and its neighbours pull streams, so a swipe never lands on a blank grid.
-     Every lazy tile must share the stage as its root: the player keeps one observer, and
-     a tile asking for another root drops every tile observed before it. */
-  function tileLazyLoad(page: number) {
-    if (Math.abs(page - view.page) > 1) {
-      return { enable: true, viewport: stageRef.current ?? undefined };
-    }
-    return { enable: false };
   }
 
   /* The share tile remounts across pages; the zoom hook reads this ref after
@@ -222,7 +212,7 @@ export function GridLayoutMobile({
                 >
                   {pageView.items.map((streamInfo, index) => (
                     <div
-                      key={`${pageView.page}_${streamInfo.participant.userId}_${streamInfo.streamType}`}
+                      key={`${pageView.page}_${streamInfo.participant.userID}_${streamInfo.streamType}`}
                       ref={tile => bindScreenTile(tile, streamInfo, pageView.page === view.page)}
                       className={[
                         'grid-layout-mobile-tile',
@@ -238,13 +228,13 @@ export function GridLayoutMobile({
                         ].filter(Boolean).join(' ')}
                       >
                         <RoomParticipantView
+                          active={Math.abs(pageView.page - view.page) <= 1}
                           participant={streamInfo.participant}
                           streamType={streamInfo.streamType}
                           fillMode={streamInfo.streamType === VideoStreamType.Screen ? FillMode.Fit : FillMode.Fill}
-                          lazyLoad={tileLazyLoad(pageView.page)}
-                          renderParticipantView={({ isStreamStopped }) => participantViewUISlot?.({
+                          renderParticipantView={() => participantViewUISlot?.({
                             ...streamInfo,
-                            isStreamStopped,
+                            isStreamStopped: isStreamStopped(streamInfo),
                           })}
                         />
                       </div>

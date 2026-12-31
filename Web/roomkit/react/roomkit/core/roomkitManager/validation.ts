@@ -64,7 +64,7 @@ function objectOf(fields: FieldTable): FieldValidator {
     if (!isObject(value)) {
       throwInvalidValue(api, path, value, 'Object', 'object');
     }
-    // Only nested fields need a prefix, e.g. container.width or provider[0].userId.
+    // Only nested fields need a prefix, e.g. container.width or provider[0].userID.
     const prefix = path === 'options' || path === 'credentials' ? '' : `${path}.`;
     const unknownKey = Reflect.ownKeys(value).find(key => typeof key !== 'string' || !keys.includes(key));
     if (unknownKey !== undefined) {
@@ -132,15 +132,15 @@ const optionalSize = (property: 'width' | 'height') => optional(
 );
 const isFunction = (value: unknown) => typeof value === 'function';
 
-const userProfileFields = { userName: optionalString, avatarUrl: optionalString };
+const userProfileFields = { userName: optionalString, avatarURL: optionalString };
 const credentials = objectOf({
-  sdkAppId: createFieldValidator('PositiveInteger', value => Number.isSafeInteger(value) && isPositiveNumber(value), 'number'),
-  userId: nonEmptyString,
+  sdkAppID: createFieldValidator('PositiveInteger', value => Number.isSafeInteger(value) && isPositiveNumber(value), 'number'),
+  userID: nonEmptyString,
   userSig: nonEmptyString,
   ...userProfileFields,
 });
 
-const roomId = createFieldValidator('RoomId', value => isNonEmptyString(value) && /^[a-zA-Z0-9 !#$%&()+\-:;<=>?@[\]^_{|}~,.]{1,64}$/.test(value), 'string');
+const roomID = createFieldValidator('RoomID', value => isNonEmptyString(value) && /^[a-zA-Z0-9 !#$%&()+\-:;<=>?@[\]^_{|}~,.]{1,64}$/.test(value), 'string');
 const commonJoinFields = {
   container: objectOf({
     appendTo: validateMountTarget,
@@ -187,7 +187,7 @@ function createUIConfigFields(themeStyle: FieldValidator) {
 
 const uiConfig = objectOf(createUIConfigFields(enumOf('ManagerThemeStyle', RoomKitTheme)));
 
-const contact = objectOf({ userId: nonEmptyString, ...userProfileFields });
+const contact = objectOf({ userID: nonEmptyString, ...userProfileFields });
 const contactProviderValidator = createFieldValidator('ContactList', isFunction);
 const contactList: FieldValidator = (value, api, field) => {
   if (Array.isArray(value)) {
@@ -197,24 +197,28 @@ const contactList: FieldValidator = (value, api, field) => {
   }
 };
 
-export function validateCoursewareList(value: unknown, api: string, field: string): void {
-  if (!Array.isArray(value)) {
-    throwInvalidValue(api, field, value, 'Array', 'array');
-  }
-  value.forEach((item, index) => {
-    const path = `${field}[${index}]`;
-    if (!isObject(item)) {
-      throwInvalidValue(api, path, item, 'Object', 'object');
+export function createCoursewareListValidator(idField: string, previewField: string): FieldValidator {
+  return (value, api, field) => {
+    if (!Array.isArray(value)) {
+      throwInvalidValue(api, field, value, 'Array', 'array');
     }
-    nonEmptyString(item.coursewareId, api, `${path}.coursewareId`);
-    nonEmptyString(item.url, api, `${path}.url`);
-    nonEmptyString(item.name, api, `${path}.name`);
-    optionalString(item.ext, api, `${path}.ext`);
-    optionalNumber(item.size, api, `${path}.size`);
-    optionalNumber(item.totalPageCount, api, `${path}.totalPageCount`);
-    optionalString(item.previewImageUrl, api, `${path}.previewImageUrl`);
-  });
+    value.forEach((item, index) => {
+      const path = `${field}[${index}]`;
+      if (!isObject(item)) {
+        throwInvalidValue(api, path, item, 'Object', 'object');
+      }
+      nonEmptyString(item[idField], api, `${path}.${idField}`);
+      nonEmptyString(item.url, api, `${path}.url`);
+      nonEmptyString(item.name, api, `${path}.name`);
+      optionalString(item.ext, api, `${path}.ext`);
+      optionalNumber(item.size, api, `${path}.size`);
+      optionalNumber(item.totalPageCount, api, `${path}.totalPageCount`);
+      optionalString(item[previewField], api, `${path}.${previewField}`);
+    });
+  };
 }
+
+export const validateCoursewareList = createCoursewareListValidator('coursewareID', 'previewImageURL');
 
 const eventListenerFields = {
   event: enumOf('ManagerEvent', RoomKitEvent),
@@ -225,9 +229,9 @@ const eventListenerFields = {
 const parameterRules = {
   getInstance: { credentials },
   destroyInstance: {},
-  createAndJoin: { roomId, options: objectOf({ ...joinFields, ...creationFields }) },
-  join: { roomId, options: objectOf(joinFields) },
-  schedule: { roomId, options: optional(objectOf({ defaultRoomName: optionalString })) },
+  createAndJoin: { roomID, options: objectOf({ ...joinFields, ...creationFields }) },
+  join: { roomID, options: objectOf(joinFields) },
+  schedule: { roomID, options: optional(objectOf({ defaultRoomName: optionalString })) },
   leave: {},
   end: {},
   setUIConfig: { options: uiConfig },
@@ -261,6 +265,6 @@ export const validateParameters = createParameterValidator('RoomKitManager', par
 
 export {
   commonJoinFields, creationFields, createFieldValidator, createUIConfigFields, credentials, isFunction, isObject,
-  objectOf, optional, optionalBoolean, roomId,
+  isPositiveNumber, nonEmptyString, objectOf, optional, optionalBoolean, optionalString, roomID,
 };
 export const interceptorFields = parameterRules.onWill;

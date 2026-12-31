@@ -1,5 +1,5 @@
 import { TUIMessageBox, TUIToast, useI18n } from '@tencentcloud/roomkit-web-react';
-import { useLoginState } from 'tuikit-atomicx-react/room';
+import { useLoginStore } from 'tuikit-atomicx-react/room';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SDKAPPID, genTestUserSig } from '../../config/basic-info-config';
 import { LoginPage, UserIDLoginForm, startSession } from '../../features/Login';
@@ -7,7 +7,7 @@ import type { LoginHandler } from '../../features/Login';
 
 export function LoginView() {
   const { t } = useI18n();
-  const { login } = useLoginState();
+  const { login } = useLoginStore();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -33,7 +33,7 @@ export function LoginView() {
       return;
     }
     try {
-      await login({ sdkAppId: userInfo.SDKAppID, userId: userInfo.userID, userSig: userInfo.userSig });
+      await login({ sdkAppID: userInfo.SDKAppID, userID: userInfo.userID, userSig: userInfo.userSig });
       startSession(userInfo, options);
       redirectAfterLogin();
     } catch (error) {
@@ -44,7 +44,7 @@ export function LoginView() {
 
   return (
     <LoginPage>
-      <UserIDLoginForm sdkAppId={SDKAPPID} generateUserSig={genTestUserSig} onLogin={handleLogin} />
+      <UserIDLoginForm sdkAppID={SDKAPPID} generateUserSig={genTestUserSig} onLogin={handleLogin} />
     </LoginPage>
   );
 }

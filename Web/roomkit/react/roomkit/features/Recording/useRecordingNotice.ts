@@ -3,8 +3,8 @@ import {
   RecordingStatus,
   RecordingStopReason,
   RoomEvent,
-  useLoginState,
-  useRoomState,
+  useLoginStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import type { RoomUser } from 'tuikit-atomicx-react/room';
 import { TUIMessageBox, TUIToast } from '../../base';
@@ -20,8 +20,8 @@ import { t } from '../../i18n';
  * the join finishes, so a subscription living there would never hear it.
  */
 export function useRecordingNotice(options: { onLeave: () => void | Promise<void> }) {
-  const { currentRoom, subscribeEvent, unsubscribeEvent } = useRoomState();
-  const { loginUserInfo } = useLoginState();
+  const { currentRoom, subscribeEvent, unsubscribeEvent } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
 
   const isRecording = currentRoom?.recordingInfo?.status === RecordingStatus.Recording;
 
@@ -35,11 +35,11 @@ export function useRecordingNotice(options: { onLeave: () => void | Promise<void
   const promptedRef = useRef(false);
 
   function isLocalUser(user: RoomUser) {
-    return user.userId === latestRef.current.loginUserInfo?.userId;
+    return user.userID === latestRef.current.loginUserInfo?.userID;
   }
 
   function displayName(user: RoomUser) {
-    return user.userName || user.userId;
+    return user.userName || user.userID;
   }
 
   function dismissNotice() {
@@ -91,12 +91,7 @@ export function useRecordingNotice(options: { onLeave: () => void | Promise<void
     // The start event always names an operator, the room record does not have to. The
     // owner stands in for a missing one, because the notice has to tell people who is
     // recording them, and a nameless notice would be worse than naming the host.
-    // React RecordingInfo types the field as `operator`, Vue as `operatorUser`; the engine
-    // record shape is not typed, so accept either.
-    const recordingInfo = currentRoom?.recordingInfo as
-      | (NonNullable<typeof currentRoom>['recordingInfo'] & { operatorUser?: RoomUser })
-      | undefined;
-    actionsRef.current.promptOnce(recordingInfo?.operator ?? recordingInfo?.operatorUser ?? currentRoom?.roomOwner);
+    actionsRef.current.promptOnce(currentRoom?.recordingInfo?.operatorUser ?? currentRoom?.roomOwner);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRecording]);
 

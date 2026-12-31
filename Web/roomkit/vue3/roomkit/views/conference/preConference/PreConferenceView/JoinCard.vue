@@ -34,9 +34,9 @@
         v-model="roomInput"
         inputmode="numeric"
         class="join-input-row"
-        :aria-label="t('Preconference.RoomIdLabel')"
-        :placeholder="t('Preconference.RoomIdPlaceholder')"
-        :maxlength="6"
+        :aria-label="t('Preconference.RoomIDLabel')"
+        :placeholder="t('Preconference.RoomIDPlaceholder')"
+        :maxlength="9"
       >
         <template #prefix>
           <span class="prefix-icon" aria-hidden="true">
@@ -76,12 +76,12 @@ import {
   t,
 } from '../../../../base';
 
-const roomInput = defineModel<string>('roomId', { default: '' });
+const roomInput = defineModel<string>('roomID', { default: '' });
 
 const emit = defineEmits<{
   create: [];
   schedule: [];
-  join: [roomId: string];
+  join: [roomID: string];
 }>();
 
 const canJoin = computed(() => Boolean(roomInput.value));
@@ -92,7 +92,7 @@ function join() {
     return;
   }
   if (!/^\d+$/.test(id)) {
-    TUIToast.info(t('Preconference.InvalidRoomId'));
+    TUIToast.info(t('Preconference.InvalidRoomID'));
     return;
   }
   emit('join', id);

@@ -23,7 +23,7 @@
       <button
         v-else
         class="overflow-menu-sub-item"
-        :class="{ 'is-checked': item.checked }"
+        :class="{ 'is-checked': item.checked, 'is-danger': item.danger }"
         type="button"
         :disabled="item.disabled"
         @click="run(item.command)"
@@ -140,6 +140,11 @@ function run(command?: string) {
 .overflow-menu-sub-item.is-checked,
 .overflow-menu-sub-item.is-checked :deep(svg) {
   color: var(--rk-brand);
+}
+
+.overflow-menu-sub-item.is-danger,
+.overflow-menu-sub-item.is-danger :deep(svg) {
+  color: var(--rk-danger);
 }
 
 .overflow-menu-sub-item:disabled {

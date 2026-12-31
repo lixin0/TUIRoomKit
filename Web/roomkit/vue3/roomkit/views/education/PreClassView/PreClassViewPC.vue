@@ -4,7 +4,7 @@
       <Topbar
         class="preclass-topbar"
         :user-name="userName"
-        :user-id="loginUserInfo?.userId"
+        :userID="loginUserInfo?.userID"
         :avatar-url="avatarUrl"
         @logout="emit('logout')"
       >
@@ -21,10 +21,10 @@
         </template>
       </Topbar>
       <ResumeBanner
-        v-if="resumeRoomId"
-        :room-id="resumeRoomId"
-        :course="findCourseByRoomId(resumeRoomId)"
-        @back="enterClass(resumeRoomId)"
+        v-if="resumeRoomID"
+        :roomID="resumeRoomID"
+        :course="findCourseByRoomID(resumeRoomID)"
+        @back="enterClass(resumeRoomID)"
         @dismiss="emit('resumeDismiss')"
       />
 
@@ -157,7 +157,7 @@
                   :load-contact-list="loadContactList"
                   :key="formKey"
                   :course="editingCourse"
-                  :attendees="editingCourse ? attendeesOf(editingCourse.roomId) : undefined"
+                  :attendees="editingCourse ? attendeesOf(editingCourse.roomID) : undefined"
                   :default-title="t('Classroom.DefaultName', { name: userName })"
                   :default-date-key="bookSeedDateKey"
                   :submitting="submitting"
@@ -174,7 +174,7 @@
               >
                 <div class="preclass-join-room">
                   <label class="preclass-join-label" for="preclass-join-input">
-                    {{ t('Preclass.RoomId') }}
+                    {{ t('Preclass.RoomID') }}
                   </label>
                   <div class="preclass-join-box">
                     <input
@@ -185,14 +185,14 @@
                       inputmode="numeric"
                       :maxlength="JOIN_MAX_DIGITS + 2"
                       autocomplete="off"
-                      :placeholder="t('Preclass.RoomIdPlaceholder')"
+                      :placeholder="t('Preclass.RoomIDPlaceholder')"
                       @input="onJoinInput"
                     >
                     <button
                       v-if="joinDigits"
                       type="button"
                       class="preclass-join-clear"
-                      :aria-label="t('Preclass.RoomIdRequired')"
+                      :aria-label="t('Preclass.RoomIDRequired')"
                       @click="clearJoin"
                     >
                       <IconClose :size="11" />
@@ -218,8 +218,8 @@
       <CourseDetailDialog
         v-model:open="detailOpen"
         :course="detailCourse"
-        :link="detailCourse ? shareLinkOf(detailCourse.roomId) : ''"
-        :attendees="detailCourse ? attendeesOf(detailCourse.roomId) ?? [] : []"
+        :link="detailCourse ? shareLinkOf(detailCourse.roomID) : ''"
+        :attendees="detailCourse ? attendeesOf(detailCourse.roomID) ?? [] : []"
         @join="enterClass"
         @invite="emit('invite')"
       />
@@ -230,7 +230,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { useLoginState } from 'tuikit-atomicx-vue3/room';
+import { useLoginStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconCheck,
   IconChevron,
@@ -287,11 +287,11 @@ const monthWeekdays = computed(() => MONTH_WEEK_KEYS.map(key => t(key)));
 
 const props = defineProps<{
   role: ClassRole;
-  resumeRoomId?: string;
+  resumeRoomID?: string;
 }>();
 
 const emit = defineEmits<{
-  join: [roomId: string];
+  join: [roomID: string];
   logout: [];
   roleChange: [role: ClassRole];
   resumeDismiss: [];
@@ -301,9 +301,9 @@ const emit = defineEmits<{
   invite: [];
 }>();
 
-const { loginUserInfo } = useLoginState();
-const userName = computed(() => loginUserInfo.value?.userName || loginUserInfo.value?.userId || '');
-const avatarUrl = computed(() => loginUserInfo.value?.avatarUrl || '');
+const { loginUserInfo } = useLoginStore();
+const userName = computed(() => loginUserInfo.value?.nickname || loginUserInfo.value?.userID || '');
+const avatarUrl = computed(() => loginUserInfo.value?.avatarURL || '');
 const isTeacher = computed(() => props.role === 'teacher');
 
 const roleOptions = computed(() => [
@@ -318,8 +318,8 @@ const { now, courses, isLoaded, fetchAttendees, book, update, cancel } = useClas
 
 const today = computed(() => dayStart(new Date(now.value)));
 
-function findCourseByRoomId(roomId: string): ClassCourse | undefined {
-  return courses.value.find(course => course.roomId === roomId);
+function findCourseByRoomID(roomID: string): ClassCourse | undefined {
+  return courses.value.find(course => course.roomID === roomID);
 }
 
 /* ── Day / month selection ────────────────────────────────────────────── */
@@ -428,15 +428,15 @@ const submitting = ref(false);
 // Rosters are fetched per class on demand and dropped whenever that class is rewritten.
 const attendeeCache = ref<Record<string, PickedContact[]>>({});
 
-function attendeesOf(roomId: string): PickedContact[] | undefined {
-  return attendeeCache.value[roomId];
+function attendeesOf(roomID: string): PickedContact[] | undefined {
+  return attendeeCache.value[roomID];
 }
 
-async function loadAttendees(roomId: string, force = false) {
-  if (!roomId || (!force && attendeeCache.value[roomId])) return;
+async function loadAttendees(roomID: string, force = false) {
+  if (!roomID || (!force && attendeeCache.value[roomID])) return;
   try {
-    const list = await fetchAttendees(roomId);
-    attendeeCache.value = { ...attendeeCache.value, [roomId]: list };
+    const list = await fetchAttendees(roomID);
+    attendeeCache.value = { ...attendeeCache.value, [roomID]: list };
   } catch (error) {
     console.error('[PreClassView] Failed to load class members:', error);
   }
@@ -469,7 +469,7 @@ async function submitBook(input: BookInput) {
   const editing = editingCourse.value;
   submitting.value = true;
   try {
-    const outcome = editing ? await update(editing.roomId, input) : await book(input);
+    const outcome = editing ? await update(editing.roomID, input) : await book(input);
     if ('failure' in outcome) {
       TUIToast.error(t(editing ? 'Preclass.UpdateFailed' : 'Preclass.BookFailed'));
       return;
@@ -478,7 +478,7 @@ async function submitBook(input: BookInput) {
     if (!editing) {
       emit('booked');
     }
-    attendeeCache.value = { ...attendeeCache.value, [outcome.roomId]: input.attendees };
+    attendeeCache.value = { ...attendeeCache.value, [outcome.roomID]: input.attendees };
     showListPane();
     selectDay(new Date(input.start * 1000));
   } finally {
@@ -491,7 +491,7 @@ function openEdit(course: ClassCourse) {
   bookSeedDateKey.value = undefined;
   formKey.value += 1;
   pane.value = 'book';
-  loadAttendees(course.roomId, true);
+  loadAttendees(course.roomID, true);
 }
 
 /* ── Detail / cancel ──────────────────────────────────────────────────── */
@@ -505,7 +505,7 @@ const cancelling = ref(false);
 function openDetail(course: ClassCourse) {
   detailCourse.value = course;
   detailOpen.value = true;
-  loadAttendees(course.roomId);
+  loadAttendees(course.roomID);
 }
 
 function onMore(course: ClassCourse, command: CourseMoreCommand) {
@@ -523,7 +523,7 @@ async function confirmCancel() {
   if (!cancelCourse.value || cancelling.value) return;
   cancelling.value = true;
   try {
-    await cancel(cancelCourse.value.roomId);
+    await cancel(cancelCourse.value.roomID);
     cancelOpen.value = false;
     cancelCourse.value = undefined;
     TUIToast.success(t('Preclass.Cancelled'));
@@ -546,16 +546,16 @@ const joinDigits = computed(() => joinInput.value.replace(/\D/g, '').slice(0, JO
 /** Scheduled ids carry a scene prefix; a bare number still matches those rows. */
 function resolveJoinRoom(digits: string): string {
   if (!digits) return '';
-  const direct = findCourseByRoomId(digits);
+  const direct = findCourseByRoomID(digits);
   if (direct) return digits;
   return ['', 'edu_1v1_', 'edu_small_']
-    .map(prefix => findCourseByRoomId(`${prefix}${digits}`))
-    .find(Boolean)?.roomId ?? digits;
+    .map(prefix => findCourseByRoomID(`${prefix}${digits}`))
+    .find(Boolean)?.roomID ?? digits;
 }
 
 const joinFoundLabel = computed(() => {
   if (!joinDigits.value) return '';
-  const course = findCourseByRoomId(resolveJoinRoom(joinDigits.value));
+  const course = findCourseByRoomID(resolveJoinRoom(joinDigits.value));
   if (!course) return '';
   return [course.title, t(course.status === 'live' ? 'Preclass.StatusLive' : 'Preclass.StatusIdle')]
     .filter(Boolean)
@@ -577,7 +577,7 @@ function clearJoin() {
 function submitJoin() {
   const digits = joinDigits.value;
   if (!digits) {
-    joinErrorKey.value = 'Preclass.RoomIdRequired';
+    joinErrorKey.value = 'Preclass.RoomIDRequired';
     return;
   }
   enterClass(resolveJoinRoom(digits));
@@ -586,8 +586,8 @@ function submitJoin() {
 
 /* ── Enter flow: join first; the room opens the device check ───────────── */
 
-function enterClass(roomId: string) {
-  emit('join', roomId);
+function enterClass(roomID: string) {
+  emit('join', roomID);
 }
 </script>
 

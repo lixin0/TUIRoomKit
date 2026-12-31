@@ -2,6 +2,7 @@ const path = require('path');
 const {
   app,
   BrowserWindow,
+  Menu,
   session,
   shell,
   systemPreferences,
@@ -33,6 +34,26 @@ const DEMO_PERMISSIONS = new Set([
 
 let mainWindow = null;
 
+function installDevTools(win) {
+  const bound = new WeakSet();
+  const toggle = (event, input) => {
+    if (!win.isDestroyed() && input.type === 'keyDown' && !input.isAutoRepeat && input.code === 'F12') {
+      event.preventDefault();
+      win.webContents.toggleDevTools();
+    }
+  };
+  const bind = (webContents) => {
+    if (webContents && !bound.has(webContents)) {
+      bound.add(webContents);
+      webContents.on('before-input-event', toggle);
+    }
+  };
+  bind(win.webContents);
+  win.webContents.on('devtools-opened', () => {
+    bind(win.webContents.devToolsWebContents);
+  });
+}
+
 async function requestMacMediaAccess() {
   if (process.platform !== 'darwin') {
     return;
@@ -53,6 +74,7 @@ function createMainWindow() {
     minHeight: 640,
     title: 'RoomKit Next Education',
     backgroundColor: '#0f1014',
+    autoHideMenuBar: true,
     show: false,
     webPreferences: {
       preload: ROOMKIT_PRELOAD_PATH,
@@ -62,6 +84,10 @@ function createMainWindow() {
       backgroundThrottling: false,
     },
   });
+
+  mainWindow.setMenu(null);
+  mainWindow.setMenuBarVisibility(false);
+  installDevTools(mainWindow);
 
   mainWindow.once('ready-to-show', () => mainWindow.show());
 
@@ -98,6 +124,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
+    Menu.setApplicationMenu(null);
     setupRoomKitScreenShare({
       onPermissionRequest: (permission, callback) => callback(DEMO_PERMISSIONS.has(permission)),
     });

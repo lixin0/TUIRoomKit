@@ -17,7 +17,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useLoginStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import { IconChat, TUIBadge, t } from '../../../base';
 import ToolbarButtonPC from '../../../layouts/ToolbarButtonPC/ToolbarButtonPC.vue';
 import { useChatChannel } from '../useChatChannel';
@@ -32,12 +32,12 @@ const props = withDefaults(defineProps<{
 
 defineEmits<{ click: [] }>();
 
-const { currentRoom } = useRoomState();
-const { loginUserInfo } = useLoginState();
+const { currentRoom } = useRoomStore();
+const { loginUserInfo } = useLoginStore();
 const isChatActive = computed(() => props.isChatActive ?? props.active);
 const channel = computed(() => (
-  currentRoom.value?.roomId && loginUserInfo.value?.userId
-    ? currentRoom.value.roomId
+  currentRoom.value?.roomID && loginUserInfo.value?.userID
+    ? currentRoom.value.roomID
     : ''
 ));
 

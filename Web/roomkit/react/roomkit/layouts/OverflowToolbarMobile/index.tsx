@@ -1,4 +1,4 @@
-import { Children, isValidElement, useEffect, useRef, useState } from 'react';
+import { Children, Fragment, isValidElement, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { IconMore, TUIPopup } from '../../base';
 import { useI18n } from '../../i18n';
@@ -12,6 +12,7 @@ export interface OverflowToolbarMobileProps {
   /** Every phone toolbar control is a circle of this size; see ToolbarButtonMobile */
   itemWidth?: number;
   children?: ReactNode;
+  moreSlot?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
@@ -21,6 +22,7 @@ export function OverflowToolbarMobile(props: OverflowToolbarMobileProps) {
     gap = 12,
     itemWidth = 44,
     children,
+    moreSlot,
     className,
     style,
   } = props;
@@ -32,12 +34,26 @@ export function OverflowToolbarMobile(props: OverflowToolbarMobileProps) {
   const [gridElement, setGridElement] = useState<HTMLElement | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [presence, setPresence] = useState<Record<number, boolean>>({});
+  const [morePresence, setMorePresence] = useState<Record<number, boolean>>({});
   const [availableWidth, setAvailableWidth] = useState(Number.POSITIVE_INFINITY);
 
-  const items = Children.toArray(children);
+  function flattenNodes(nodes: ReactNode): ReactNode[] {
+    return Children.toArray(nodes).flatMap(node => (
+      isValidElement<{ children?: ReactNode }>(node) && node.type === Fragment
+        ? flattenNodes(node.props.children)
+        : [node]
+    ));
+  }
+
+  const items = flattenNodes(children);
+  const moreItems = flattenNodes(moreSlot);
 
   function setPresent(index: number, present: boolean) {
     setPresence(previous => (previous[index] === present ? previous : { ...previous, [index]: present }));
+  }
+
+  function setMorePresent(index: number, present: boolean) {
+    setMorePresence(previous => (previous[index] === present ? previous : { ...previous, [index]: present }));
   }
 
   const presentIndexes = Object.keys(presence)
@@ -45,7 +61,8 @@ export function OverflowToolbarMobile(props: OverflowToolbarMobileProps) {
     .filter(index => presence[index])
     .sort((a, b) => a - b);
 
-  const overflow = resolveMobileOverflow(presentIndexes.length, availableWidth, itemWidth, gap);
+  const hasFixedMore = Object.values(morePresence).some(Boolean);
+  const overflow = resolveMobileOverflow(presentIndexes.length, availableWidth, itemWidth, gap, hasFixedMore);
 
   const overflowedIndexes = new Set(presentIndexes.slice(overflow.visible));
   const showMore = overflow.more;
@@ -109,6 +126,18 @@ export function OverflowToolbarMobile(props: OverflowToolbarMobileProps) {
           target={gridElement}
           order={index}
           onUpdatePresent={present => setPresent(index, present)}
+        >
+          {node}
+        </OverflowItemMobile>
+      ))}
+
+      {moreItems.map((node, index) => (
+        <OverflowItemMobile
+          key={isValidElement(node) ? node.key ?? `more-${index}` : `more-${index}`}
+          overflowed
+          target={gridElement}
+          order={1000 + index}
+          onUpdatePresent={present => setMorePresent(index, present)}
         >
           {node}
         </OverflowItemMobile>

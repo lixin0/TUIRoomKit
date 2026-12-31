@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { RoomParticipantRole, useLoginState, useRoomParticipantState, useRoomState } from 'tuikit-atomicx-react/room';
+import { ParticipantRole, useLoginStore, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import { t, useI18n } from '../../../base/i18n';
 import { useSilenceAll } from '../customMessage';
 import { useChatChannel } from '../useChatChannel';
@@ -36,6 +36,8 @@ export interface RoomChatProps {
   headerSlot?: ReactNode;
   /** Replaces each message's timestamp after the sender name. */
   metaSlot?: (scope: ChatMessageMetaScope) => ReactNode;
+  /** Leading control rendered before the mobile composer input. */
+  inputPrefixSlot?: ReactNode;
   className?: string;
   style?: CSSProperties;
 }
@@ -51,20 +53,21 @@ export function RoomChat(props: RoomChatProps) {
     isShowNewMessages = false,
     headerSlot,
     metaSlot,
+    inputPrefixSlot,
     className,
     style,
   } = props;
   const isActive = props.isActive ?? !mobile;
 
   useI18n();
-  const { localParticipant } = useRoomParticipantState();
-  const { currentRoom } = useRoomState();
-  const { loginUserInfo } = useLoginState();
+  const { localParticipant } = useRoomParticipantStore();
+  const { currentRoom } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
 
-  const channel = currentRoom?.roomId || '';
-  const canUseChatContext = Boolean(currentRoom?.roomId && loginUserInfo?.userId);
-  const isHostOrAdmin = localParticipant?.role === RoomParticipantRole.Owner
-    || localParticipant?.role === RoomParticipantRole.Admin;
+  const channel = currentRoom?.roomID || '';
+  const canUseChatContext = Boolean(currentRoom?.roomID && loginUserInfo?.userID);
+  const isHostOrAdmin = localParticipant?.role === ParticipantRole.Owner
+    || localParticipant?.role === ParticipantRole.Admin;
   const { silenceAll } = useSilenceAll();
   const inputDisabled = (
     (silenceAll && !isHostOrAdmin)
@@ -108,6 +111,7 @@ export function RoomChat(props: RoomChatProps) {
                 placeholder={placeholder}
                 disabled={inputDisabled}
                 active={isActive}
+                prefixSlot={inputPrefixSlot}
               />
             )
             : (

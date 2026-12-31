@@ -23,13 +23,13 @@
       <p class="preclass-course-sub">
         <span>{{ durationLabel(Math.round((course.end - course.start) / 60)) }}</span>
         <span class="preclass-course-id">
-          {{ t('Preclass.RoomId') }} {{ course.roomId }}
+          {{ t('Preclass.RoomID') }} {{ course.roomID }}
           <button
             type="button"
             class="preclass-copy"
             :class="{ 'is-copied': copied === 'room' }"
-            :aria-label="t('Preclass.CopyRoomId')"
-            @click.stop="copy('room', course.roomId)"
+            :aria-label="t('Preclass.CopyRoomID')"
+            @click.stop="copy('room', course.roomID)"
           >
             <IconCheck v-if="copied === 'room'" :size="12" />
             <IconCopy v-else :size="12" />
@@ -55,7 +55,7 @@
           <TUIButton
             class="preclass-course-op"
             :variant="live ? 'primary' : 'secondary'"
-            @click="emit('join', course.roomId)"
+            @click="emit('join', course.roomID)"
           >
             {{ t('Preclass.EnterClass') }}
           </TUIButton>
@@ -84,7 +84,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  join: [roomId: string];
+  join: [roomID: string];
   open: [course: ClassCourse];
   more: [course: ClassCourse, command: CourseMoreCommand];
   /** The invite text reached the clipboard; hosts track sharing through it. */

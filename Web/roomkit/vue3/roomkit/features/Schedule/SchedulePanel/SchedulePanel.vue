@@ -145,7 +145,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   'update:open': [open: boolean];
-  'scheduled': [roomId: string, input: ScheduleRoomInput];
+  'scheduled': [roomID: string, input: ScheduleRoomInput];
   /** The panel and its follow-up share dialog are both closed. */
   'closed': [];
 }>();

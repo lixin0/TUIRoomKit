@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useDeviceState, useRoomParticipantState } from 'tuikit-atomicx-react/room';
+import { useDeviceStore } from 'tuikit-atomicx-react/room';
 import { IconMic } from '../../../base';
 import './MicLevelIcon.scss';
 
@@ -17,23 +17,7 @@ const WAVE_MAX_SCALE = 1;
 export function MicLevelIcon(props: MicLevelIconProps) {
   const { size = 22, className, style } = props;
 
-  const { currentMicVolume, testingMicVolume, isMicrophoneTesting } = useDeviceState();
-  const { localParticipant, speakingUsers } = useRoomParticipantState();
-
-  /**
-   * Device test has its own meter. In a room, the tile reads `speakingUsers`
-   * while `currentMicVolume` looks up the login id and stays 0 when the engine
-   * reports the local user as "".
-   */
-  let volume: number;
-  if (isMicrophoneTesting) {
-    volume = testingMicVolume;
-  } else {
-    const userId = localParticipant?.userId;
-    const speaking = userId ? speakingUsers.get(userId) ?? 0 : 0;
-    const localEngine = speakingUsers.get('') ?? 0;
-    volume = Math.max(speaking, localEngine, currentMicVolume);
-  }
+  const { microphoneInputLevel: volume } = useDeviceStore();
 
   /**
    * Top inset of the whole icon. The fill is a viewBox rect of the capsule

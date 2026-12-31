@@ -16,10 +16,10 @@
 import { computed, ref, watch } from 'vue';
 import {
   RecordingStatus,
-  RoomParticipantRole,
-  useLoginState,
-  useRoomParticipantState,
-  useRoomState,
+  ParticipantRole as RoomParticipantRole,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-vue3/room';
 import { IconRecord, IconRecording, TUIMessageBox, TUIToast, t } from '../../../base';
 import ToolbarButtonMobile from '../../../layouts/ToolbarButtonMobile/ToolbarButtonMobile.vue';
@@ -30,9 +30,9 @@ const ERROR_RECORDING_NOT_ENABLED = 101072;
 
 const emit = defineEmits<{ click: [] }>();
 
-const { currentRoom, startRecording, stopRecording } = useRoomState();
-const { loginUserInfo } = useLoginState();
-const { localParticipant } = useRoomParticipantState();
+const { currentRoom, startRecording, stopRecording } = useRoomStore();
+const { loginUserInfo } = useLoginStore();
+const { localParticipant } = useRoomParticipantStore();
 
 const isBusy = ref(false);
 
@@ -41,11 +41,11 @@ const isRecording = computed(
 );
 
 const canRecord = computed(() => {
-  const userId = loginUserInfo.value?.userId;
-  if (!userId) {
+  const userID = loginUserInfo.value?.userID;
+  if (!userID) {
     return false;
   }
-  if (currentRoom.value?.roomOwner?.userId === userId) {
+  if (currentRoom.value?.roomOwner?.userID === userID) {
     return true;
   }
   return localParticipant.value?.role === RoomParticipantRole.Admin;

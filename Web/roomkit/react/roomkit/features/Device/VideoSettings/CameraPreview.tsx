@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DeviceType, useDeviceState } from 'tuikit-atomicx-react/room';
+import { DeviceType, useDeviceStore } from 'tuikit-atomicx-react/room';
 import { TUILoading } from '../../../base';
 import { useI18n } from '../../../i18n';
 import { useDeviceFault } from '../useDeviceFault';
@@ -23,7 +23,7 @@ export function CameraPreview(props: CameraPreviewProps) {
 
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const { startCameraTest, stopCameraTest } = useDeviceState();
+  const { startCameraTest, stopCameraTest } = useDeviceStore();
   const { handleDeviceError } = useDeviceFault();
 
   function setIsPreviewing(value: boolean) {

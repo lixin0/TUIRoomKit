@@ -29,9 +29,9 @@
 
 <script setup lang="ts">
 import { computed, toRef } from 'vue';
-import { useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useRoomStore } from 'tuikit-atomicx-vue3/room';
 import { TUICopyButton, t, useCopyFeedback, useI18n } from '../../../base';
-import { formatRoomId, useRoomIdentity } from './useRoomInfo';
+import { formatRoomID, useRoomIdentity } from './useRoomInfo';
 
 /**
  * Classroom detail card shared by the PC popover, the education H5 landscape
@@ -44,10 +44,10 @@ const props = defineProps<{
   plain?: boolean;
 }>();
 
-const { currentRoom } = useRoomState();
+const { currentRoom } = useRoomStore();
 const { language } = useI18n();
-const { roomId, displayRoomName } = useRoomIdentity(toRef(props, 'roomName'));
-const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomId);
+const { roomID, displayRoomName } = useRoomIdentity(toRef(props, 'roomName'));
+const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomID);
 
 const scheduledRange = computed(() => {
   const start = currentRoom.value?.scheduledStartTime;
@@ -103,12 +103,12 @@ const rows = computed(() => [
   { key: 'duration', label: t('Education.Info.Duration'), value: classDurationText.value },
   {
     key: 'id',
-    label: t('Education.Info.RoomId'),
-    value: formatRoomId(roomId.value),
+    label: t('Education.Info.RoomID'),
+    value: formatRoomID(roomID.value),
     copyTarget: {
-      text: roomId.value,
-      label: t('Education.Info.CopyRoomId'),
-      copiedLabel: t('Education.Info.RoomIdCopied'),
+      text: roomID.value,
+      label: t('Education.Info.CopyRoomID'),
+      copiedLabel: t('Education.Info.RoomIDCopied'),
     },
   },
   ...(props.shareLink

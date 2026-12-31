@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 import { createPortal } from 'react-dom';
-import { MirrorType, VideoQuality, useDeviceState } from 'tuikit-atomicx-react/room';
+import { MirrorType, VideoQuality, useDeviceStore } from 'tuikit-atomicx-react/room';
 import {
   IconCheck,
   IconChevronRightMobile,
@@ -52,7 +52,7 @@ const PICKS: Record<PickKey, PickConfig> = {
   },
 };
 
-const GENERAL_PAGES = ['language', 'theme', 'qualityMonitor'] as const;
+const GENERAL_PAGES = ['qualityMonitor', 'language', 'theme'] as const;
 
 /** Long enough for the check mark to register before the list slides back. */
 const AUTO_BACK_DELAY = 180;
@@ -69,7 +69,7 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
   const { t, language } = useI18n();
   const generalPages = GENERAL_PAGES.filter(key => !hiddenItems.includes(key) && (key !== 'qualityMonitor' || QualityMonitor));
   const network = useLocalNetworkStatus();
-  const { isFrontCamera, localMirrorType, localVideoQuality, switchMirror, updateVideoQuality } = useDeviceState();
+  const { isFrontCamera, localMirrorType, localVideoQuality, switchMirror, updateVideoQuality } = useDeviceStore();
   const { uiConfig, setUIConfig } = useUIConfig();
 
   const rootRef = useRef<HTMLDivElement | null>(null);

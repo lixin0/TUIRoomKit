@@ -18,12 +18,12 @@
   transition: transform 0.2s ease;
 }
 
-.cap-dock-idle {
+.cap-dock-auto-hidden {
   pointer-events: none;
   opacity: 0;
 }
 
-.cap-dock-idle .cap-dock-body {
+.cap-dock-auto-hidden .cap-dock-body {
   transform: translateY(12px);
 }
 

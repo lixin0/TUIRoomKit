@@ -5,21 +5,19 @@ import path from 'path';
 
 const LARGE_PACKAGES = [
   '@tencentcloud/roomkit-web-react',
-  '@tencentcloud/tuiroom-engine-js',
+  'trtc-cloud-js-sdk',
   '@tencentcloud/lite-chat',
-  '@tencentcloud/uikit-base-component-react',
   'trtc-sdk-v5',
   'tuikit-atomicx-react',
-  'tcplayer.js',
   // Loaded on demand only, so keep it out of the eager vendor chunk
   'vconsole',
 ];
 
 // Workspace packages resolve to their real path, which has no node_modules segment
 const packageRoots = LARGE_PACKAGES
-  .map(name => path.resolve(__dirname, 'node_modules', name))
+  .map(name => path.resolve(__dirname, '../../node_modules', name))
   .filter(fs.existsSync)
-  .map(dir => [`${fs.realpathSync(dir)}/`, path.relative(path.resolve(__dirname, 'node_modules'), dir)]);
+  .map(dir => [`${fs.realpathSync(dir)}/`, path.relative(path.resolve(__dirname, '../../node_modules'), dir)]);
 
 function getPackageName(id: string) {
   if (id.includes('/node_modules/')) {
@@ -35,11 +33,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
-      // Force all packages to use the same React instance to avoid
-      // "Invalid hook call" caused by multiple React copies in monorepo
-      react: path.resolve(__dirname, 'node_modules/react'),
-      'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
-      'react/jsx-runtime': path.resolve(__dirname, 'node_modules/react/jsx-runtime'),
     },
     dedupe: ['react', 'react-dom'],
   },

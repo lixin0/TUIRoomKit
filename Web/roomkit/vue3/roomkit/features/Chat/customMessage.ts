@@ -1,6 +1,7 @@
-import { getChannel, MessageStatus, MessageType } from 'tuikit-atomicx-vue3/chat';
-import type { MessageInfo } from 'tuikit-atomicx-vue3/chat';
-import { useRoomState } from 'tuikit-atomicx-vue3/room';
+import { MessageStatus, MessageType } from 'tuikit-atomicx-vue3/room';
+import { sendRoomMessage } from './useChatChannel';
+import type { MessageInfo } from 'tuikit-atomicx-vue3/room';
+import { useRoomStore } from 'tuikit-atomicx-vue3/room';
 
 export interface CustomProtocol {
   businessID: string;
@@ -48,26 +49,23 @@ export function sendProtocolMessage(
   event: string,
   data: Record<string, unknown>,
   option?: ProtocolSendOption,
+  roomID = useRoomStore().currentRoom.value?.roomID,
 ): Promise<void> {
-  const { currentRoom } = useRoomState();
-  const roomId = currentRoom.value?.roomId || '';
-  if (!roomId) {
+  if (!roomID) {
     return Promise.resolve();
   }
   const customData = JSON.stringify({ businessID: protocolId, event, data });
-  return getChannel(roomId).getSnapshot()
-    .sendMessage({ type: 'customMessage', customData, description: '' }, option)
+  return sendRoomMessage(roomID, { type: 'customMessage', customData, description: '' }, option)
     .then(() => undefined);
 }
 
 export function sendNotice(
   protocolId: string,
-  roomId: string,
+  roomID: string,
   event: string,
   data: Record<string, unknown>,
 ): Promise<void> {
-  getChannel(roomId).getSnapshot().setActiveConversation(`GROUP${roomId}`);
-  return sendProtocolMessage(protocolId, event, data);
+  return sendProtocolMessage(protocolId, event, data, undefined, roomID);
 }
 
 export function latestProtocolEvent(

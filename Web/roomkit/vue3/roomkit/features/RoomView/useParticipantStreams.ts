@@ -1,7 +1,9 @@
+import { useScreenShare } from '../ScreenShare/useScreenShare';
 import { computed, ref, watch } from 'vue';
-import { DeviceStatus, VideoStreamType, useRoomParticipantState } from 'tuikit-atomicx-vue3/room';
+import { DeviceStatus, VideoStreamType, useRoomParticipantStore } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
-import { createParticipantComparator, nextSpeakerState } from './layoutRules';
+import { useSortedParticipants } from '../Participants/participantData';
+import { nextSpeakerState } from './layoutRules';
 
 export type StreamInfo = {
   participant: RoomParticipant;
@@ -12,14 +14,19 @@ export function isCameraOff({ participant, streamType }: StreamInfo): boolean {
   return streamType === VideoStreamType.Camera && participant.cameraStatus !== DeviceStatus.On;
 }
 
+/** Web V2 does not expose playback state; project the stream's advertised device status. */
+export function isStreamStopped({ participant, streamType }: StreamInfo): boolean {
+  const status = streamType === VideoStreamType.Screen ? participant.screenShareStatus : participant.cameraStatus;
+  return status !== DeviceStatus.On;
+}
+
 /** Sorted camera streams + optional screen share, for conference layout surfaces. */
 export function useParticipantStreams() {
-  const { localParticipant, participantList, participantWithScreen } = useRoomParticipantState();
+  const { displayedSharer: participantWithScreen } = useScreenShare();
+  const sortedParticipants = useSortedParticipants();
 
   const cameraStreamList = computed<StreamInfo[]>(() =>
-    [...participantList.value]
-      .sort(createParticipantComparator(localParticipant.value?.userId ?? ''))
-      .map(participant => ({ participant, streamType: VideoStreamType.Camera })),
+    sortedParticipants.value.map(participant => ({ participant, streamType: VideoStreamType.Camera })),
   );
 
   const screenStream = computed<StreamInfo | null>(() =>
@@ -41,23 +48,24 @@ export function useParticipantStreams() {
  * - stageStream: a screen share first, then speakerStream.
  */
 export function useSingleStageStream() {
-  const { localParticipant, participantList, participantWithScreen, speakingUsers } = useRoomParticipantState();
+  const { displayedSharer: participantWithScreen } = useScreenShare();
+  const { localParticipant, participantList, speakingUsers } = useRoomParticipantStore();
 
   const speakerState = ref({ speakerId: '', lastHeardAt: 0 });
 
   watch(speakingUsers, (volumes) => {
     const local = localParticipant.value;
-    const mutedLocalUserId = local?.microphoneStatus === DeviceStatus.Off ? local.userId : '';
+    const mutedLocalUserId = local?.microphoneStatus === DeviceStatus.Off ? local.userID : '';
     speakerState.value = nextSpeakerState(speakerState.value, volumes, Date.now(), mutedLocalUserId);
   }, { deep: true });
 
   /** Nothing until someone speaks. */
   const currentSpeaker = computed<RoomParticipant | undefined>(() => {
     const { speakerId } = speakerState.value;
-    if (localParticipant.value?.userId === speakerId) {
+    if (localParticipant.value?.userID === speakerId) {
       return localParticipant.value;
     }
-    return participantList.value.find(item => item.userId === speakerId);
+    return participantList.value.find(item => item.userID === speakerId);
   });
 
   const speakerStream = computed<StreamInfo | null>(() => {

@@ -1,10 +1,7 @@
 <template>
   <section class="calendar-card" :aria-label="t('Calendar.Region')">
-    <header class="cal-header">
-      <h2 class="cal-title">
-        <i class="cal-title-dot" />{{ t('Calendar.Title') }}
-      </h2>
-      <div class="cal-nav" :class="{ 'is-hidden': loading }">
+    <TUITabExtra v-if="!loading">
+      <div class="cal-nav">
         <TUIButton
           class="cal-nav-btn"
           variant="ghost"
@@ -34,7 +31,7 @@
           {{ t('Calendar.Today') }}
         </TUIButton>
       </div>
-    </header>
+    </TUITabExtra>
     <div v-if="!loading" class="cal-days">
       <div
         v-for="day in days"
@@ -87,7 +84,7 @@
       <template v-else>
         <article
           v-for="meeting in visibleMeetings"
-          :key="meeting.roomId"
+          :key="meeting.roomID"
           class="cal-item"
           :class="`is-${meeting.status}`"
         >
@@ -118,11 +115,11 @@
                 class="cal-item-meta-sep"
                 aria-hidden="true"
               />
-              <span class="cal-item-meta-text">{{ meeting.roomId }}</span>
+              <span class="cal-item-meta-text">{{ meeting.roomID }}</span>
             </div>
           </div>
           <div
-            v-if="meeting.roomId && meeting.status !== 'ended'"
+            v-if="meeting.roomID && meeting.status !== 'ended'"
             class="cal-item-actions"
           >
             <TUIDropdown
@@ -172,7 +169,7 @@
               class="cal-item-join"
               variant="ghost"
               size="sm"
-              @click="$emit('join', meeting.roomId)"
+              @click="$emit('join', meeting.roomID)"
             >
               {{ t('Calendar.Join') }}
             </TUIButton>
@@ -185,10 +182,11 @@
 <script setup lang="ts">
 import {
   IconCalendar, IconChevron, IconExternalLink, IconMore,
-  TUIButton, TUIDropdown, TUIDropdownItem, TUILoading, t,
+  TUIButton, TUIDropdown, TUIDropdownItem, TUILoading, TUITabExtra, t,
 } from '../../../base';
 import { useScheduleCalendar } from '../useScheduleList';
 import type { ScheduledRoom } from '../useScheduleList';
+
 const props = defineProps<{
   meetings: ScheduledRoom[];
   now: number;
@@ -197,10 +195,11 @@ const props = defineProps<{
   error?: string;
 }>();
 const emit = defineEmits<{
-  (event: 'join', roomId: string): void;
+  (event: 'join', roomID: string): void;
   (event: 'refresh'): void;
   (event: 'share' | 'detail' | 'edit' | 'cancel', meeting: ScheduledRoom): void;
 }>();
+
 const {
   selectedDate, todayKey, days, eventDays, canPrevWeek, canNextWeek, visibleMeetings,
   selectVisibleDay, selectDate, moveWeek, goToday, handleMeetingCommand,

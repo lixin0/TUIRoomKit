@@ -10,7 +10,7 @@
     >
       <Topbar
         :user-name="displayUserName"
-        :user-id="loginUserInfo?.userId"
+        :userID="loginUserInfo?.userID"
         :avatar-url="displayAvatarUrl"
         :compact="compact"
         :preview-open="previewOpen"
@@ -57,7 +57,7 @@
               :class="{ 'is-refresh-return': showRefreshReturn }"
             >
               <JoinCard
-                v-model:room-id="roomInput"
+                v-model:roomID="roomInput"
                 @create="emit('create')"
                 @schedule="openSchedule()"
                 @join="emit('join', $event)"
@@ -90,17 +90,35 @@
                   <button
                     type="button"
                     class="refresh-return-btn is-primary"
-                    @click="emit('join', props.resumeRoomId!)"
+                    @click="emit('join', props.resumeRoomID!)"
                   >
                     {{ t('RefreshReturn.Confirm') }}
                   </button>
                 </div>
               </section>
             </div>
-            <ScheduledListPC
-              @join="emit('join', $event)"
-              @edit="openSchedule($event)"
-            />
+            <section class="meeting-panel" :aria-label="t('Calendar.Region')">
+              <TUITabs
+                v-model="activeTab"
+                class="meeting-panel-tabs"
+                size="lg"
+              >
+                <TUITabPane value="schedule" :label="t('Calendar.Schedule')">
+                  <ScheduledListPC
+                    @join="emit('join', $event)"
+                    @edit="openSchedule($event)"
+                  />
+                </TUITabPane>
+                <TUITabPane value="historyRoom" :label="t('HistoryRoom.Title')">
+                  <template #extra>
+                    <span class="history-room-count">
+                      {{ t('HistoryRoom.Count', { count: historyRoomList.length }) }}
+                    </span>
+                  </template>
+                  <HistoryRoomList @select="activeHistoryRoomID = $event.id" />
+                </TUITabPane>
+              </TUITabs>
+            </section>
           </div>
         </div>
       </main>
@@ -111,23 +129,35 @@
         :meeting="editingMeeting"
         @scheduled="editingMeeting = undefined"
       />
+      <HistoryRoomDetailPC
+        :record-id="activeHistoryRoomID"
+        @close="activeHistoryRoomID = ''"
+      />
+      <SummaryNotice v-if="summaryRecord && summaryView === 'notice'" @view="openSummaryHistoryRoom" />
     </div>
   </RoomKitProvider>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useLoginState } from 'tuikit-atomicx-vue3/room';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useLoginStore } from 'tuikit-atomicx-vue3/room';
 import type { RoomInfo } from 'tuikit-atomicx-vue3/room';
 import {
   IconAlertCircle,
   IconClose,
   IconRefresh,
   RoomKitProvider,
+  TUITabPane,
+  TUITabs,
   t,
 } from '../../../../base';
+import HistoryRoomDetailPC from '../../../../features/HistoryRoom/HistoryRoomDetail/HistoryRoomDetailPC.vue';
+import HistoryRoomList from '../../../../features/HistoryRoom/HistoryRoomList/HistoryRoomList.vue';
+import { useHistoryRoomState } from '../../../../features/HistoryRoom/useHistoryRoomState';
 import ScheduledListPC from '../../../../features/Schedule/ScheduledListPC/ScheduledListPC.vue';
 import SchedulePanel from '../../../../features/Schedule/SchedulePanel/SchedulePanel.vue';
+import SummaryNotice from '../../../../features/Summary/Summary/SummaryNotice.vue';
+import { useSummaryState } from '../../../../features/Summary/useSummaryState';
 import { useRoomKitState } from '../../../../core';
 import { useContactLoader } from '../../../../features/Participants/contactData';
 import LocalPreview from './LocalPreview.vue';
@@ -137,27 +167,37 @@ import Topbar from './Topbar.vue';
 const COMPACT_WIDTH = 950;
 
 const props = defineProps<{
-  defaultRoomId?: string;
-  resumeRoomId?: string;
+  defaultRoomID?: string;
+  resumeRoomID?: string;
 }>();
 
 const emit = defineEmits<{
   create: [];
-  join: [roomId: string, password?: string];
+  join: [roomID: string, password?: string];
   logout: [];
   resumeDismiss: [];
 }>();
 
 const { contactList } = useRoomKitState();
 const loadContactList = useContactLoader(contactList);
-const { loginUserInfo } = useLoginState();
-const displayUserName = computed(() =>
-  loginUserInfo.value?.userName || loginUserInfo.value?.userId || '',
-);
-const displayAvatarUrl = computed(() => loginUserInfo.value?.avatarUrl || '');
+const { loginUserInfo } = useLoginStore();
+const { historyRoomList } = useHistoryRoomState();
+const { summaryRecord, summaryView } = useSummaryState();
+const activeTab = ref<'schedule' | 'historyRoom'>('schedule');
+const activeHistoryRoomID = ref('');
 
-const showRefreshReturn = computed(() => Boolean(props.resumeRoomId));
-const roomInput = ref(props.defaultRoomId || '');
+watch(() => loginUserInfo.value?.userID, (userID) => {
+  if (!userID) {
+    activeHistoryRoomID.value = '';
+  }
+});
+const displayUserName = computed(() =>
+  loginUserInfo.value?.nickname || loginUserInfo.value?.userID || '',
+);
+const displayAvatarUrl = computed(() => loginUserInfo.value?.avatarURL || '');
+
+const showRefreshReturn = computed(() => Boolean(props.resumeRoomID));
+const roomInput = ref(props.defaultRoomID || '');
 
 function dismissRefreshReturn() {
   roomInput.value = '';
@@ -208,6 +248,14 @@ onBeforeUnmount(() => {
 function openSchedule(meeting?: RoomInfo) {
   editingMeeting.value = meeting;
   scheduleOpen.value = true;
+}
+
+function openSummaryHistoryRoom() {
+  const recordId = summaryRecord.value?.id;
+  if (recordId) {
+    activeTab.value = 'historyRoom';
+    activeHistoryRoomID.value = recordId;
+  }
 }
 </script>
 
@@ -510,5 +558,40 @@ function openSchedule(meeting?: RoomInfo) {
 .refresh-return-btn:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.meeting-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 28px;
+  overflow: hidden;
+  background: var(--rk-bg-surface);
+  border-radius: var(--rk-radius-xl);
+}
+
+.meeting-panel-tabs {
+  margin-top: -12px;
+}
+
+.history-room-count {
+  flex: none;
+  font-size: var(--rk-fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--rk-text-secondary);
+  white-space: nowrap;
+}
+
+@media (width <= 900px) {
+  .meeting-panel {
+    min-height: 400px;
+  }
+}
+
+@media (width <= 520px) {
+  .meeting-panel {
+    padding: 20px;
+  }
 }
 </style>

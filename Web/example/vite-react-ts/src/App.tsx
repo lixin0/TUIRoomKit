@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { TUIMessageBox, t, useUIConfig } from '@tencentcloud/roomkit-web-react';
-import { LoginEvent, useLoginState } from 'tuikit-atomicx-react/room';
+import { LoginEvent, useLoginStore } from 'tuikit-atomicx-react/room';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { endSession } from './features/Login';
 import type { SessionEndReason } from './features/Login';
@@ -13,7 +13,7 @@ export const THEME_STORAGE_KEY = 'tuiRoom-theme';
 
 export function App(props: RouterViewProps) {
   const { uiConfig } = useUIConfig();
-  const { subscribeEvent, unsubscribeEvent } = useLoginState();
+  const { subscribeEvent, unsubscribeEvent } = useLoginStore();
   const navigate = useNavigate();
   const location = useLocation();
   const initialThemeRef = useRef(uiConfig.theme);

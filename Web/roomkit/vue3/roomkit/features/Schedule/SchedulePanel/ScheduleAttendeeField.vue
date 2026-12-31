@@ -45,9 +45,9 @@
           <template v-else>
             <div
               v-for="hit in attendeeHits"
-              :key="hit.userId"
+              :key="hit.userID"
               class="sch-attendee-hit"
-              @click="pickAttendee(hit.userId)"
+              @click="pickAttendee(hit.userID)"
             >
               <TUIAvatar
                 class="sch-attendee-hit-av"
@@ -61,7 +61,7 @@
               <div v-if="attendeeHits.length" class="sch-attendee-uid-sep" />
               <p v-else class="sch-attendee-uid-hint">
                 <IconInfo :size="12" />
-                <span>{{ t('UserPicker.UserIdNotInContacts', { id: typedUserId }) }}</span>
+                <span>{{ t('UserPicker.UserIDNotInContacts', { id: typedUserId }) }}</span>
               </p>
               <div
                 class="sch-attendee-hit sch-attendee-uid-action"
@@ -73,11 +73,11 @@
                 <span class="sch-attendee-uid-icon"><IconUserPlus :size="18" /></span>
                 <span class="sch-attendee-uid-text">
                   <span class="sch-attendee-uid-title">
-                    {{ t('UserPicker.UserIdAddTitle') }}<code>{{ typedUserId }}</code>
+                    {{ t('UserPicker.UserIDAddTitle') }}<code>{{ typedUserId }}</code>
                   </span>
-                  <span class="sch-attendee-uid-desc">{{ t('UserPicker.UserIdAddDesc') }}</span>
+                  <span class="sch-attendee-uid-desc">{{ t('UserPicker.UserIDAddDesc') }}</span>
                 </span>
-                <span class="sch-attendee-uid-btn"><IconPlus :size="10" />{{ t('UserPicker.UserIdAdd') }}</span>
+                <span class="sch-attendee-uid-btn"><IconPlus :size="10" />{{ t('UserPicker.UserIDAdd') }}</span>
               </div>
             </template>
           </template>
@@ -86,7 +86,7 @@
       <div v-if="scheduleAttendees.length" class="sch-attendee-chips">
         <span
           v-for="attendee in scheduleAttendees"
-          :key="attendee.userId"
+          :key="attendee.userID"
           class="sch-attendee-chip"
         >
           <TUIAvatar
@@ -100,8 +100,8 @@
             class="sch-attendee-chip-x"
             variant="ghost"
             size="sm"
-            :aria-label="t('Schedule.RemoveParticipant', { userId: attendee.displayName })"
-            @click="removeAttendee(attendee.userId)"
+            :aria-label="t('Schedule.RemoveParticipant', { userID: attendee.displayName })"
+            @click="removeAttendee(attendee.userID)"
           >
             <IconClose :size="10" />
           </TUIButton>

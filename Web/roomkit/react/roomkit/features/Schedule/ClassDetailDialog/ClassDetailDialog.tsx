@@ -13,7 +13,7 @@ interface CourseDetailDialogProps {
   link: string;
   attendees: PickedContact[];
   onUpdateOpen: (open: boolean) => void;
-  onJoin: (roomId: string) => void;
+  onJoin: (roomID: string) => void;
 }
 
 export default function CourseDetailDialog({ open, course, link, attendees, onUpdateOpen, onJoin }: CourseDetailDialogProps) {
@@ -32,7 +32,7 @@ export default function CourseDetailDialog({ open, course, link, attendees, onUp
   const isLive = course?.status === 'live';
   const copyRows = course
     ? [
-      { key: 'room', label: t('Preclass.RoomId'), value: course.roomId, copyLabel: t('Preclass.CopyRoomId') },
+      { key: 'room', label: t('Preclass.RoomID'), value: course.roomID, copyLabel: t('Preclass.CopyRoomID') },
       ...(link ? [{ key: 'link', label: t('Preclass.ShareLink'), value: link, copyLabel: t('Preclass.CopyLink') }] : []),
     ]
     : [];
@@ -77,7 +77,7 @@ export default function CourseDetailDialog({ open, course, link, attendees, onUp
             </div>
             <div className="preclass-detail-foot">
               <TUIButton onClick={() => copy('invite', inviteText(course, link))}>{t(copied === 'invite' ? 'Preclass.Copied' : 'Preclass.CopyInvite')}</TUIButton>
-              <TUIButton variant="primary" onClick={() => onJoin(course.roomId)}>{t('Preclass.EnterClass')}</TUIButton>
+              <TUIButton variant="primary" onClick={() => onJoin(course.roomID)}>{t('Preclass.EnterClass')}</TUIButton>
             </div>
           </div>
           {!hasNoAttendees && (
@@ -104,7 +104,7 @@ export default function CourseDetailDialog({ open, course, link, attendees, onUp
                 />
                 <div className="preclass-detail-member-list">
                   {filteredAttendees.map(user => (
-                    <div key={user.userId} className="preclass-detail-member" title={user.userName}>
+                    <div key={user.userID} className="preclass-detail-member" title={user.userName}>
                       <TUIAvatar size={28} alt={user.userName} />
                       <span>{user.userName}</span>
                     </div>

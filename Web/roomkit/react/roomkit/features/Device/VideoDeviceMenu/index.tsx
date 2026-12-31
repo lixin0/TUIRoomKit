@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import {
   MirrorType,
   VideoQuality,
-  useDeviceState,
+  useDeviceStore,
 } from 'tuikit-atomicx-react/room';
 import { IconCheck, TUISwitch, TUIToast } from '../../../base';
 import { useI18n } from '../../../i18n';
@@ -37,7 +37,7 @@ export function VideoDeviceMenu(props: VideoDeviceMenuProps) {
     setCurrentCamera,
     switchMirror,
     updateVideoQuality,
-  } = useDeviceState();
+  } = useDeviceStore();
 
   const mirrorEnabled = localMirrorType !== MirrorType.Disable;
 

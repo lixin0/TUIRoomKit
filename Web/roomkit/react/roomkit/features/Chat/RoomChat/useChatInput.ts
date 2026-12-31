@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent, MutableRefObject } from 'react';
-import { useChatContext } from 'tuikit-atomicx-react/chat';
-import type { SendMessagePayload } from 'tuikit-atomicx-react/chat';
+import type { SendMessagePayload } from 'tuikit-atomicx-react/room';
+import { useChatContext } from '../useChatChannel';
 import { TUIToast } from '../../../base';
 import { t } from '../../../base/i18n';
 import { emojiChars } from './emoji';

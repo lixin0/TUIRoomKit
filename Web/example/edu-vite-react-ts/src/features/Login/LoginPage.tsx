@@ -53,7 +53,7 @@ export function LoginPage({ lead, children }: LoginPageProps) {
             {t('Login.Title')}
           </h1>
           <p className="login-page-lead">
-            {lead || t('Login.LeadUserId')}
+            {lead || t('Login.LeadUserID')}
           </p>
           <div className="login-page-body">
             {children}

@@ -1,20 +1,22 @@
 import { useMemo } from 'react';
-import type { MessageInfo } from 'tuikit-atomicx-react/chat';
+import type { MessageInfo } from 'tuikit-atomicx-react/room';
 import {
-  MessageActionStoreRaw,
   MessageStatus,
   MessageType,
-} from 'tuikit-atomicx-react/chat';
+  useMessageActionStore,
+} from 'tuikit-atomicx-react/room';
 import { TUIToast } from '../../../base';
 import { t, useI18n } from '../../../base/i18n';
 import { copyTextToClipboard } from '../../../utils/clipboard';
 import { emojiUrlMap } from './emoji';
 
+export type MessageActionContext = ReturnType<typeof useMessageActionStore>;
+
 export interface MessageAction {
   key: string;
   label: string;
   danger?: boolean;
-  onClick?: (message: MessageInfo) => void | Promise<void>;
+  onClick?: (message: MessageInfo, actionState?: MessageActionContext) => void | Promise<void>;
   visible?: boolean | ((message: MessageInfo) => boolean);
 }
 
@@ -26,39 +28,35 @@ function toPlainText(message: MessageInfo): string {
   return text.replace(/\[TUIEmoji_\w+\]/g, match => (emojiUrlMap[match] ? '' : match)).trim() || text;
 }
 
-// The React `useMessageActionStore(message)` is a hook and cannot run inside a click
-// handler, so the handlers drive the imperative core store with the same create/destroy lifecycle.
-const handlers: Record<string, (message: MessageInfo) => void | Promise<void>> = {
+// React hooks cannot run inside a click handler, so each message row calls
+// `useMessageActionStore(message)` and passes the bound actions here.
+const handlers: Record<string, (message: MessageInfo, actionState?: MessageActionContext) => void | Promise<void>> = {
   copy: (message) => {
     copyTextToClipboard(toPlainText(message))
       .then(() => TUIToast.success(t('RoomChat.copy_success')))
       .catch(() => TUIToast.error(t('RoomChat.copy_failed')));
   },
-  recall: (message) => {
-    const actionStore = MessageActionStoreRaw.create(message);
-    return actionStore.revoke()
-      .then(() => {
-        TUIToast.success(t('RoomChat.recall_success'));
-      })
+  recall: (_message, actionState) => {
+    if (!actionState) {
+      return Promise.reject(new Error('Message action state unavailable'));
+    }
+    return actionState.revoke()
       .catch((err: { code?: number }) => {
         TUIToast.error(
           err.code === 20016 ? t('RoomChat.recall_time_limit') : t('RoomChat.recall_failed'),
         );
         throw err;
-      })
-      .finally(() => actionStore.destroy());
+      });
   },
-  delete: (message) => {
-    const actionStore = MessageActionStoreRaw.create(message);
-    return actionStore.delete()
-      .then(() => {
-        TUIToast.success(t('RoomChat.delete_success'));
-      })
-      .catch(() => {
+  delete: (_message, actionState) => {
+    if (!actionState) {
+      return Promise.reject(new Error('Message action state unavailable'));
+    }
+    return actionState.delete()
+      .catch((err: unknown) => {
         TUIToast.error(t('RoomChat.delete_failed'));
-        throw new Error('delete failed');
-      })
-      .finally(() => actionStore.destroy());
+        throw err;
+      });
   },
 };
 

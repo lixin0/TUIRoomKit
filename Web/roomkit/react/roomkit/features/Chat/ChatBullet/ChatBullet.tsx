@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ElementRef, FormEvent, MouseEvent } from 'react';
-import type { MessageInfo } from 'tuikit-atomicx-react/chat';
-import { MessageStatus, MessageType, useChatContext } from 'tuikit-atomicx-react/chat';
-import { RoomParticipantRole, useRoomParticipantState, useRoomState } from 'tuikit-atomicx-react/room';
+import type { MessageInfo } from 'tuikit-atomicx-react/room';
+import { MessageStatus, MessageType } from 'tuikit-atomicx-react/room';
+import { ParticipantRole, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import { IconAISpark, IconChat, IconCollapse, IconSend, TUIList, TUIToast } from '../../../base';
 import { t, useI18n } from '../../../base/i18n';
 import { EDU_TROPHY_EVENT_ID, isProtocolMessage, findNoticeCopy, shouldHideMemberNotice, useSilenceAll } from '../customMessage';
 import { getSendErrorMessage } from '../getSendErrorMessage';
-import { useChatChannel } from '../useChatChannel';
+import { useChatChannel, useChatContext } from '../useChatChannel';
 import { useSenderProfile } from '../useSenderInfo';
 import './ChatBullet.scss';
 
@@ -47,8 +47,8 @@ export function ChatBullet(props: ChatBulletProps) {
 
   useI18n();
   const { messageList, sendMessage } = useChatContext(channel);
-  const { currentRoom } = useRoomState();
-  const { localParticipant } = useRoomParticipantState();
+  const { currentRoom } = useRoomStore();
+  const { localParticipant } = useRoomParticipantStore();
   const resolveProfile = useSenderProfile();
   const [draft, setDraft] = useState('');
   const listRef = useRef<ElementRef<typeof TUIList> | null>(null);
@@ -59,8 +59,8 @@ export function ChatBullet(props: ChatBulletProps) {
   const unreadCount = useChatChannel({ channel, isActive: !collapsed });
   const newLineCount = useChatChannel({ channel, isActive: stickToBottom });
 
-  const isHostOrAdmin = localParticipant?.role === RoomParticipantRole.Owner
-    || localParticipant?.role === RoomParticipantRole.Admin;
+  const isHostOrAdmin = localParticipant?.role === ParticipantRole.Owner
+    || localParticipant?.role === ParticipantRole.Admin;
   const { silenceAll } = useSilenceAll();
   // Either source closes the composer. The classroom switch only publishes the
   // timeline event: the engine flag would silence the sender's account too
@@ -75,7 +75,7 @@ export function ChatBullet(props: ChatBulletProps) {
   }
   const foldMode = collapsible && (inputDisabled || draft.trim().length === 0);
 
-  const ownerId = currentRoom?.roomOwner?.userId ?? '';
+  const ownerId = currentRoom?.roomOwner?.userID ?? '';
   const lines: BarrageLine[] = (messageList ?? []).flatMap((message): BarrageLine[] => {
     if (message.messageType === MessageType.Tips) {
       return [];

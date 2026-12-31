@@ -112,7 +112,7 @@
             <button
               type="button"
               class="pre-return-btn is-primary"
-              @click="emit('join', props.resumeRoomId!)"
+              @click="emit('join', props.resumeRoomID!)"
             >
               {{ t('RefreshReturn.Confirm') }}
             </button>
@@ -169,9 +169,9 @@
           class="pre-join-input"
           inputmode="numeric"
           size="lg"
-          :maxlength="6"
-          :placeholder="t('Preconference.RoomIdPlaceholder')"
-          :aria-label="t('Preconference.RoomIdLabel')"
+          :maxlength="9"
+          :placeholder="t('Preconference.RoomIDPlaceholder')"
+          :aria-label="t('Preconference.RoomIDLabel')"
           @enter="submitJoin"
         >
           <template #prefix>
@@ -189,7 +189,15 @@
 
       <section class="recent">
         <div class="recent-label">
-          {{ t('Preconference.RecentMeetings') }}
+          <span>{{ t('Preconference.RecentMeetings') }}</span>
+          <button
+            type="button"
+            class="recent-history-room-btn"
+            @click="openHistoryRoom"
+          >
+            <span>{{ t('HistoryRoom.Title') }}</span>
+            <IconChevron class="recent-history-room-chevron" :size="14" />
+          </button>
         </div>
         <ScheduledListMobile @join="emit('join', $event)" @detail="openDetail" />
       </section>
@@ -198,7 +206,7 @@
     <Transition name="pre-detail">
       <div v-if="detailOpen" class="pre-detail">
         <MeetingDetailMobile
-          :room-id="detailRoomId"
+          :roomID="detailRoomID"
           @back="detailOpen = false"
           @join="emit('join', $event)"
           @cancelled="detailOpen = false"
@@ -206,12 +214,14 @@
       </div>
     </Transition>
 
+    <HistoryRoomDetailMobile ref="historyRoomDetailRef" v-model:open="historyRoomOpen" />
+
     <TUIPopup v-model:open="profileOpen" height="auto">
       <div class="profile-sheet-body">
         <ProfileUserId
-          v-if="loginUserInfo?.userId"
+          v-if="loginUserInfo?.userID"
           class="profile-sheet-uid"
-          :user-id="loginUserInfo.userId"
+          :userID="loginUserInfo.userID"
           size="lg"
         />
         <button type="button" class="profile-sheet-logout" @click="logout">
@@ -219,16 +229,17 @@
         </button>
       </div>
     </TUIPopup>
+    <SummaryNotice v-if="summaryRecord && summaryView === 'notice'" @view="openSummaryHistoryRoom" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import TUIRoomEngine from '@tencentcloud/tuiroom-engine-js';
-import { DeviceError, DeviceType, MirrorType, useDeviceState, useLoginState } from 'tuikit-atomicx-vue3/room';
+import { DeviceError, DeviceType, MirrorType, useDeviceStore, useLoginStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconCam,
   IconCamOff,
+  IconChevron,
   IconFlipCamera,
   IconHash,
   IconLogin,
@@ -243,31 +254,36 @@ import {
   t,
 } from '../../../../base';
 import MicLevelIcon from '../../../../features/Device/MicButton/MicLevelIcon.vue';
+import HistoryRoomDetailMobile from '../../../../features/HistoryRoom/HistoryRoomDetail/HistoryRoomDetailMobile.vue';
 import MeetingDetailMobile from '../../../../features/Schedule/ScheduledListMobile/MeetingDetailMobile.vue';
 import ProfileUserId from './ProfileUserId.vue';
 import ScheduledListMobile from '../../../../features/Schedule/ScheduledListMobile/ScheduledListMobile.vue';
+import SummaryNotice from '../../../../features/Summary/Summary/SummaryNotice.vue';
 import { useDeviceFault } from '../../../../features/Device/useDeviceFault';
+import { useSummaryState } from '../../../../features/Summary/useSummaryState';
 
+const isCameraTestLoading = ref(false);
 const props = defineProps<{
-  defaultRoomId?: string;
-  resumeRoomId?: string;
+  defaultRoomID?: string;
+  resumeRoomID?: string;
 }>();
 
 const emit = defineEmits<{
   create: [];
-  join: [roomId: string, password?: string];
+  join: [roomID: string, password?: string];
   logout: [];
   resumeDismiss: [];
 }>();
 
-const { loginUserInfo } = useLoginState();
+const { loginUserInfo } = useLoginStore();
+const { summaryRecord, summaryView } = useSummaryState();
 const displayUserName = computed(() =>
-  loginUserInfo.value?.userName || loginUserInfo.value?.userId || '',
+  loginUserInfo.value?.nickname || loginUserInfo.value?.userID || '',
 );
-const displayAvatarUrl = computed(() => loginUserInfo.value?.avatarUrl || '');
-const showRefreshReturn = computed(() => Boolean(props.resumeRoomId));
-const roomInput = ref(props.defaultRoomId || '');
-const joinOpen = ref(Boolean(props.defaultRoomId));
+const displayAvatarUrl = computed(() => loginUserInfo.value?.avatarURL || '');
+const showRefreshReturn = computed(() => Boolean(props.resumeRoomID));
+const roomInput = ref(props.defaultRoomID || '');
+const joinOpen = ref(Boolean(props.defaultRoomID));
 
 function dismissRefreshReturn() {
   roomInput.value = '';
@@ -277,7 +293,6 @@ function dismissRefreshReturn() {
 const {
   isMicrophoneTesting,
   isCameraTesting,
-  isCameraTestLoading,
   isFrontCamera,
   localMirrorType,
   microphoneLastError,
@@ -290,7 +305,7 @@ const {
   stopCameraTest,
   switchCamera,
   switchMirror,
-} = useDeviceState();
+} = useDeviceStore();
 const { handleDeviceError, clearDeviceFault, microphoneFault, cameraFault } = useDeviceFault();
 const hasMicrophoneError = computed(() =>
   microphoneLastError.value !== DeviceError.NoError || !!microphoneFault.value,
@@ -306,7 +321,9 @@ const MIC_TEST_INTERVAL = 200;
 const previewRef = ref<HTMLDivElement | null>(null);
 const profileOpen = ref(false);
 const detailOpen = ref(false);
-const detailRoomId = ref('');
+const detailRoomID = ref('');
+const historyRoomOpen = ref(false);
+const historyRoomDetailRef = ref<InstanceType<typeof HistoryRoomDetailMobile>>();
 const joinExpandRef = ref<HTMLElement>();
 const JOIN_FOCUS_DELAY_MS = 320;
 let joinFocusTimer: ReturnType<typeof setTimeout> | undefined;
@@ -334,7 +351,8 @@ async function startCameraPreview() {
       cameraStarting.value = false;
       return;
     }
-    await startCameraTest({ view: previewRef.value });
+    isCameraTestLoading.value = true;
+    try { await startCameraTest({ view: previewRef.value }); } finally { isCameraTestLoading.value = false; }
     clearDeviceFault(DeviceType.Camera);
   } catch (error) {
     cameraStarting.value = false;
@@ -363,7 +381,7 @@ async function toggleCamera() {
 }
 
 async function flipCamera() {
-  await switchCamera({ isFrontCamera: !isFrontCamera.value });
+  await switchCamera(!isFrontCamera.value ? 'camera_front' : 'camera_back');
   if (isFrontCamera.value) {
     await switchMirror({ mirror: frontCameraMirror });
     return;
@@ -385,19 +403,33 @@ function toggleJoin() {
 function submitJoin() {
   const id = String(roomInput.value ?? '').trim();
   if (!id) {
-    TUIToast.info(t('Preconference.EmptyRoomId'));
+    TUIToast.info(t('Preconference.EmptyRoomID'));
     return;
   }
   if (!/^\d+$/.test(id)) {
-    TUIToast.info(t('Preconference.InvalidRoomId'));
+    TUIToast.info(t('Preconference.InvalidRoomID'));
     return;
   }
   emit('join', id);
 }
 
 function openDetail(id: string) {
-  detailRoomId.value = id;
+  historyRoomDetailRef.value?.close();
+  detailRoomID.value = id;
   detailOpen.value = true;
+}
+
+function openHistoryRoom() {
+  detailOpen.value = false;
+  historyRoomOpen.value = true;
+}
+
+function openSummaryHistoryRoom() {
+  const recordId = summaryRecord.value?.id;
+  if (recordId) {
+    detailOpen.value = false;
+    historyRoomDetailRef.value?.openDetail(recordId);
+  }
 }
 
 async function logout() {
@@ -410,12 +442,13 @@ async function logout() {
     closable: false,
   });
   if (confirmed) {
+    historyRoomDetailRef.value?.close();
     emit('logout');
   }
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
+  if (event.key === 'Escape' && !historyRoomOpen.value && !historyRoomDetailRef.value?.isActive) {
     profileOpen.value = false;
     detailOpen.value = false;
   }
@@ -425,10 +458,8 @@ onMounted(() => {
   document.addEventListener('keydown', onKeydown);
   getMicrophoneList().catch(() => {});
   getCameraList().catch(() => {});
-  TUIRoomEngine.once('ready', () => {
-    startCameraPreview().catch(() => {});
-    startMicrophonePreview().catch(() => {});
-  });
+  startCameraPreview().catch(() => {});
+  startMicrophonePreview().catch(() => {});
 });
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown);
@@ -555,7 +586,7 @@ input:focus-visible {
 .pre-preview-video :deep(video) {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: cover !important;
 }
 
 .pre-flip-camera {
@@ -910,12 +941,37 @@ input:focus-visible {
 }
 
 .recent-label {
+  display: flex;
   flex: none;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
   margin-bottom: 4px;
   font-size: var(--rk-fs-md);
   font-weight: 600;
   color: var(--rk-text-tertiary);
   letter-spacing: 0.02em;
+}
+
+.recent-history-room-btn {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  align-items: center;
+  padding: 2px 0 2px 8px;
+  font-size: var(--rk-fs-sm);
+  font-weight: 500;
+  color: var(--rk-text-secondary);
+  background: none;
+  border: 0;
+
+  &:active {
+    color: var(--rk-brand);
+  }
+}
+
+.recent-history-room-chevron {
+  transform: rotate(-90deg);
 }
 
 .pre-detail {

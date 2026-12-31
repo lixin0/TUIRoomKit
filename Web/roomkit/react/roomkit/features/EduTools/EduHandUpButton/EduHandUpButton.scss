@@ -1,0 +1,22 @@
+@use '../../../base/theme/mixins';
+@use '../mixin' as edu-mixins;
+
+.edu-handup-dock {
+  position: relative;
+}
+
+.edu-handup-trigger {
+  @include mixins.edu-float-fab;
+  @include edu-mixins.edu-handup-countdown(10px, 1px);
+
+  &.is-handup,
+  &.is-handup:hover {
+    color: var(--rk-on-accent);
+    background: var(--rk-brand);
+    border-color: var(--rk-brand);
+  }
+}
+
+.edu-handup-badge {
+  @include mixins.edu-float-badge(var(--rk-brand));
+}

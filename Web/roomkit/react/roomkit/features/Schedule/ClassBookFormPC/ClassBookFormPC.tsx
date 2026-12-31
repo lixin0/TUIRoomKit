@@ -1,4 +1,4 @@
-import type { ContactListProvider } from '../../../core';
+import type { RoomKitContactListProvider } from '../../../core';
 import { useEffect, useRef, useState } from 'react';
 import { IconCalendar, TUIButton, TUICheckbox, TUIDatePicker, TUIInput, TUIOption, TUISelect, TUIToast, useI18n } from '../../../base';
 import type { PickedContact } from '../../Participants/contactData';
@@ -13,7 +13,7 @@ import './ClassBookFormPC.scss';
 
 const CLOCKS = clockOptions();
 interface BookFormProps {
-  contactList?: ContactListProvider;
+  contactList?: RoomKitContactListProvider;
   course?: ClassCourse;
   attendees?: PickedContact[];
   defaultTitle: string;
@@ -51,7 +51,7 @@ export default function BookForm({ contactList, course, attendees, defaultTitle,
       return;
     }
     if (maxMembers !== undefined && members.length > maxMembers) {
-      TUIToast.warning(t(mode === 'small' ? 'Preclass.SmallMember' : 'Preclass.OneMember'));
+      TUIToast.warning(t('Preclass.OneMember'));
       return;
     }
     setClassMode(mode);

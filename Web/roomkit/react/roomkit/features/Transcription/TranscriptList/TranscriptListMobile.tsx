@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useASRState } from '../useASRState';
 import TranscriptLog from './TranscriptLog';
 import TranscriptToolbar from './TranscriptToolbar';
@@ -11,27 +12,26 @@ export interface TranscriptListMobileProps {
 
 export function TranscriptListMobile(props: TranscriptListMobileProps) {
   const { className, onOpenSettings } = props;
-  const { targetLanguage, asrOn, captionDisplayMode } = useASRState();
+  const { captionDisplayMode, ensureASRStarted } = useASRState();
   const {
     keyword,
     setKeyword,
-    isSearchOpen,
     listRef,
-    toggleSearch,
-    closeSearch,
+    clearSearch,
     copyLog,
   } = useTranscriptToolbar();
+
+  useEffect(() => {
+    ensureASRStarted();
+  }, [ensureASRStarted]);
 
   return (
     <div className={['transcript-mobile', className].filter(Boolean).join(' ')}>
       <TranscriptToolbar
         mobile
-        asrOn={asrOn}
         keyword={keyword}
-        searchOpen={isSearchOpen}
         onKeywordChange={setKeyword}
-        onToggleSearch={toggleSearch}
-        onCloseSearch={closeSearch}
+        onClearSearch={clearSearch}
         onCopy={() => {
           void copyLog();
         }}
@@ -40,7 +40,6 @@ export function TranscriptListMobile(props: TranscriptListMobileProps) {
       />
       <TranscriptLog
         ref={listRef}
-        targetLanguage={targetLanguage}
         captionMode={captionDisplayMode}
         keyword={keyword}
         mobile

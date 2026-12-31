@@ -1,4 +1,4 @@
-import { useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
+import { useLoginStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import { IconChat, TUIBadge } from '../../../base';
 import { useI18n } from '../../../base/i18n';
 import ToolbarButtonMobile from '../../../layouts/ToolbarButtonMobile/ToolbarButtonMobile';
@@ -19,11 +19,11 @@ export function ChatButtonMobile(props: ChatButtonMobileProps) {
   } = props;
 
   const { t } = useI18n();
-  const { currentRoom } = useRoomState();
-  const { loginUserInfo } = useLoginState();
+  const { currentRoom } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
   const isChatActive = isChatActiveProp ?? active;
-  const channel = currentRoom?.roomId && loginUserInfo?.userId
-    ? currentRoom.roomId
+  const channel = currentRoom?.roomID && loginUserInfo?.userID
+    ? currentRoom.roomID
     : '';
   const unreadCount = useChatChannel({ channel, isActive: isChatActive });
 

@@ -94,10 +94,10 @@
 }
 
 /* EDU class toasts: compact text-only capsules — no icon, fs-sm text, 10px radius.
- * PC stacks them under the topbar. H5 keeps the shared centered placement. */
+ * Both PC and H5 center toasts in the middle of the page. */
 .rk-root.rk-scene-education:not(.is-h5) .rk-overlay-toast {
-  /* The base PC rule top-aligns; the edu topbar is 44px tall. */
-  padding-top: 44px;
+  align-items: center;
+  padding-top: 0;
 }
 
 .rk-root.rk-scene-education:not(.is-h5) .rk-toast-viewport {

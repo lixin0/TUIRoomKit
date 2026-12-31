@@ -12,7 +12,7 @@ import PreConferenceViewPC from './preConference/PreConferenceView/PreConference
 export const ConferenceView = getPlatform() === 'pc' ? ConferenceViewPC : ConferenceViewMobile;
 
 /**
- * The conference lobby. Props: `defaultRoomId` (prefills the join input), `resumeRoomId` (shows the
- * return-to-meeting prompt); events: `create`, `join(roomId, password?)`, `logout`, `resumeDismiss`.
+ * The conference lobby. Props: `defaultRoomID` (prefills the join input), `resumeRoomID` (shows the
+ * return-to-meeting prompt); events: `create`, `join(roomID, password?)`, `logout`, `resumeDismiss`.
  */
 export const PreConferenceView = getPlatform() === 'pc' ? PreConferenceViewPC : PreConferenceViewMobile;

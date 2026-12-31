@@ -3,7 +3,7 @@ import type { ClassMode } from './classMode';
 export type ClassRole = 'teacher' | 'assistant' | 'student';
 
 export interface ClassCourse {
-  roomId: string;
+  roomID: string;
   title: string;
   /** Seconds. */
   start: number;

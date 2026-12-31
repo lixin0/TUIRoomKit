@@ -1,0 +1,11 @@
+@mixin history-room-status-tag($bg: var(--rk-bg-hover)) {
+  flex: none;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--rk-text-secondary);
+  white-space: nowrap;
+  background: $bg;
+  border-radius: 6px;
+}

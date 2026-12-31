@@ -2,7 +2,7 @@ import { useRoomKitState } from '../../../core/useRoomKitState';
 import { resolveShareLink } from '../../../features/RoomInfo/CurrentRoomInfoPC/useRoomInfo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { useLoginState } from 'tuikit-atomicx-react/room';
+import { useLoginStore } from 'tuikit-atomicx-react/room';
 import {
   IconCheck,
   IconChevronRightMobile,
@@ -58,7 +58,7 @@ const mark = (name: string) => name.trim().slice(0, 1);
 export default function PreClassViewMobile({
   className,
   role,
-  resumeRoomId,
+  resumeRoomID,
   onJoin,
   onLogout,
   onRoleChange,
@@ -66,10 +66,10 @@ export default function PreClassViewMobile({
 }: PreClassViewProps) {
   const { t } = useI18n();
   const config = useRoomKitState();
-  const shareLinkOf = (roomId: string) => resolveShareLink(roomId, config.shareLink);
-  const { loginUserInfo } = useLoginState();
-  const userName = loginUserInfo?.userName || loginUserInfo?.userId || '';
-  const avatarUrl = loginUserInfo?.avatarUrl || '';
+  const shareLinkOf = (roomID: string) => resolveShareLink(roomID, config.shareLink);
+  const { loginUserInfo } = useLoginStore();
+  const userName = loginUserInfo?.nickname || loginUserInfo?.userID || '';
+  const avatarUrl = loginUserInfo?.avatarURL || '';
 
   const roleOptions = useMemo(
     () => [
@@ -81,13 +81,13 @@ export default function PreClassViewMobile({
   const { courses, isLoaded, fetchAttendees } = useClassSchedule();
   const { copied, copy, reset } = useCopyFeedback();
 
-  function enterClass(roomId: string) {
-    onJoin(roomId);
+  function enterClass(roomID: string) {
+    onJoin(roomID);
   }
 
   const [screen, setScreen] = useState<Screen>('home');
   const [selectedCourse, setSelectedCourse] = useState<ClassCourse>();
-  const selected = courses.find(course => course.roomId === selectedCourse?.roomId) ?? selectedCourse;
+  const selected = courses.find(course => course.roomID === selectedCourse?.roomID) ?? selectedCourse;
   const [attendeeCache, setAttendeeCache] = useState<Record<string, PickedContact[]>>({});
   const [isAccountOpen, setAccountOpen] = useState(false);
   const [isAccountDragging, setAccountDragging] = useState(false);
@@ -145,9 +145,9 @@ export default function PreClassViewMobile({
     selectDay(new Date());
   }
 
-  const attendees = selected ? attendeeCache[selected.roomId] : undefined;
+  const attendees = selected ? attendeeCache[selected.roomID] : undefined;
   const faceAttendees = (attendees ?? []).slice(0, 3);
-  const shareLink = selected ? shareLinkOf(selected.roomId) : '';
+  const shareLink = selected ? shareLinkOf(selected.roomID) : '';
   const startLabel = selected
     ? `${formatDayLabel(new Date(selected.start * 1000))} ${formatClock(selected.start)}`
     : '';
@@ -164,13 +164,13 @@ export default function PreClassViewMobile({
 
   useEffect(() => () => accountDragCleanup.current?.(), []);
 
-  async function loadAttendees(roomId: string) {
-    if (!roomId || attendeeCache[roomId]) {
+  async function loadAttendees(roomID: string) {
+    if (!roomID || attendeeCache[roomID]) {
       return;
     }
     try {
-      const list = await fetchAttendees(roomId);
-      setAttendeeCache(current => ({ ...current, [roomId]: list }));
+      const list = await fetchAttendees(roomID);
+      setAttendeeCache(current => ({ ...current, [roomID]: list }));
     } catch (error) {
       console.error('[PreclassMobile] Failed to load class members:', error);
     }
@@ -179,7 +179,7 @@ export default function PreClassViewMobile({
   function openDetail(course: ClassCourse) {
     setSelectedCourse(course);
     setAccountOpen(false);
-    loadAttendees(course.roomId).catch(() => {});
+    loadAttendees(course.roomID).catch(() => {});
     setScreen('detail');
   }
 
@@ -293,12 +293,12 @@ export default function PreClassViewMobile({
             </button>
           </header>
 
-          {resumeRoomId && (
+          {resumeRoomID && (
             <ResumeBanner
-              roomId={resumeRoomId}
-              course={courses.find(course => course.roomId === resumeRoomId)}
+              roomID={resumeRoomID}
+              course={courses.find(course => course.roomID === resumeRoomID)}
               compact={isLandscape}
-              onBack={() => enterClass(resumeRoomId)}
+              onBack={() => enterClass(resumeRoomID)}
               onDismiss={() => onResumeDismiss?.()}
             />
           )}
@@ -362,9 +362,9 @@ export default function PreClassViewMobile({
                   <div className="preclass-mobile-cards">
                     {dayCourses.map(course => (
                       <CourseCard
-                        key={course.roomId}
+                        key={course.roomID}
                         course={course}
-                        link={shareLinkOf(course.roomId)}
+                        link={shareLinkOf(course.roomID)}
                         canManage={false}
                         onJoin={enterClass}
                         onOpen={openDetail}
@@ -436,7 +436,7 @@ export default function PreClassViewMobile({
                     <b>
                       <span className="preclass-mobile-faces">
                         {faceAttendees.map(user => (
-                          <i key={user.userId}>{mark(user.userName)}</i>
+                          <i key={user.userID}>{mark(user.userName)}</i>
                         ))}
                       </span>
                       <span>
@@ -448,15 +448,15 @@ export default function PreClassViewMobile({
                 </div>
                 <div className="preclass-mobile-block">
                   <div className="preclass-mobile-line">
-                    <span>{t('Preclass.RoomId')}</span>
+                    <span>{t('Preclass.RoomID')}</span>
                     <b>
-                      <span>{selected.roomId}</span>
+                      <span>{selected.roomID}</span>
                       <button
                         className={`preclass-mobile-copy${copied === 'room' ? ' is-copied' : ''}`}
                         type="button"
-                        aria-label={t('Preclass.CopyRoomId')}
+                        aria-label={t('Preclass.CopyRoomID')}
                         onClick={() => {
-                          copy('room', selected.roomId).catch(() => {});
+                          copy('room', selected.roomID).catch(() => {});
                         }}
                       >
                         {copied === 'room' ? <IconCheck size={14} /> : <IconCopy size={14} />}
@@ -493,7 +493,7 @@ export default function PreClassViewMobile({
                 >
                   {t('Preclass.CopyInvite')}
                 </button>
-                <button className="preclass-mobile-go" type="button" onClick={() => enterClass(selected.roomId)}>
+                <button className="preclass-mobile-go" type="button" onClick={() => enterClass(selected.roomID)}>
                   {t('Preclass.EnterClass')}
                 </button>
               </footer>
@@ -517,7 +517,7 @@ export default function PreClassViewMobile({
                     <p className="preclass-mobile-member-empty">{t('Schedule.NoScheduledMembers')}</p>
                   )}
                   {attendees?.map(user => (
-                    <div key={user.userId} className="preclass-mobile-member">
+                    <div key={user.userID} className="preclass-mobile-member">
                       <i>{mark(user.userName)}</i>
                       <span>{user.userName}</span>
                     </div>
@@ -553,8 +553,8 @@ export default function PreClassViewMobile({
                 <TUIAvatar size={44} src={avatarUrl} alt={userName || t('Preconference.AvatarFallback')} />
                 <div className="preclass-mobile-account-name">{userName}</div>
               </div>
-              {loginUserInfo?.userId && (
-                <ProfileUserId className="preclass-mobile-account-uid" userId={loginUserInfo.userId} size="lg" />
+              {loginUserInfo?.userID && (
+                <ProfileUserId className="preclass-mobile-account-uid" userID={loginUserInfo.userID} size="lg" />
               )}
               <button className="preclass-mobile-logout" type="button" onClick={askLogout}>
                 <IconLogout size={18} />

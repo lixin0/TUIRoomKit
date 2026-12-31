@@ -3,10 +3,9 @@ import {
   DeviceType,
   RoomParticipantEvent,
   RoomType,
-  roomParticipantClient,
-  useLoginState,
-  useRoomParticipantState,
-  useRoomState,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import type { DeviceRequestInfo, RoomUser } from 'tuikit-atomicx-react/room';
 import { TUIMessageBox, TUIToast } from '../../../../base';
@@ -17,14 +16,14 @@ import { useRoomExit } from './useRoomExit';
 
 /**
  * Show the same remote-side room tips as the legacy Vue RoomKit hook.
- * Wait for a roomId before subscribing to participant events so RoomKit
+ * Wait for a roomID before subscribing to participant events so RoomKit
  * entry does not act on participant state too early.
  */
 export function useRoomTips(options: { onLeave: () => void }) {
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
   const { leaveRoom } = useRoomExit();
 
-  // Outside the roomId gate on purpose: recording events come from room state rather
+  // Outside the roomID gate on purpose: recording events come from room state rather
   // than participant state, and someone joining a room that already records is told
   // through an event the SDK replays before the room record lands.
   // Same wrap as vue-next: leaving the room happens here, consumers only observe.
@@ -35,53 +34,52 @@ export function useRoomTips(options: { onLeave: () => void }) {
     },
   });
 
-  const roomId = currentRoom?.roomId;
-  const { localParticipant } = useRoomParticipantState();
-  const { loginUserInfo } = useLoginState();
+  const roomID = currentRoom?.roomID;
+  const {
+    localParticipant,
+    disableUserMessage,
+    acceptOpenDeviceInvitation,
+    declineOpenDeviceInvitation,
+    subscribeEvent,
+    unsubscribeEvent,
+  } = useRoomParticipantStore();
+  const { loginUserInfo } = useLoginStore();
 
   // Event handlers outlive the render that bound them; they read the latest state here.
   const latestRef = useRef({ currentRoom, localParticipant, loginUserInfo });
   latestRef.current = { currentRoom, localParticipant, loginUserInfo };
 
   useEffect(() => {
-    if (!roomId) {
+    if (!roomID) {
       return undefined;
     }
 
-    const {
-      disableUserMessage,
-      approveOpenDeviceRequest,
-      rejectOpenDeviceRequest,
-      subscribeEvent,
-      unsubscribeEvent,
-    } = roomParticipantClient;
-
     async function onOwnerChanged({ newOwner }: { newOwner: RoomUser }) {
-      if (newOwner.userId === latestRef.current.localParticipant?.userId) {
+      if (newOwner.userID === latestRef.current.localParticipant?.userID) {
         TUIToast.info(t('RoomNotifications.BecomeOwner'));
       }
       if (latestRef.current.localParticipant?.isMessageDisabled) {
         await disableUserMessage({
-          userId: newOwner.userId,
+          userID: newOwner.userID,
           disable: false,
         });
       }
     }
 
     function onAdminSet({ userInfo }: { userInfo: RoomUser }) {
-      if (userInfo.userId === latestRef.current.localParticipant?.userId) {
+      if (userInfo.userID === latestRef.current.localParticipant?.userID) {
         TUIToast.info(t('RoomNotifications.BecomeAdmin'));
       }
     }
 
     function onAdminRevoked({ userInfo }: { userInfo: RoomUser }) {
-      if (userInfo.userId === latestRef.current.localParticipant?.userId) {
+      if (userInfo.userID === latestRef.current.localParticipant?.userID) {
         TUIToast.info(t('RoomNotifications.AdminRevoked'));
       }
     }
 
     function onParticipantDeviceClosed({ device, operator }: { device: DeviceType; operator: RoomUser }) {
-      const operatorName = operator.userName || operator.userId;
+      const operatorName = operator.userName || operator.userID;
       if (device === DeviceType.Microphone) {
         TUIToast.warning(t('RoomNotifications.MicrophoneClosed', { operatorName }));
       }
@@ -93,7 +91,7 @@ export function useRoomTips(options: { onLeave: () => void }) {
       }
     }
 
-    function onParticipantMessageMuted({ muted }: { muted: boolean; operator: RoomUser }) {
+    function onParticipantMessageMuted({ disable: muted }: { disable: boolean; operator: RoomUser }) {
       TUIToast({
         type: muted ? 'warning' : 'info',
         message: muted
@@ -103,7 +101,7 @@ export function useRoomTips(options: { onLeave: () => void }) {
     }
 
     function onAllDevicesDisabled({ device, disable, operator }: { device: DeviceType; disable: boolean; operator: RoomUser }) {
-      if (operator.userId === latestRef.current.loginUserInfo?.userId) {
+      if (operator.userID === latestRef.current.loginUserInfo?.userID) {
         return;
       }
       switch (device) {
@@ -137,7 +135,7 @@ export function useRoomTips(options: { onLeave: () => void }) {
     }
 
     function onAllMessagesDisabled({ disable, operator }: { disable: boolean; operator: RoomUser }) {
-      if (operator.userId === latestRef.current.loginUserInfo?.userId) {
+      if (operator.userID === latestRef.current.loginUserInfo?.userID) {
         return;
       }
       TUIToast({
@@ -151,8 +149,8 @@ export function useRoomTips(options: { onLeave: () => void }) {
     const messageBoxMap = new Map<string, MessageBoxHandle>();
 
     function onDeviceInvitationReceived({ invitation }: { invitation: DeviceRequestInfo }) {
-      const { deviceType, senderUserId, senderNameCard, senderUserName } = invitation;
-      const senderName = senderNameCard || senderUserName || senderUserId;
+      const { device: deviceType, senderUserID, senderNameCard, senderUserName } = invitation;
+      const senderName = senderNameCard || senderUserName || senderUserID;
       let content = '';
       let confirmText = '';
       switch (deviceType) {
@@ -171,7 +169,8 @@ export function useRoomTips(options: { onLeave: () => void }) {
         default:
           break;
       }
-      const invitationKey = `${deviceType}-${senderUserId}`;
+      const invitationKey = `${deviceType}-${senderUserID}`;
+      messageBoxMap.get(invitationKey)?.close();
       const messageBox = TUIMessageBox.confirm({
         title: t('RoomCommon.Notification'),
         message: content,
@@ -180,22 +179,18 @@ export function useRoomTips(options: { onLeave: () => void }) {
         cancelText: t('RoomNotifications.KeepOff'),
       });
       messageBoxMap.set(invitationKey, messageBox);
-      void messageBox.then(async (confirmed) => {
-        const stillPending = messageBoxMap.has(invitationKey);
+      void messageBox.then((confirmed) => {
+        if (messageBoxMap.get(invitationKey) !== messageBox) {
+          return;
+        }
         messageBoxMap.delete(invitationKey);
-        if (!stillPending) {
-          return;
-        }
-        if (confirmed) {
-          await approveOpenDeviceRequest({ device: deviceType, userId: senderUserId });
-          return;
-        }
-        await rejectOpenDeviceRequest({ device: deviceType, userId: senderUserId });
-      });
+        const respond = confirmed ? acceptOpenDeviceInvitation : declineOpenDeviceInvitation;
+        return respond({ device: deviceType, userID: senderUserID });
+      }).catch(error => console.error('[RoomKit] Device invitation failed:', error));
     }
 
     function onDeviceRequestRejected({ request }: { request: DeviceRequestInfo }) {
-      const { deviceType } = request;
+      const { device: deviceType } = request;
       if (latestRef.current.currentRoom?.roomType === RoomType.Webinar) {
         TUIToast.warning(t('RoomNotifications.RaiseHandsRequestRejected'));
         return;
@@ -222,7 +217,7 @@ export function useRoomTips(options: { onLeave: () => void }) {
     }
 
     function closeInvitationBox(invitation: DeviceRequestInfo) {
-      const invitationKey = `${invitation.deviceType}-${invitation.senderUserId}`;
+      const invitationKey = `${invitation.device}-${invitation.senderUserID}`;
       const messageBox = messageBoxMap.get(invitationKey);
       if (messageBox) {
         messageBoxMap.delete(invitationKey);
@@ -239,12 +234,12 @@ export function useRoomTips(options: { onLeave: () => void }) {
     }
 
     function onAudiencePromotedToParticipant({ userInfo }: { userInfo: RoomUser }) {
-      if (userInfo.userId === latestRef.current.localParticipant?.userId) {
+      if (userInfo.userID === latestRef.current.localParticipant?.userID) {
         TUIToast.info(t('RoomNotifications.YouArePromotedToParticipant'));
         return;
       }
       TUIToast.info(t('RoomNotifications.AudiencePromotedToParticipant', {
-        userName: userInfo.userName || userInfo.userId,
+        userName: userInfo.userName || userInfo.userID,
       }));
     }
 
@@ -256,7 +251,7 @@ export function useRoomTips(options: { onLeave: () => void }) {
     subscribeEvent(RoomParticipantEvent.onAdminSet, onAdminSet);
     subscribeEvent(RoomParticipantEvent.onAdminRevoked, onAdminRevoked);
     subscribeEvent(RoomParticipantEvent.onParticipantDeviceClosed, onParticipantDeviceClosed);
-    subscribeEvent(RoomParticipantEvent.onParticipantMessageMuted, onParticipantMessageMuted);
+    subscribeEvent(RoomParticipantEvent.onUserMessageDisabled, onParticipantMessageMuted);
     subscribeEvent(RoomParticipantEvent.onAllDevicesDisabled, onAllDevicesDisabled);
     subscribeEvent(RoomParticipantEvent.onAllMessagesDisabled, onAllMessagesDisabled);
     subscribeEvent(RoomParticipantEvent.onDeviceInvitationReceived, onDeviceInvitationReceived);
@@ -271,7 +266,7 @@ export function useRoomTips(options: { onLeave: () => void }) {
       unsubscribeEvent(RoomParticipantEvent.onAdminSet, onAdminSet);
       unsubscribeEvent(RoomParticipantEvent.onAdminRevoked, onAdminRevoked);
       unsubscribeEvent(RoomParticipantEvent.onParticipantDeviceClosed, onParticipantDeviceClosed);
-      unsubscribeEvent(RoomParticipantEvent.onParticipantMessageMuted, onParticipantMessageMuted);
+      unsubscribeEvent(RoomParticipantEvent.onUserMessageDisabled, onParticipantMessageMuted);
       unsubscribeEvent(RoomParticipantEvent.onAllDevicesDisabled, onAllDevicesDisabled);
       unsubscribeEvent(RoomParticipantEvent.onAllMessagesDisabled, onAllMessagesDisabled);
       unsubscribeEvent(RoomParticipantEvent.onDeviceInvitationReceived, onDeviceInvitationReceived);
@@ -283,5 +278,5 @@ export function useRoomTips(options: { onLeave: () => void }) {
       messageBoxMap.forEach(box => box.close());
       messageBoxMap.clear();
     };
-  }, [roomId]);
+  }, [roomID]);
 }

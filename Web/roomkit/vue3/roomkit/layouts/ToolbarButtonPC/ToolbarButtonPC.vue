@@ -6,6 +6,8 @@
       class="toolbar-button"
       :class="{
         'toolbar-button-active': active,
+        'toolbar-button-running': running === true,
+        'toolbar-button-stopped': running === false,
         'toolbar-button-danger': danger,
         'toolbar-button-leave': leave,
         'toolbar-button-blocked': blocked,
@@ -82,6 +84,8 @@ const props = withDefaults(defineProps<{
   /** Accessible name for the menu trigger, defaults to the button label */
   menuLabel?: string;
   active?: boolean;
+  /** Independent background task state: tints only the icon while active controls the button fill. */
+  running?: boolean;
   danger?: boolean;
   leave?: boolean;
   disabled?: boolean;
@@ -108,6 +112,7 @@ const props = withDefaults(defineProps<{
   overflowBehavior: undefined,
   menuLabel: '',
   active: false,
+  running: undefined,
   danger: false,
   leave: false,
   disabled: false,
@@ -241,6 +246,14 @@ function closeMenu() {
 
 .toolbar-button-active .toolbar-button-icon {
   color: var(--rk-info);
+}
+
+.toolbar-button-running .toolbar-button-icon {
+  color: var(--rk-brand);
+}
+
+.toolbar-button-stopped .toolbar-button-icon {
+  color: var(--rk-text-primary);
 }
 
 .toolbar-button-icon :deep(svg) {

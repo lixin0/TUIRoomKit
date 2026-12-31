@@ -33,13 +33,13 @@
           </div>
           <div
             v-for="meeting in group.meetings"
-            :key="meeting.roomId"
+            :key="meeting.roomID"
             class="scheduled-list-mobile-item"
             :class="`is-${meeting.status}`"
             role="button"
             tabindex="0"
-            @click="emit('detail', meeting.roomId)"
-            @keydown.enter="emit('detail', meeting.roomId)"
+            @click="emit('detail', meeting.roomID)"
+            @keydown.enter="emit('detail', meeting.roomID)"
           >
             <div class="scheduled-list-mobile-time">
               <strong class="scheduled-list-mobile-time-h">{{
@@ -65,15 +65,15 @@
                 />
                 <span class="scheduled-list-mobile-meta-text">{{ meeting.timeRange }}</span>
                 <i class="scheduled-list-mobile-meta-sep" aria-hidden="true" />
-                <span class="scheduled-list-mobile-meta-text">{{ meeting.roomId }}</span>
+                <span class="scheduled-list-mobile-meta-text">{{ meeting.roomID }}</span>
               </div>
             </div>
             <TUIButton
-              v-if="meeting.roomId"
+              v-if="meeting.roomID"
               class="scheduled-list-mobile-join"
               variant="ghost"
               size="sm"
-              @click.stop="emit('join', meeting.roomId)"
+              @click.stop="emit('join', meeting.roomID)"
             >
               {{ t('Calendar.Join') }}
             </TUIButton>
@@ -87,8 +87,8 @@
 import { IconAgendaEmpty, TUIButton, TUILoading, t } from '../../../base';
 import { useScheduleList } from '../useScheduleList';
 const emit = defineEmits<{
-  join: [roomId: string];
-  detail: [roomId: string];
+  join: [roomID: string];
+  detail: [roomID: string];
 }>();
 const { scheduledRoomGroups, isLoading, hasLoaded, loadError, getScheduledRoomList } = useScheduleList();
 </script>

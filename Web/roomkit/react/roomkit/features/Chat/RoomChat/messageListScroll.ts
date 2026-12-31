@@ -1,4 +1,4 @@
-import { MessageStatus } from 'tuikit-atomicx-react/chat';
+import { MessageStatus } from 'tuikit-atomicx-react/room';
 
 type LoadMessages = () => Promise<unknown>;
 

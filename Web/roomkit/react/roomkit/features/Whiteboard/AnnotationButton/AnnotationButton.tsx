@@ -1,8 +1,8 @@
 import {
   DeviceStatus,
   VideoStreamType,
-  useDeviceState,
-  useLoginState,
+  useDeviceStore,
+  useLoginStore,
 } from 'tuikit-atomicx-react/room';
 import type { RoomParticipant } from 'tuikit-atomicx-react/room';
 import { IconMark, TUIButton } from '../../../base';
@@ -21,11 +21,11 @@ export interface AnnotationButtonProps {
 export function AnnotationButton(props: AnnotationButtonProps) {
   const { participant, streamType, toolBarApps } = props;
   const { t } = useI18n();
-  const { loginUserInfo } = useLoginState();
-  const { screenStatus } = useDeviceState();
+  const { loginUserInfo } = useLoginStore();
+  const { screenStatus } = useDeviceStore();
   const { isAnnotationOn, startAnnotation, stopAnnotation } = useWhiteboardState();
 
-  const isLocal = participant.userId === loginUserInfo?.userId;
+  const isLocal = participant.userID === loginUserInfo?.userID;
   /** A local share tile without a real screen share is the local board, whose toolbar stays open. */
   const isLocalBoard = isLocal && screenStatus === DeviceStatus.Off;
   const isShareTile = streamType === VideoStreamType.Screen && !isLocalBoard;

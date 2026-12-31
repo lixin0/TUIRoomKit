@@ -3,10 +3,10 @@ import {
   DeviceError,
   DeviceStatus,
   DeviceType,
-  RoomParticipantRole,
-  useDeviceState,
-  useRoomParticipantState,
-  useRoomState,
+  ParticipantRole,
+  useDeviceStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import { IconMic, IconMicOff, TUIToast } from '../../../base';
 import { useI18n } from '../../../i18n';
@@ -27,21 +27,21 @@ export function MicButton(props: MicButtonProps) {
   const { hideMenu = false, iconSize = 22, caretDirection = 'up' } = props;
   const { t } = useI18n();
 
-  const { microphoneStatus, microphoneLastError, openLocalMicrophone } = useDeviceState();
-  const { currentRoom } = useRoomState();
+  const { microphoneStatus, microphoneLastError, openLocalMicrophone } = useDeviceStore();
+  const { currentRoom } = useRoomStore();
   const {
     localParticipant,
     muteMicrophone,
     unmuteMicrophone,
-  } = useRoomParticipantState();
+  } = useRoomParticipantStore();
   const { handleDeviceError, microphoneFault } = useDeviceFault();
 
   const [isProcessing, setIsProcessing] = useState(false);
   const isProcessingRef = useRef(false);
-  const microphoneOn = microphoneStatus === DeviceStatus.On;
+  const microphoneOn = localParticipant?.microphoneStatus === DeviceStatus.On;
   const hasDeviceError = microphoneLastError !== DeviceError.NoError || !!microphoneFault;
-  const isPrivileged = localParticipant?.role === RoomParticipantRole.Owner
-    || localParticipant?.role === RoomParticipantRole.Admin;
+  const isPrivileged = localParticipant?.role === ParticipantRole.Owner
+    || localParticipant?.role === ParticipantRole.Admin;
 
   /** Host and admin keep control; others cannot unmute while the room mutes everyone */
   const isMicrophoneDisabled = (isPrivileged || microphoneOn)
@@ -63,7 +63,9 @@ export function MicButton(props: MicButtonProps) {
       if (wasOn) {
         await muteMicrophone();
       } else {
-        await openLocalMicrophone();
+        if (microphoneStatus !== DeviceStatus.On) {
+          await openLocalMicrophone();
+        }
         await unmuteMicrophone();
       }
     } catch (error) {

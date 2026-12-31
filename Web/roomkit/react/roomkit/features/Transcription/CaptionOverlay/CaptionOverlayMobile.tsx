@@ -1,64 +1,42 @@
-import type { KeyboardEvent } from 'react';
 import { IconCapCloseMobile } from '../../../base';
 import { useASRState } from '../useASRState';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 import Subtitle from './Subtitle';
-import { useSubtitleIdle } from './useSubtitleIdle';
+import { useSubtitleAutoHide } from './useSubtitleAutoHide';
 import './CaptionOverlayMobile.scss';
 
 export interface CaptionOverlayMobileProps {
   className?: string;
-  onOpenTranscript?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export function CaptionOverlayMobile(props: CaptionOverlayMobileProps) {
-  const { className, onOpenTranscript } = props;
-  const {
-    hideCaptionOverlay,
-    capViewOpen,
-  } = useSubtitleViewState();
-  const { targetLanguage, asrOn, captionDisplayMode } = useASRState();
+  const { className, onOpenSettings } = props;
+  const { hideCaptionOverlay, capViewOpen } = useSubtitleViewState();
+  const { asrOn, captionDisplayMode } = useASRState();
 
-  // Only side effects are consumed here: the intro hint auto-dismisses when
-  // the idle timer fires while the overlay is open.
-  useSubtitleIdle(Boolean(asrOn && capViewOpen));
-
-  function openTranscript() {
-    onOpenTranscript?.();
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'Enter') {
-      return;
-    }
-    event.preventDefault();
-    openTranscript();
-  }
+  useSubtitleAutoHide(Boolean(asrOn && capViewOpen));
 
   return (
     <div
       className={['caption-overlay-mobile', className].filter(Boolean).join(' ')}
-      role="button"
-      tabIndex={0}
-      onClick={openTranscript}
-      onKeyDown={onKeyDown}
+      onClick={() => onOpenSettings?.()}
     >
-      <button
+      <div
         className="caption-overlay-mobile-close"
-        type="button"
+        role="button"
+        tabIndex={0}
         onClick={(event) => {
           event.stopPropagation();
           hideCaptionOverlay();
         }}
       >
         <IconCapCloseMobile size={14} />
-      </button>
+      </div>
       <Subtitle
-        targetLanguage={targetLanguage}
         captionMode={captionDisplayMode}
         pinned={false}
         variant="mobile"
-        stopped={!asrOn}
       />
     </div>
   );

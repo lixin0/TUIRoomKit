@@ -1,8 +1,8 @@
 import { onMounted, onUnmounted, readonly, ref } from 'vue';
 import {
-  CallRejectReason,
+  CallRejectionReason as CallRejectReason,
   RoomEvent,
-  useRoomState,
+  useRoomStore,
 } from 'tuikit-atomicx-vue3/room';
 import type { RoomCall, RoomInfo, RoomType } from 'tuikit-atomicx-vue3/room';
 import { TUIToast, t } from '@tencentcloud/roomkit-web-vue3';
@@ -10,7 +10,7 @@ import { TUIToast, t } from '@tencentcloud/roomkit-web-vue3';
 const INVITE_DURATION_SECONDS = 60;
 
 export interface IncomingInvitation {
-  roomId: string;
+  roomID: string;
   roomName: string;
   inviterName: string;
   inviterAvatar: string;
@@ -23,7 +23,7 @@ export interface IncomingInvitation {
 }
 
 export interface AcceptCallParams {
-  roomId: string;
+  roomID: string;
   password?: string;
   roomType?: RoomType;
 }
@@ -35,7 +35,7 @@ export interface UseRoomInvitationOptions {
 export function useRoomInvitation(options?: UseRoomInvitationOptions) {
   const incoming = ref<IncomingInvitation | null>(null);
   const countdown = ref(0);
-  const { currentRoom, subscribeEvent, unsubscribeEvent, acceptCall, rejectCall, getRoomInfo } = useRoomState();
+  const { currentRoom, subscribeEvent, unsubscribeEvent, acceptCall, rejectCall, getRoomInfo } = useRoomStore();
   let countdownTimer: ReturnType<typeof setInterval> | undefined;
 
   function clearCountdown() {
@@ -65,8 +65,8 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
 
   function show(next: IncomingInvitation) {
     const previous = incoming.value;
-    if (previous && previous.roomId !== next.roomId) {
-      void rejectCall({ roomId: previous.roomId });
+    if (previous && previous.roomID !== next.roomID) {
+      void rejectCall({ roomID: previous.roomID });
     }
     incoming.value = next;
     startCountdown(INVITE_DURATION_SECONDS);
@@ -80,15 +80,15 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
     hide();
     try {
       if (action === 'accept') {
-        await acceptCall({ roomId: current.roomId });
+        await acceptCall({ roomID: current.roomID });
         options?.onAcceptCall?.({
-          roomId: current.roomId,
+          roomID: current.roomID,
           password: current.password,
           roomType: current.roomType,
         });
         return;
       }
-      await rejectCall({ roomId: current.roomId });
+      await rejectCall({ roomID: current.roomID });
       TUIToast.info(t(action === 'timeout' ? 'RoomInvitation.Timeout' : 'RoomInvitation.Rejected'));
     } catch (error) {
       console.error(`[useRoomInvitation] Failed to ${action} invitation:`, error);
@@ -99,30 +99,30 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
   }
 
   function onCallReceived({ roomInfo, call }: { roomInfo: RoomInfo; call: RoomCall }) {
-    if (currentRoom.value?.roomId) {
+    if (currentRoom.value?.roomID) {
       void rejectCall({
-        roomId: roomInfo.roomId,
+        roomID: roomInfo.roomID,
         reason: CallRejectReason.InOtherRoom,
       });
       return;
     }
     show({
-      roomId: roomInfo.roomId,
-      roomName: roomInfo.roomName || roomInfo.roomId,
-      inviterName: call.caller.userName || call.caller.userId,
-      inviterAvatar: call.caller.avatarUrl || '',
+      roomID: roomInfo.roomID,
+      roomName: roomInfo.roomName || roomInfo.roomID,
+      inviterName: call.caller.userName || call.caller.userID,
+      inviterAvatar: call.caller.avatarURL || '',
       password: roomInfo.password || undefined,
       roomType: roomInfo.roomType,
-      hostName: roomInfo.roomOwner?.userName || roomInfo.roomOwner?.userId || undefined,
+      hostName: roomInfo.roomOwner?.userName || roomInfo.roomOwner?.userID || undefined,
       participantCount: roomInfo.participantCount || undefined,
     });
-    loadSchedule(roomInfo.roomId);
+    loadSchedule(roomInfo.roomID);
   }
 
-  async function loadSchedule(roomId: string) {
+  async function loadSchedule(roomID: string) {
     try {
-      const { scheduledStartTime, scheduledEndTime } = await getRoomInfo({ roomId });
-      if (!scheduledStartTime || !scheduledEndTime || incoming.value?.roomId !== roomId) {
+      const { scheduledStartTime, scheduledEndTime } = await getRoomInfo({ roomID });
+      if (!scheduledStartTime || !scheduledEndTime || incoming.value?.roomID !== roomID) {
         return;
       }
       incoming.value = { ...incoming.value, scheduledStartTime, scheduledEndTime };
@@ -140,7 +140,7 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
   }
 
   function onCallClosed({ roomInfo }: { roomInfo: RoomInfo }) {
-    if (incoming.value?.roomId === roomInfo.roomId) {
+    if (incoming.value?.roomID === roomInfo.roomID) {
       hide();
     }
   }

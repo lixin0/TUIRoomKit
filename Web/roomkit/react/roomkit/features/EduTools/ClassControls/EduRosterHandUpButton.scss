@@ -1,0 +1,5 @@
+@use '../mixin' as edu-mixins;
+
+.edu-roster-handup-btn {
+  @include edu-mixins.edu-handup-countdown(8px);
+}

@@ -45,8 +45,10 @@ export function isPictureInPictureSupported() {
 
 // The PiP document starts blank: both the packaged style.css and the
 // dev-time injected SFC styles live in the opener document only.
-function adoptStyles(target: Document) {
+function adoptStyles(target: Document, copied: Set<CSSStyleSheet>) {
   for (const sheet of Array.from(document.styleSheets)) {
+    if (copied.has(sheet)) continue;
+    copied.add(sheet);
     try {
       const style = target.createElement('style');
       style.textContent = Array.from(sheet.cssRules)
@@ -147,7 +149,12 @@ export function useMiniWindow(root?: Readonly<Ref<HTMLElement | null>>) {
       }
       pipWindow = target;
       target.addEventListener('pagehide', handlePipClosed);
-      adoptStyles(target.document);
+      const copied = new Set<CSSStyleSheet>();
+      adoptStyles(target.document, copied);
+      // The first local preview can install styles after the PiP window opened.
+      target.document.addEventListener('loadstart', () => {
+        adoptStyles(target.document, copied);
+      }, { capture: true, once: true });
       container.value = createMountPoint(target.document, themeCarrier());
       minimized.value = true;
     } catch {
@@ -180,13 +187,6 @@ export function useMiniWindow(root?: Readonly<Ref<HTMLElement | null>>) {
     }
   }
 
-  /* Closes whatever window is up, however it was opened, without moving focus. */
-  function close() {
-    if (minimized.value) {
-      handlePipClosed();
-    }
-  }
-
   function toggle() {
     return minimized.value ? restore() : minimize();
   }
@@ -207,7 +207,6 @@ export function useMiniWindow(root?: Readonly<Ref<HTMLElement | null>>) {
     minimize,
     restore,
     dismissAuto,
-    close,
     toggle,
   };
 }

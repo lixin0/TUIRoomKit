@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   RecordingStatus,
-  RoomParticipantRole,
-  useLoginState,
-  useRoomParticipantState,
-  useRoomState,
+  ParticipantRole,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import { IconRecord, IconRecording, TUIMessageBox, TUIToast } from '../../../base';
 import { useI18n } from '../../../i18n';
@@ -25,9 +25,9 @@ const STOP_RECORDING_ERROR = {
 
 export function CloudRecordingButtonPC() {
   const { t } = useI18n();
-  const { currentRoom, startRecording, stopRecording } = useRoomState();
-  const { loginUserInfo } = useLoginState();
-  const { localParticipant } = useRoomParticipantState();
+  const { currentRoom, startRecording, stopRecording } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
+  const { localParticipant } = useRoomParticipantStore();
 
   const [isBusy, setIsBusy] = useState(false);
 
@@ -39,14 +39,14 @@ export function CloudRecordingButtonPC() {
    * missing local row has to fail closed instead of handing out the control.
    */
   const canRecord = (() => {
-    const userId = loginUserInfo?.userId;
-    if (!userId) {
+    const userID = loginUserInfo?.userID;
+    if (!userID) {
       return false;
     }
-    if (currentRoom?.roomOwner?.userId === userId) {
+    if (currentRoom?.roomOwner?.userID === userID) {
       return true;
     }
-    return localParticipant?.role === RoomParticipantRole.Admin;
+    return localParticipant?.role === ParticipantRole.Admin;
   })();
 
   const label = t(isRecording ? 'CloudRecording.StopConfirm' : 'CloudRecording.RecordLabel');

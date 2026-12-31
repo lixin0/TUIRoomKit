@@ -12,18 +12,9 @@ type TranscriptLogHandle = {
  */
 export function useTranscriptToolbar() {
   const keyword = ref('');
-  const isSearchOpen = ref(false);
   const listRef = ref<TranscriptLogHandle | null>(null);
 
-  function toggleSearch() {
-    isSearchOpen.value = !isSearchOpen.value;
-    if (!isSearchOpen.value) {
-      keyword.value = '';
-    }
-  }
-
-  function closeSearch() {
-    isSearchOpen.value = false;
+  function clearSearch() {
     keyword.value = '';
   }
 
@@ -40,10 +31,8 @@ export function useTranscriptToolbar() {
 
   return {
     keyword,
-    isSearchOpen,
     listRef,
-    toggleSearch,
-    closeSearch,
+    clearSearch,
     copyLog,
   };
 }

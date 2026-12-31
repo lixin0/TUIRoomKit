@@ -4,7 +4,7 @@
       v-if="open"
       class="rk-dialog-mask"
       :class="{ 'rk-dialog-mask-bare': !mask, 'is-h5': !isPC }"
-      :style="{ zIndex }"
+      :style="maskStyle"
       @click.self="onOverlay"
     >
       <div
@@ -18,7 +18,7 @@
       >
         <div class="rk-dialog-header">
           <slot name="header">
-            <h3 class="rk-dialog-title">
+            <h3 v-if="title" class="rk-dialog-title">
               {{ title }}
             </h3>
             <button
@@ -151,6 +151,16 @@ const panelStyle = computed(() => ({
   ...(props.style ?? {}),
 }));
 
+const maskStyle = computed(() => {
+  const style: Record<string, string | number> = { zIndex: zIndex.value };
+  for (const [key, value] of Object.entries(props.style ?? {})) {
+    if (key.startsWith('--') && value != null) {
+      style[key] = value;
+    }
+  }
+  return style as CSSProperties;
+});
+
 function onClose() {
   emit('update:open', false);
   emit('close');
@@ -173,7 +183,7 @@ function onOverlay() {
   inset: 0;
   overscroll-behavior: contain;
   pointer-events: auto;
-  background: var(--rk-bg-overlay);
+  background: var(--rk-dialog-mask-bg, var(--rk-bg-overlay));
 
   /* The conference design blurs the mask; the edu design drops the blur
    * (views-edu rk-set-mask / ClassRoster-edu backdrop), so the effect rides
@@ -197,12 +207,15 @@ function onOverlay() {
   overscroll-behavior: contain;
   background: var(--rk-bg-surface);
   border: var(--rk-dialog-border, 1px solid var(--rk-border));
-  border-radius: var(--rk-radius-lg);
+  border-radius: var(--rk-dialog-radius, var(--rk-radius-lg));
   outline: none;
   box-shadow: var(--rk-shadow-dialog);
 }
 
 .rk-dialog-header {
+  position: var(--rk-dialog-header-position, static);
+  inset: var(--rk-dialog-header-inset, auto);
+  z-index: var(--rk-dialog-header-z, auto);
   display: flex;
   gap: 12px;
   align-items: center;
@@ -221,7 +234,7 @@ function onOverlay() {
 .rk-dialog-close {
   display: inline-flex;
   padding: 4px;
-  margin: 0;
+  margin: 0 0 0 auto;
   color: var(--rk-text-secondary);
   cursor: pointer;
   background: transparent;
@@ -236,9 +249,11 @@ function onOverlay() {
 }
 
 .rk-dialog-body {
+  display: var(--rk-dialog-body-display, block);
   flex: 1 1 auto;
+  flex-direction: column;
   min-height: 0;
-  overflow: auto;
+  overflow: var(--rk-dialog-body-overflow, auto);
   overscroll-behavior: contain;
   font-size: var(--rk-fs-sm);
   font-weight: 400;
@@ -253,16 +268,19 @@ function onOverlay() {
 
 .rk-dialog-footer {
   display: flex;
+  flex: none;
   gap: 8px;
+  justify-content: var(--rk-dialog-footer-justify, flex-start);
+  padding: var(--rk-dialog-footer-padding, 0);
   margin-top: var(--rk-dialog-footer-gap, 16px);
 }
 
 .rk-dialog-footer :deep(.rk-btn) {
   box-sizing: border-box;
-  flex: 1 1 0;
+  flex: var(--rk-dialog-btn-flex, 1 1 0);
   min-width: 0;
   height: var(--rk-control-dialog);
-  padding: 0 16px;
+  padding: var(--rk-dialog-btn-padding, 0 16px);
   font-size: var(--rk-fs-md);
   font-weight: 600;
   border-radius: var(--rk-radius-md);

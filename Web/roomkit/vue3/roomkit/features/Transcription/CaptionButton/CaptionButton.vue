@@ -4,12 +4,13 @@
     trigger="click"
     placement="top"
     :offset="12"
-    @command="onMenuCommand"
+    @command="command => menu.run(String(command))"
   >
     <ToolbarButtonPC
       :label="t('AITools.Entry')"
-      :icon="IconAISubtitles"
-      :active="active"
+      :icon="IconSpeechToText"
+      :active="active ?? transcriptOpen"
+      :running="menu.asrOn.value"
       hide-menu
       :overflow-behavior="overflowBehavior"
     />
@@ -17,21 +18,19 @@
       <CaptionEntryMenu :transcript-open="transcriptOpen" />
     </template>
   </TUIDropdown>
-  <CaptionConfirmDialog />
 </template>
 
 <script lang="ts" setup>
 import { computed, ref } from 'vue';
-import { IconAISubtitles, TUIDropdown, t } from '../../../base';
+import { IconSpeechToText, TUIDropdown, t } from '../../../base';
 import type { OverflowBehavior } from '../../../layouts/OverflowToolbarPC/overflowItem';
 import ToolbarButtonPC from '../../../layouts/ToolbarButtonPC/ToolbarButtonPC.vue';
-import CaptionConfirmDialog from './CaptionConfirmDialog.vue';
 import CaptionEntryMenu from './CaptionEntryMenu.vue';
 import { useCaptionEntryMenu } from './useCaptionEntryMenu';
 
 const props = defineProps<{
-  transcriptOpen: boolean;
   active?: boolean;
+  transcriptOpen: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -44,15 +43,9 @@ const menu = useCaptionEntryMenu(
   () => emit('toggle-transcript'),
 );
 
-function onMenuCommand(command: string | number) {
-  menu.run(String(command));
-}
-
-/** Collapsed into the more menu, the same actions drill in place there. */
 const overflowBehavior = computed<OverflowBehavior>(() => ({
   submenu: {
     title: t('AITools.Entry'),
-    note: menu.note.value,
     items: menu.items.value,
     run: menu.run,
   },

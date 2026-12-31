@@ -4,8 +4,7 @@
     :type="canControl ? 'button' : undefined"
     :class="{ 'is-on': isMicOn }"
     :title="label"
-    :aria-label="label"
-    @click="canControl && toggleMic(participant)"
+    @click="canControl && (!canToggleOwnDevice || canToggleOwnDevice()) && toggleMic(participant)"
   >
     <IconMic v-if="isMicOn" :size="size" />
     <IconMicOff v-else :size="size" />
@@ -15,7 +14,7 @@
 <script setup lang="ts">
 /* Renders only the icon button; the roster cell and the seat overlay style it from outside. */
 import { computed } from 'vue';
-import { DeviceStatus, useDeviceState } from 'tuikit-atomicx-vue3/room';
+import { DeviceStatus } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 import { IconMic, IconMicOff, t } from '../../../base';
 import { useParticipantActions } from '../../Participants/participantActions';
@@ -23,20 +22,19 @@ import { useParticipantPermission } from '../../Participants/participantData';
 
 const props = defineProps<{
   participant: RoomParticipant;
-  /** The teacher may close anyone's mic and ask anyone to open it. */
-  viewerIsTeacher: boolean;
+  isTeacher: boolean;
   size: number;
+  canToggleOwnDevice?: () => boolean;
+  disabled?: boolean;
 }>();
 
-const { microphoneStatus } = useDeviceState();
 const { isLocal } = useParticipantPermission();
 const { toggleMic } = useParticipantActions({ education: true });
 
 const isSelf = computed(() => isLocal(props.participant));
-/** The local device state is live for one's own mic; the participant record can lag behind it. */
-const isMicOn = computed(() => (isSelf.value ? microphoneStatus.value : props.participant.microphoneStatus) === DeviceStatus.On);
+const isMicOn = computed(() => props.participant.microphoneStatus === DeviceStatus.On);
 /** A student works only their own mic; anyone else's shows as status. */
-const canControl = computed(() => isSelf.value || props.viewerIsTeacher);
+const canControl = computed(() => !props.disabled && (isSelf.value || props.isTeacher));
 const label = computed(() => {
   if (!canControl.value) {
     return t(isMicOn.value ? 'Participants.MicOnHint' : 'Participants.MicOffHint');
@@ -44,6 +42,6 @@ const label = computed(() => {
   if (isMicOn.value) {
     return t('Participants.MicClose');
   }
-  return t(props.viewerIsTeacher && !isSelf.value ? 'Education.Roster.RequestMic' : 'Participants.MicOpen');
+  return t(props.isTeacher && !isSelf.value ? 'Education.Roster.RequestMic' : 'Participants.MicOpen');
 });
 </script>

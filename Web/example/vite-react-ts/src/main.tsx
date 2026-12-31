@@ -1,30 +1,30 @@
 import ReactDOM from 'react-dom/client';
-
-import { i18next } from '@tencentcloud/uikit-base-component-react';
-import { callExperimentalAPI } from 'tuikit-atomicx-react/room';
-import { i18n, setUIConfig } from '@tencentcloud/roomkit-web-react';
+import TRTCCloud from 'trtc-cloud-js-sdk';
 import { enResource, zhResource } from './i18n';
-import { setupVConsole } from './utils/setupVConsole';
-import Router from './router/index';
-import App, { THEME_STORAGE_KEY } from '@/App';
 
-// Forwarded immediately to static setAssetsPath. Must run before getInstance().
 // Deploy the assets directory of the trtc-sdk-v5 npm package and set its URL here.
 const TRTC_SDK_ASSETS_PATH = '';
 
-callExperimentalAPI({
-  api: 'setRtcAssetsPath',
+TRTCCloud.callExperimentalAPI(JSON.stringify({
+  api: 'enableSEI',
+  params: { enable: true },
+}));
+
+TRTCCloud.callExperimentalAPI(JSON.stringify({
+  api: 'setAssetsPath',
   params: { assetsPath: TRTC_SDK_ASSETS_PATH },
-});
+}));
 
-setupVConsole();
+const [
+  { i18n, setUIConfig },
+  { default: Router },
+  { default: App, THEME_STORAGE_KEY },
+] = await Promise.all([
+  import('@tencentcloud/roomkit-web-react'),
+  import('./router/index'),
+  import('@/App'),
+]);
 
-export const addI18n = (lng: string, resource: any, deep = true, overwrite = false) => {
-  i18next.addResourceBundle(lng, 'translation', resource.translation, deep, overwrite);
-};
-
-addI18n('en-US', { translation: enResource }, true, true);
-addI18n('zh-CN', { translation: zhResource }, true, true);
 // RoomKit's i18n is an i18next instance; app copy goes into its base 'translation' namespace.
 i18n.addResourceBundle('en-US', 'translation', enResource, true, true);
 i18n.addResourceBundle('zh-CN', 'translation', zhResource, true, true);

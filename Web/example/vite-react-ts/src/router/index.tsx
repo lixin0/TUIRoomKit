@@ -1,14 +1,14 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes, createSearchParams, useLocation } from 'react-router-dom';
+import { useLoginStore } from 'tuikit-atomicx-react/room';
 import Login from '@/views/login/LoginView';
 import { hasSession } from '../features/Login';
 
 const HomeView = lazy(() => import('@/views/home/HomeView'));
 
 export interface RouterViewProps {
-  autoLogin?: () => Promise<boolean>;
-  isTestEnv?: () => boolean;
+  autoLogin?: (login: (params: { sdkAppID: number; userID: string; userSig: string }) => Promise<void>) => Promise<boolean>;
 }
 
 function RootRedirect() {
@@ -17,8 +17,9 @@ function RootRedirect() {
   return <Navigate to={{ pathname: '/home', search: location.search, hash: location.hash }} replace />;
 }
 
-export function RouterView({ autoLogin, isTestEnv }: RouterViewProps) {
+export function RouterView({ autoLogin }: RouterViewProps) {
   const location = useLocation();
+  const { login } = useLoginStore();
   const [checkedPath, setCheckedPath] = useState<string>();
   const isLoggedIn = hasSession();
   const { pathname } = location;
@@ -31,7 +32,7 @@ export function RouterView({ autoLogin, isTestEnv }: RouterViewProps) {
       return undefined;
     }
     let cancelled = false;
-    autoLogin().then(() => {
+    autoLogin(login).then(() => {
       if (!cancelled) {
         setCheckedPath(pathname);
       }
@@ -39,7 +40,7 @@ export function RouterView({ autoLogin, isTestEnv }: RouterViewProps) {
     return () => {
       cancelled = true;
     };
-  }, [autoLogin, checking, pathname]);
+  }, [autoLogin, checking, login, pathname]);
 
   if (checking) {
     return null;
@@ -54,7 +55,7 @@ export function RouterView({ autoLogin, isTestEnv }: RouterViewProps) {
         element={isLoggedIn
           ? (
             <Suspense fallback={null}>
-              <HomeView testEnv={isTestEnv?.()} />
+              <HomeView />
             </Suspense>
           )
           : <Navigate to={{ pathname: '/login', search: `?${createSearchParams({ redirect: fullPath })}` }} replace />}

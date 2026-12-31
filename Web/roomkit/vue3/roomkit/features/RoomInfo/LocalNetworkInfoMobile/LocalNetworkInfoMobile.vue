@@ -5,16 +5,13 @@
   <template v-else>
     <div
       class="local-network-info-mobile"
-      role="button"
+      :class="{ 'is-compact': compact }"
       tabindex="0"
-      :aria-label="t(displayStatus.label)"
-      aria-haspopup="dialog"
-      :aria-expanded="isOpen"
       @click="isOpen = !isOpen"
       @keydown.enter.prevent="isOpen = !isOpen"
       @keydown.space.prevent="isOpen = !isOpen"
     >
-      <NetworkSignalBars :level="displayStatus.level" />
+      <NetworkSignalBars :level="displayStatus.level" :compact="compact" />
     </div>
 
     <TUIPopup v-model:open="isOpen" height="auto" :title="t(displayStatus.label)">
@@ -34,8 +31,10 @@ import { STABLE_NETWORK_STATUS, useLocalNetworkStatus } from '../useQualityMonit
 const props = withDefaults(defineProps<{
   /** Education H5 passes this. Conference leaves it portrait and keeps the sheet. */
   orientation?: Orientation;
+  compact?: boolean;
 }>(), {
   orientation: Orientation.Portrait,
+  compact: false,
 });
 
 const networkStatus = useLocalNetworkStatus();
@@ -64,5 +63,11 @@ watch(() => props.orientation, () => {
   height: 24px;
   cursor: pointer;
   outline: none;
+
+  &.is-compact {
+    width: 20px;
+    min-width: 0;
+    margin: -2px;
+  }
 }
 </style>

@@ -3,7 +3,7 @@ import { getPlatform } from '@tencentcloud/universal-api';
 import type { ClassRole } from '@tencentcloud/roomkit-web-react';
 
 const ROLE_STORAGE_KEY = 'tuiRoom-classRole';
-const RESUME_ROOM_STORAGE_KEY = 'tuiRoom-resumeRoomId';
+const RESUME_ROOM_STORAGE_KEY = 'tuiRoom-resumeRoomID';
 
 /** H5 defaults to student; on PC the tab keeps the last pick and a fresh tab starts as a teacher. */
 function readInitialRole(): ClassRole {
@@ -21,7 +21,7 @@ function readInitialRole(): ClassRole {
  */
 let lobbyState = {
   role: readInitialRole(),
-  resumeRoomId: sessionStorage.getItem(RESUME_ROOM_STORAGE_KEY) || '',
+  resumeRoomID: sessionStorage.getItem(RESUME_ROOM_STORAGE_KEY) || '',
 };
 const listeners = new Set<() => void>();
 
@@ -35,13 +35,13 @@ export function switchClassRole(role: ClassRole) {
   updateLobbyState({ role });
 }
 
-export function rememberResumeRoom(roomId: string) {
-  sessionStorage.setItem(RESUME_ROOM_STORAGE_KEY, roomId);
+export function rememberResumeRoom(roomID: string) {
+  sessionStorage.setItem(RESUME_ROOM_STORAGE_KEY, roomID);
 }
 
 export function forgetResumeRoom() {
   sessionStorage.removeItem(RESUME_ROOM_STORAGE_KEY);
-  updateLobbyState({ resumeRoomId: '' });
+  updateLobbyState({ resumeRoomID: '' });
 }
 
 export function useLobbyState() {

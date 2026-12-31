@@ -1,12 +1,23 @@
 <template>
   <div ref="barRef" class="overflow-toolbar-mobile" :style="{ gap: `${gap}px` }">
     <OverflowItemMobile
-      v-for="(node, index) in items()"
+      v-for="(node, index) in barItems()"
       :key="node.key ?? index"
       :overflowed="overflowedIndexes.has(index)"
       :target="gridRef"
       :order="index"
       @update:present="setPresent(index, $event)"
+    >
+      <component :is="node" />
+    </OverflowItemMobile>
+
+    <OverflowItemMobile
+      v-for="(node, index) in moreItems()"
+      :key="node.key ?? `more-${index}`"
+      overflowed
+      :target="gridRef"
+      :order="1000 + index"
+      @update:present="setMorePresent(index, $event)"
     >
       <component :is="node" />
     </OverflowItemMobile>
@@ -46,12 +57,14 @@ const props = withDefaults(defineProps<{
 
 const slots = defineSlots<{
   default?(): VNode[];
+  more?(): VNode[];
 }>();
 
 const barRef = ref<HTMLElement | null>(null);
 const gridRef = ref<HTMLElement | null>(null);
 const moreOpen = ref(false);
 const presence = reactive<Record<number, boolean>>({});
+const morePresence = reactive<Record<number, boolean>>({});
 const availableWidth = ref(Number.POSITIVE_INFINITY);
 
 function flatten(nodes: VNode[]): VNode[] {
@@ -66,12 +79,20 @@ function flatten(nodes: VNode[]): VNode[] {
   });
 }
 
-function items(): VNode[] {
+function barItems(): VNode[] {
   return flatten(slots.default?.() ?? []);
+}
+
+function moreItems(): VNode[] {
+  return flatten(slots.more?.() ?? []);
 }
 
 function setPresent(index: number, present: boolean) {
   presence[index] = present;
+}
+
+function setMorePresent(index: number, present: boolean) {
+  morePresence[index] = present;
 }
 
 const presentIndexes = computed(() => Object.keys(presence)
@@ -79,11 +100,14 @@ const presentIndexes = computed(() => Object.keys(presence)
   .filter(index => presence[index])
   .sort((a, b) => a - b));
 
+const hasFixedMore = computed(() => Object.values(morePresence).some(Boolean));
+
 const overflow = computed(() => resolveMobileOverflow(
   presentIndexes.value.length,
   availableWidth.value,
   props.itemWidth,
   props.gap,
+  hasFixedMore.value,
 ));
 
 const overflowedIndexes = computed(() => new Set(presentIndexes.value.slice(overflow.value.visible)));

@@ -62,9 +62,9 @@
               <span class="meeting-detail-faces">
                 <TUIAvatar
                   v-for="member in scheduleAttendees.slice(0, 3)"
-                  :key="member.userId"
+                  :key="member.userID"
                   class="meeting-detail-face"
-                  :src="member.avatarUrl"
+                  :src="member.avatarURL"
                   :alt="member.userName"
                   :size="24"
                 />
@@ -98,7 +98,7 @@
         <TUIButton class="meeting-detail-foot-btn" variant="secondary" size="lg" :disabled="!meeting" @click="copyInvite">
           {{ t('Schedule.CopyInvite') }}
         </TUIButton>
-        <TUIButton class="meeting-detail-foot-btn" variant="primary" size="lg" :disabled="!meeting" @click="emit('join', roomId)">
+        <TUIButton class="meeting-detail-foot-btn" variant="primary" size="lg" :disabled="!meeting" @click="emit('join', roomID)">
           {{ t('Calendar.Enter') }}
         </TUIButton>
       </footer>
@@ -134,10 +134,10 @@
         <ul v-if="filteredAttendees.length" class="meeting-detail-card">
           <li
             v-for="member in filteredAttendees"
-            :key="member.userId"
+            :key="member.userID"
             class="meeting-detail-row meeting-detail-member"
           >
-            <TUIAvatar :src="member.avatarUrl" :alt="member.userName" :size="36" />
+            <TUIAvatar :src="member.avatarURL" :alt="member.userName" :size="36" />
             <span class="meeting-detail-member-name">{{ member.userName }}</span>
             <span v-if="member.isHost" class="meeting-detail-tag">{{ t('RoomInfo.Host') }}</span>
           </li>
@@ -171,12 +171,12 @@ import {
 import { useScheduleDetail } from '../useScheduleDetail';
 import ScheduleCancelDialog from '../ScheduledListPC/ScheduleCancelDialog.vue';
 const props = defineProps<{
-  roomId: string;
+  roomID: string;
 }>();
 const emit = defineEmits<{
   back: [];
-  join: [roomId: string];
-  cancelled: [roomId: string];
+  join: [roomID: string];
+  cancelled: [roomID: string];
 }>();
 const {
   page, attendeeQuery, copiedFieldKey, isCancelOpen, isCancelling, meeting, host,

@@ -1,10 +1,9 @@
 import { computed, inject, ref, watch } from 'vue';
-import type { MessageInfo } from 'tuikit-atomicx-vue3/chat';
+import type { MessageInfo } from 'tuikit-atomicx-vue3/room';
 import {
   MessageStatus,
   MessageType,
-  useLoginStore,
-} from 'tuikit-atomicx-vue3/chat';
+} from 'tuikit-atomicx-vue3/room';
 import { TUIMessageBox, TUIToast, t } from '../../../base';
 import { formatTimestampToTime } from '../../../utils/formatTimestamp';
 import { parseCustomProtocol } from '../customMessage';
@@ -12,7 +11,7 @@ import { findNoticeEvent } from '../memberNotice';
 import { emojiBaseUrl, emojiUrlMap } from './emoji';
 import { getSendErrorMessage } from '../getSendErrorMessage';
 import { useChatDraft } from './useChatInput';
-import type { MessageAction } from './useMessageActions';
+import { withMessageActions, type MessageAction } from './useMessageActions';
 import { useSenderInfo } from '../useSenderInfo';
 
 function protocolNotice(message: MessageInfo) {
@@ -32,7 +31,6 @@ export function useChatMessage(props: ChatMessageProps) {
     menuOpen.value = false;
   });
   const getMessageSender = useSenderInfo();
-  const { getChat } = useLoginStore();
   const chatDraft = useChatDraft();
   const lastTextPayload = ref('');
   let retryLocked = false;
@@ -215,8 +213,13 @@ export function useChatMessage(props: ChatMessageProps) {
         closable: false,
       });
       if (!confirmed) return;
-      const raw = (props.message as MessageInfo & { _rawSDK?: unknown })._rawSDK;
-      await getChat()?.resendMessage(raw);
+      await withMessageActions(props.message, async (actions) => {
+        if ('resend' in actions && typeof actions.resend === 'function') {
+          await actions.resend();
+        } else {
+          TUIToast.error(t('RoomChat.send_failed'));
+        }
+      });
     } catch (error) {
       TUIToast.error(getSendErrorMessage(error));
     } finally {

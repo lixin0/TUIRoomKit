@@ -1,4 +1,4 @@
-import type { ContactListProvider } from '../../../core';
+import type { RoomKitContactListProvider } from '../../../core';
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import {
@@ -25,7 +25,7 @@ import './UserPickerPC.global.scss';
 const EMPTY_IDS: string[] = [];
 
 export interface UserPickerPCProps {
-  contactList?: ContactListProvider;
+  contactList?: RoomKitContactListProvider;
   open: boolean;
   /** Schedule collects attendees and permits an empty confirmation. */
   mode?: 'meeting' | 'schedule';
@@ -35,7 +35,7 @@ export interface UserPickerPCProps {
   joinedIds?: string[];
   /** Ids preselected every time the picker opens. */
   selectedIds?: string[];
-  /** Lets the search add a real account that is not in the contacts, by its userId. */
+  /** Lets the search add a real account that is not in the contacts, by its userID. */
   canAddByUserId?: boolean;
   onUpdateOpen?: (open: boolean) => void;
   onConfirm?: (users: PickedContact[]) => void;
@@ -73,7 +73,7 @@ export function UserPickerPC(props: UserPickerPCProps) {
   } = useContactPicker(occupiedIds, props.contactList);
 
   const typedUserId = searchKeyword.trim();
-  const isTypedUserIdTaken = isPicked(typedUserId) || contacts.some(contact => contact.userId === typedUserId);
+  const isTypedUserIdTaken = isPicked(typedUserId) || contacts.some(contact => contact.userID === typedUserId);
   const userIdLookupStatus = useUserIdLookup(canAddByUserId && !isTypedUserIdTaken ? typedUserId : '');
   const isTypedUserIdJoined = joinedIds.includes(typedUserId);
   const canAddTypedUserId = userIdLookupStatus === 'found';
@@ -104,8 +104,8 @@ export function UserPickerPC(props: UserPickerPCProps) {
 
   function pick(contact: PickerContact) {
     if (contact.occupied) return;
-    const adding = !isPicked(contact.userId);
-    toggle(contact.userId);
+    const adding = !isPicked(contact.userID);
+    toggle(contact.userID);
     if (adding) {
       scrollSideListToEnd();
     }
@@ -114,7 +114,7 @@ export function UserPickerPC(props: UserPickerPCProps) {
   function addTypedUserId() {
     if (!canAddTypedUserId || isTypedUserIdJoined) return;
     addUserId(typedUserId);
-    TUIToast.success(t('UserPicker.UserIdAdded', { name: typedUserId }));
+    TUIToast.success(t('UserPicker.UserIDAdded', { name: typedUserId }));
     setSearchKeyword('');
     mainRef.current?.querySelector<HTMLInputElement>('.user-picker-pc-search input')?.focus();
     scrollSideListToEnd();
@@ -161,14 +161,14 @@ export function UserPickerPC(props: UserPickerPCProps) {
             >
               {visibleContacts.map(contact => (
                 <div
-                  key={contact.userId}
+                  key={contact.userID}
                   className={[
                     'user-picker-pc-row',
-                    isPicked(contact.userId) ? 'is-selected' : '',
+                    isPicked(contact.userID) ? 'is-selected' : '',
                     contact.occupied ? 'is-disabled' : '',
                   ].filter(Boolean).join(' ')}
                   role="option"
-                  aria-selected={isPicked(contact.userId)}
+                  aria-selected={isPicked(contact.userID)}
                   aria-disabled={contact.occupied || undefined}
                   tabIndex={contact.occupied ? -1 : 0}
                   onClick={() => pick(contact)}
@@ -196,7 +196,7 @@ export function UserPickerPC(props: UserPickerPCProps) {
                     : (
                       <p className="user-picker-pc-uid-hint">
                         <IconInfo size={12} />
-                        <span>{t('UserPicker.UserIdNotInContacts', { id: typedUserId })}</span>
+                        <span>{t('UserPicker.UserIDNotInContacts', { id: typedUserId })}</span>
                       </p>
                     )}
                   <div
@@ -219,16 +219,16 @@ export function UserPickerPC(props: UserPickerPCProps) {
                     <span className="user-picker-pc-uid-icon"><IconUserPlus size={18} /></span>
                     <div className="user-picker-pc-meta">
                       <div className="user-picker-pc-name">
-                        {t('UserPicker.UserIdAddTitle')}
+                        {t('UserPicker.UserIDAddTitle')}
                         <span className="user-picker-pc-uid-code">{typedUserId}</span>
                       </div>
                       <div className="user-picker-pc-sub">
-                        {t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoomDesc' : 'UserPicker.UserIdAddDesc')}
+                        {t(isTypedUserIdJoined ? 'UserPicker.UserIDInRoomDesc' : 'UserPicker.UserIDAddDesc')}
                       </div>
                     </div>
                     <span className={['user-picker-pc-uid-btn', isTypedUserIdJoined ? 'is-joined' : ''].filter(Boolean).join(' ')}>
                       {!isTypedUserIdJoined && <IconPlus size={10} />}
-                      {t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoom' : 'UserPicker.UserIdAdd')}
+                      {t(isTypedUserIdJoined ? 'UserPicker.UserIDInRoom' : 'UserPicker.UserIDAdd')}
                     </span>
                   </div>
                 </>
@@ -252,7 +252,7 @@ export function UserPickerPC(props: UserPickerPCProps) {
             </div>
             <div ref={sideListRef} className="user-picker-pc-side-list">
               {picked.map(contact => (
-                <div key={contact.userId} className="user-picker-pc-side-row">
+                <div key={contact.userID} className="user-picker-pc-side-row">
                   <TUIAvatar className="user-picker-pc-avatar" size={32} src={contact.avatarUrl} alt={contact.userName} />
                   <div className="user-picker-pc-name">{contact.userName}</div>
                   <TUIButton
@@ -260,7 +260,7 @@ export function UserPickerPC(props: UserPickerPCProps) {
                     variant="ghost"
                     size="sm"
                     aria-label={t('Participants.ContactDeselect', { name: contact.userName })}
-                    onClick={() => toggle(contact.userId)}
+                    onClick={() => toggle(contact.userID)}
                   >
                     <IconClose size={10} />
                   </TUIButton>

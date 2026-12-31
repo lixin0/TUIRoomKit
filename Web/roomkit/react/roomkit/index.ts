@@ -1,14 +1,33 @@
-import TUIRoomEngine from '@tencentcloud/tuiroom-engine-js';
 // Host-style isolation; must precede the theme so its `.rk-root *` rules win.
 import './base/theme/reset.scss';
 import './base/theme/index.scss';
 // Registers the built-in locale bundles onto the shared i18n table
 import './i18n';
+import { atomicState } from './core/atomicState';
+import { roomKitState } from './core/useRoomKitState';
 import { registerViews } from './core/roomkitManager/session/viewMount';
+import { registerHistoryRoomCredentials } from './features/HistoryRoom/useHistoryRoomState';
+import { registerVirtualBackgroundCredentials } from './features/VideoEffect/VirtualBackgroundSettings/virtualBackground';
 import { SCENE_VIEWS, SCHEDULE_VIEW } from './views';
 
 // Core mounts whatever the views layer registers here, so core never imports views.
 registerViews({ scenes: SCENE_VIEWS, schedule: SCHEDULE_VIEW });
+registerVirtualBackgroundCredentials(() => {
+  const credentials = roomKitState.getCredentials();
+  return credentials && { sdkAppId: credentials.sdkAppID, userId: credentials.userID, userSig: credentials.userSig };
+});
+registerHistoryRoomCredentials(() => {
+  const credentials = roomKitState.getCredentials();
+  return credentials && { sdkAppID: credentials.sdkAppID };
+});
+
+void (async () => {
+  const request = JSON.stringify({
+    api: 'LoginModule.setFramework',
+    params: { component: 18, language: 6 },
+  });
+  await atomicState.room.callExperimentalAPI(request);
+})().catch(error => console.warn('[RoomKit] setFramework failed:', error));
 
 // Core API
 export { RoomLayoutTemplate } from './features/RoomView/layoutRules';
@@ -142,15 +161,3 @@ export type {
   ScheduleRoomInput,
   SettingsTab,
 } from './features';
-
-TUIRoomEngine.once('ready', () => {
-  TUIRoomEngine.callExperimentalAPI(
-    JSON.stringify({
-      api: 'setFramework',
-      params: {
-        component: 'TUIRoomKit',
-        language: 'react',
-      },
-    }),
-  );
-});

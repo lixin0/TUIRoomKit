@@ -35,14 +35,14 @@
         >
           <div
             v-for="contact in visibleContacts"
-            :key="contact.userId"
+            :key="contact.userID"
             class="user-picker-pc-row"
             :class="{
-              'is-selected': isPicked(contact.userId),
+              'is-selected': isPicked(contact.userID),
               'is-disabled': contact.occupied,
             }"
             role="option"
-            :aria-selected="isPicked(contact.userId)"
+            :aria-selected="isPicked(contact.userID)"
             :aria-disabled="contact.occupied || undefined"
             :tabindex="contact.occupied ? -1 : 0"
             @click="pick(contact)"
@@ -67,7 +67,7 @@
             <div v-if="visibleContacts.length" class="user-picker-pc-uid-sep" />
             <p v-else class="user-picker-pc-uid-hint">
               <IconInfo :size="12" />
-              <span>{{ t('UserPicker.UserIdNotInContacts', { id: typedUserId }) }}</span>
+              <span>{{ t('UserPicker.UserIDNotInContacts', { id: typedUserId }) }}</span>
             </p>
             <div
               class="user-picker-pc-row user-picker-pc-uid-action"
@@ -81,15 +81,15 @@
               <span class="user-picker-pc-uid-icon"><IconUserPlus :size="18" /></span>
               <div class="user-picker-pc-meta">
                 <div class="user-picker-pc-name">
-                  {{ t('UserPicker.UserIdAddTitle') }}<span class="user-picker-pc-uid-code">{{ typedUserId }}</span>
+                  {{ t('UserPicker.UserIDAddTitle') }}<span class="user-picker-pc-uid-code">{{ typedUserId }}</span>
                 </div>
                 <div class="user-picker-pc-sub">
-                  {{ t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoomDesc' : 'UserPicker.UserIdAddDesc') }}
+                  {{ t(isTypedUserIdJoined ? 'UserPicker.UserIDInRoomDesc' : 'UserPicker.UserIDAddDesc') }}
                 </div>
               </div>
               <span class="user-picker-pc-uid-btn" :class="{ 'is-joined': isTypedUserIdJoined }">
                 <IconPlus v-if="!isTypedUserIdJoined" :size="10" />
-                {{ t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoom' : 'UserPicker.UserIdAdd') }}
+                {{ t(isTypedUserIdJoined ? 'UserPicker.UserIDInRoom' : 'UserPicker.UserIDAdd') }}
               </span>
             </div>
           </template>
@@ -121,7 +121,7 @@
           </TUIButton>
         </div>
         <div ref="sideListRef" class="user-picker-pc-side-list">
-          <div v-for="contact in picked" :key="contact.userId" class="user-picker-pc-side-row">
+          <div v-for="contact in picked" :key="contact.userID" class="user-picker-pc-side-row">
             <TUIAvatar
               class="user-picker-pc-avatar"
               :size="32"
@@ -134,7 +134,7 @@
               variant="ghost"
               size="sm"
               :aria-label="t('Participants.ContactDeselect', { name: contact.userName })"
-              @click="toggle(contact.userId)"
+              @click="toggle(contact.userID)"
             >
               <IconClose :size="10" />
             </TUIButton>
@@ -180,7 +180,7 @@ const props = withDefaults(defineProps<{
   /** Accounts already in the room; typing one shows it as joined instead of addable. */
   joinedIds?: string[];
   selectedIds?: string[];
-  /** Lets the search add a real account that is not in the contacts, by its userId. */
+  /** Lets the search add a real account that is not in the contacts, by its userID. */
   canAddByUserId?: boolean;
 }>(), {
   mode: 'meeting',
@@ -212,7 +212,7 @@ const {
 
 const typedUserId = computed(() => searchKeyword.value.trim());
 const isTypedUserIdTaken = computed(() => isPicked(typedUserId.value)
-  || contacts.value.some(contact => contact.userId === typedUserId.value));
+  || contacts.value.some(contact => contact.userID === typedUserId.value));
 const userIdLookupStatus = useUserIdLookup(() => (
   props.canAddByUserId && !isTypedUserIdTaken.value ? typedUserId.value : ''
 ));
@@ -247,8 +247,8 @@ function pick(contact: PickerContact) {
   if (contact.occupied) {
     return;
   }
-  const adding = !isPicked(contact.userId);
-  toggle(contact.userId);
+  const adding = !isPicked(contact.userID);
+  toggle(contact.userID);
   if (adding) {
     scrollSideListToEnd();
   }
@@ -258,9 +258,9 @@ function addTypedUserId() {
   if (!canAddTypedUserId.value || isTypedUserIdJoined.value) {
     return;
   }
-  const userId = typedUserId.value;
-  addUserId(userId);
-  TUIToast.success(t('UserPicker.UserIdAdded', { name: userId }));
+  const userID = typedUserId.value;
+  addUserId(userID);
+  TUIToast.success(t('UserPicker.UserIDAdded', { name: userID }));
   searchKeyword.value = '';
   mainRef.value?.querySelector<HTMLInputElement>('.user-picker-pc-search input')?.focus();
   scrollSideListToEnd();

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useFreeBeautyState } from 'tuikit-atomicx-react/room';
+import { useBaseBeautyStore } from 'tuikit-atomicx-react/room';
 import { IconReset, TUISlider, TUISwitch, TUIToast } from '../../../base';
 import { t, useI18n } from '../../../i18n';
 import {
+  fromBaseBeautyState,
   isBeautyEnabled,
-  normalizeBeautyLevels,
+  toBaseBeautyState,
   ZERO_BEAUTY,
 } from './beauty';
 import type { BeautyLevels } from './beauty';
@@ -27,7 +28,7 @@ const rows: Array<{ key: keyof BeautyLevels; labelKey: string }> = [
 export function BeautySettings(props: BeautySettingsProps) {
   const { previewReady = true, compact = false, className, style } = props;
   const { language, t: translate } = useI18n();
-  const { beautyConfig, setFreeBeauty, saveBeautySetting } = useFreeBeautyState();
+  const { smoothLevel, whitenessLevel, ruddyLevel, setBeautyLevels } = useBaseBeautyStore();
   const isEnglish = language.toLowerCase().startsWith('en');
 
   const [enabled, setEnabledState] = useState(false);
@@ -37,10 +38,6 @@ export function BeautySettings(props: BeautySettingsProps) {
   const draftRef = useRef<BeautyLevels>({ ...ZERO_BEAUTY });
   const didPreviewRef = useRef(false);
   const applyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const beautyConfigRef = useRef(beautyConfig);
-  beautyConfigRef.current = beautyConfig;
-  const actionsRef = useRef({ setFreeBeauty, saveBeautySetting });
-  actionsRef.current = { setFreeBeauty, saveBeautySetting };
 
   function setEnabled(next: boolean) {
     enabledRef.current = next;
@@ -57,19 +54,13 @@ export function BeautySettings(props: BeautySettingsProps) {
   }
 
   function restore() {
-    const levels = normalizeBeautyLevels(beautyConfigRef.current);
+    const levels = fromBaseBeautyState({ smoothLevel, whitenessLevel, ruddyLevel });
     setDraft(levels);
     setEnabled(isBeautyEnabled(levels));
   }
 
   async function commit(levels: BeautyLevels) {
-    await actionsRef.current.setFreeBeauty(levels);
-    // setFreeBeauty only drives enableTestBeautyStyle (camera-test preview).
-    // saveBeautySetting calls setBeautyStyle on the published conference stream.
-    await actionsRef.current.saveBeautySetting();
-    // saveBeautySetting clears the AtomicX cache; refill it so a later camera-on
-    // watch reapplies these levels instead of zeros.
-    await actionsRef.current.setFreeBeauty(levels);
+    await setBeautyLevels(toBaseBeautyState(levels));
     didPreviewRef.current = true;
   }
 

@@ -1,11 +1,12 @@
 import { roomKitState, useRoomKitState } from '../../../core/useRoomKitState';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
+import { VideoStreamType, useLoginStore, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import {
   IconMembers,
   IconChat,
-  IconAITranscription,
+  IconSpeechToText,
+  IconMinutes,
   IconPhone,
   IconPipEmpty,
   RoomKitProvider,
@@ -16,6 +17,7 @@ import {
   TUILoading,
   TUIMessageBox,
   TUIPopover,
+  TUIWatermark,
   useFullscreen,
 } from '../../../base';
 import type { RoomKitProviderExpose } from '../../../base';
@@ -32,6 +34,7 @@ import {
   CloudRecordingStatusPC,
   CurrentRoomInfoPC,
   LayoutButton,
+  LiveSummary,
   LocalNetworkInfoPC,
   MicButton,
   MiniWindow,
@@ -44,9 +47,13 @@ import {
   ScreenShareButton,
   SettingButtonPC,
   SettingsDialogPC,
+  SummaryButtonPC,
+  SummaryStatusPC,
   TranscriptList,
+  TranscriptionStatusPC,
   useASRState,
   useQualityMonitor,
+  useSummaryState,
   WhiteboardButton,
   WhiteboardView,
 } from '../../../features';
@@ -55,6 +62,7 @@ import type { MiniWindowExpose } from '../../../features/MiniWindow/MiniWindow';
 import OverflowToolbarPC from '../../../layouts/OverflowToolbarPC';
 import RoomSidePanelPC from '../../../layouts/RoomSidePanelPC/RoomSidePanelPC';
 import type { RoomSidePanelPCExpose, SidePanelTab } from '../../../layouts/RoomSidePanelPC/RoomSidePanelPC';
+import { useStatusOverflow } from '../../../layouts/TopbarStatusButton/useStatusOverflow';
 import { useAutoPlayDialog } from './hooks/useAutoPlayDialog';
 import { useConferenceSize } from './hooks/useConferenceSize';
 import { useRoomExit } from './hooks/useRoomExit';
@@ -88,10 +96,32 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
     },
   }), []);
 
-  const { layoutTemplate, stageStream, setLayoutTemplate, handleStreamDoubleClick } = useRoomLayoutState();
+  const [isStageInPip, setIsStageInPip] = useState(false);
+  const [pipPicture, setPipPicture] = useState<HTMLElement | null>(null);
+  const { layoutTemplate, stageStream, setLayoutTemplate, handleStreamDoubleClick } = useRoomLayoutState(isStageInPip);
+  const reuseStage = stageStream?.streamType === VideoStreamType.Screen;
+  const pipTarget = reuseStage && isStageInPip ? pipPicture : null;
+  const stageHostRef = useRef<HTMLDivElement | null>(null);
+  const stageContentRef = useRef<HTMLDivElement | null>(null);
+
+  /* Keep an active share view mounted in the opener document and move its DOM node into PiP
+     so its video and annotation canvases stay intact (matching Vue's <Teleport> behavior). */
+  useLayoutEffect(() => {
+    const content = stageContentRef.current;
+    const host = stageHostRef.current;
+    if (!pipTarget || !content) {
+      return undefined;
+    }
+    pipTarget.appendChild(content);
+    return () => {
+      if (host && content.parentNode !== host) {
+        host.appendChild(content);
+      }
+    };
+  }, [pipTarget]);
   const uiConfig = useRoomKitState();
   const ParticipantViewUI = uiConfig.participantViewUI;
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
   const participantCount = currentRoom?.participantCount ?? 0;
   // Mounted before the join runs, unlike the meeting chrome below, which is what the
   // recording notice inside needs to catch the start event a late joiner receives.
@@ -117,8 +147,14 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
     onLeave?.();
   }
 
-  const { loginUserInfo } = useLoginState();
-  const localUserName = loginUserInfo?.userName || loginUserInfo?.userId || '';
+  const { loginUserInfo } = useLoginStore();
+  const { localParticipant } = useRoomParticipantStore();
+  const localUserName = loginUserInfo?.nickname || loginUserInfo?.userID || '';
+  const watermarkName = localParticipant?.nameCard || localParticipant?.userName || loginUserInfo?.nickname || '';
+  const watermarkUserID = localParticipant?.userID || loginUserInfo?.userID || '';
+  const watermarkText = watermarkName && watermarkUserID && watermarkName !== watermarkUserID
+    ? `${watermarkName} ${watermarkUserID}`
+    : (watermarkName || watermarkUserID);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('audio');
@@ -134,35 +170,39 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
   const miniViewRef = useRef<MiniWindowExpose | null>(null);
   // While the meeting plays in the system window, the stage gives way to a placeholder so the
   // two never show the same picture side by side.
-  const [isStageInPip, setIsStageInPip] = useState(false);
   // Without Document PiP there is nowhere useful to minimize to, so the menu entry stays hidden.
   const [pipSupported] = useState(() => isPictureInPictureSupported());
 
   const { isCaptionShown } = useASRState();
+  const { isSummaryOn } = useSummaryState();
 
   const PANEL_TABS: SidePanelTab[] = [
     { id: 'chat', label: t('Room.ChatPanel'), icon: IconChat },
     { id: 'participants', label: t('Participants.PanelCount', { count: participantCount }), icon: IconMembers },
-    { id: 'transcript', label: t('AITools.RealtimeMessageList'), icon: IconAITranscription },
+    { id: 'transcript', label: t('AITools.RealtimeMessageList'), icon: IconSpeechToText },
+    { id: 'minutes', label: t('Summary.InMeetingTitle'), icon: IconMinutes },
   ];
+
+  const topbarLeftRef = useRef<HTMLDivElement | null>(null);
+  const topbarRightRef = useRef<HTMLDivElement | null>(null);
+  const statusCompact = useStatusOverflow(() => topbarLeftRef.current, () => topbarRightRef.current);
 
   const sidePanelRef = useRef<RoomSidePanelPCExpose | null>(null);
   const [openedPanels, setOpenedPanels] = useState<string[]>([]);
   const [activePanel, setActivePanel] = useState<string | null>(null);
 
-  /**
-   * The caption menu's transcript action is labelled by state ("关闭文字转写" /
-   * "显示文字转写"), so the behaviour must always match the label: when the
-   * panel is open — even while another tab is active — the action CLOSES it.
-   * `toggle()` cannot do that: with another tab active it would focus the
-   * transcript tab instead of closing it.
-   */
-  function toggleTranscriptPanel() {
-    if (openedPanels.includes('transcript')) {
-      sidePanelRef.current?.close('transcript');
+  useEffect(() => {
+    if (!isSummaryOn) {
+      sidePanelRef.current?.close('minutes');
+    }
+  }, [isSummaryOn]);
+
+  function toggleMinutesPanel(open: boolean) {
+    if (open) {
+      sidePanelRef.current?.open('minutes');
       return;
     }
-    sidePanelRef.current?.open('transcript');
+    sidePanelRef.current?.close('minutes');
   }
 
   function renderPanels(activeId: string | null): ReactNode {
@@ -188,6 +228,11 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
             style={{ display: activeId === 'transcript' ? undefined : 'none' }}
           />
         )}
+        {openedPanels.includes('minutes') && (
+          <div style={{ display: activeId === 'minutes' ? undefined : 'none', height: '100%' }}>
+            <LiveSummary />
+          </div>
+        )}
       </>
     );
   }
@@ -198,17 +243,23 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
         {!isEnteringRoom && (
           <>
             <header className="conference-topbar">
-              <div className="conference-topbar-left">
+              <div ref={topbarLeftRef} className="conference-topbar-left">
                 <CurrentRoomInfoPC shareLink={uiConfig.shareLink} narrow={size === 'thin'} />
                 <LocalNetworkInfoPC />
-                <CloudRecordingStatusPC />
+                <CloudRecordingStatusPC compact={statusCompact} />
+                {uiConfig.widgetVisible.SummaryWidget !== false && (
+                  <SummaryStatusPC compact={statusCompact} />
+                )}
+                {uiConfig.widgetVisible.AIToolsWidget !== false && (
+                  <TranscriptionStatusPC compact={statusCompact} />
+                )}
               </div>
 
-              <div className="conference-topbar-right">
+              <div ref={topbarRightRef} className="conference-topbar-right">
                 <LayoutButton layoutTemplate={layoutTemplate} onUpdateLayoutTemplate={setLayoutTemplate} />
                 {localUserName && (
                   <div className="conference-user">
-                    <TUIAvatar size={20} src={loginUserInfo?.avatarUrl} alt={localUserName} />
+                    <TUIAvatar size={20} src={loginUserInfo?.avatarURL} alt={localUserName} />
                     <span className="conference-user-name" title={localUserName}>{localUserName}</span>
                   </div>
                 )}
@@ -217,26 +268,37 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
 
             <main className="conference-body">
               <section className={['conference-stage', size === 'wide' && openedPanels.length > 0 ? 'conference-stage-docked' : ''].filter(Boolean).join(' ')}>
-                {/* Unmounted, not hidden: a hidden stage still holds the share's view, and the SDK binds an annotation to the first one. */}
-                {!isStageInPip && (
-                  <RoomViewPC
-                    layoutTemplate={layoutTemplate}
-                    stageStream={stageStream}
-                    hideOverlay={Boolean(ParticipantViewUI)}
-                    onStreamDoubleClick={handleStreamDoubleClick}
-                    participantViewUISlot={({ participant, streamType, tileRole }) => (
-                      <>
-                        <WhiteboardView participant={participant} streamType={streamType} />
-                        {ParticipantViewUI && <ParticipantViewUI participant={participant} streamType={streamType} />}
-                        {/* A thumbnail is too small to draw on; the room holds the stage while annotating. */}
-                        {tileRole === 'stage' && (
-                          <div className="conference-share-actions">
-                            {uiConfig.widgetVisible.AnnotationWidget !== false && <AnnotationButton participant={participant} streamType={streamType} />}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  />
+                {/* Keep an active share view mounted and move it into PiP so its video and annotation canvases stay intact. */}
+                {(!isStageInPip || reuseStage) && (
+                  <div
+                    ref={stageHostRef}
+                    className={isStageInPip ? 'conference-stage-pip-host' : 'conference-stage-view'}
+                    aria-hidden={isStageInPip || undefined}
+                  >
+                    <div ref={stageContentRef} className="conference-stage-content">
+                      <TUIWatermark content={watermarkText}>
+                        <RoomViewPC
+                          layoutTemplate={layoutTemplate}
+                          stageStream={stageStream}
+                          hideActions={isStageInPip}
+                          hideOverlay={Boolean(ParticipantViewUI)}
+                          onStreamDoubleClick={handleStreamDoubleClick}
+                          participantViewUISlot={({ participant, streamType, tileRole }) => (
+                            <>
+                              <WhiteboardView participant={participant} streamType={streamType} />
+                              {ParticipantViewUI && <ParticipantViewUI participant={participant} streamType={streamType} />}
+                              {/* A thumbnail is read-only. Only the stage offers annotation controls. */}
+                              {tileRole === 'stage' && !isStageInPip && (
+                                <div className="conference-share-actions">
+                                  {uiConfig.widgetVisible.AnnotationWidget !== false && <AnnotationButton participant={participant} streamType={streamType} />}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        />
+                      </TUIWatermark>
+                    </div>
+                  </div>
                 )}
                 {isStageInPip && (
                   <div className="conference-pip-holder">
@@ -250,7 +312,7 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
                 )}
                 {isCaptionShown && (
                   <CaptionOverlay
-                    transcriptOpen={openedPanels.includes('transcript')}
+                    transcriptOpen={activePanel === 'transcript'}
                     onToggleTranscript={() => sidePanelRef.current?.toggle('transcript')}
                   />
                 )}
@@ -285,11 +347,18 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
                       </ScreenShareButton>
                     )}
                     {uiConfig.widgetVisible.RecordingWidget !== false && <CloudRecordingButtonPC />}
+                    {uiConfig.widgetVisible.SummaryWidget !== false && (
+                      <SummaryButtonPC
+                        active={openedPanels.includes('minutes')}
+                        panelOpen={activePanel === 'minutes'}
+                        onTogglePanel={toggleMinutesPanel}
+                      />
+                    )}
                     {uiConfig.widgetVisible.AIToolsWidget !== false && (
                       <CaptionButton
-                        active={isCaptionShown || openedPanels.includes('transcript')}
-                        transcriptOpen={openedPanels.includes('transcript')}
-                        onToggleTranscript={toggleTranscriptPanel}
+                        active={openedPanels.includes('transcript')}
+                        transcriptOpen={activePanel === 'transcript'}
+                        onToggleTranscript={() => sidePanelRef.current?.toggle('transcript')}
                       />
                     )}
                     {uiConfig.widgetVisible.SettingsWidget !== false && <SettingButtonPC active={settingsOpen} onClick={() => openSettings()} />}
@@ -360,7 +429,12 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
               onClose={() => setSettingsOpen(false)}
             />
 
-            <MiniWindow ref={miniViewRef} onPipChange={setIsStageInPip} />
+            <MiniWindow
+              ref={miniViewRef}
+              reuseStage={reuseStage}
+              onPipChange={setIsStageInPip}
+              onPictureChange={setPipPicture}
+            />
           </>
         )}
 

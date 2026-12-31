@@ -44,7 +44,8 @@ export const buildCaptionWords = (options: {
   graphemes: string[];
   revealedCount: number;
   isCompleted: boolean;
-  settledIndices: Set<number>;
+  /** Graphemes below this index finished their enter animation. */
+  settledCount: number;
 }): CaptionWord[] => {
   const visible = options.graphemes.slice(0, Math.max(0, options.revealedCount));
   const words: CaptionWord[] = [];
@@ -58,7 +59,7 @@ export const buildCaptionWords = (options: {
       return {
         key: `c:${charIndex}`,
         ch,
-        isEnter: !options.isCompleted && !options.settledIndices.has(charIndex),
+        isEnter: !options.isCompleted && charIndex >= options.settledCount,
       };
     });
     words.push({

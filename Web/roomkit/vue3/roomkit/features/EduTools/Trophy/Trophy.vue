@@ -4,8 +4,8 @@
       v-for="item in queue"
       :key="item.seq"
       class="trophy-fx"
-      :class="{ 'is-idle': !landing(item.userId) }"
-      :style="fxVars(item.userId)"
+      :class="{ 'is-idle': !landing(item.userID) }"
+      :style="fxVars(item.userID)"
       aria-hidden="true"
     >
     <div class="trophy-fx-veil" />
@@ -168,8 +168,8 @@ const LANDING_BADGE_OFFSET_Y = 13;
 
 /** The burst flies toward the awarded member's trophy badge when the awarded
  * member is on the scene's stage; nobody on stage means no flight at all. */
-function landing(userId: string): { x: number; y: number } | null {
-  const tile = document.querySelector<HTMLElement>(`[data-trophy-landing="${CSS.escape(userId)}"]`);
+function landing(userID: string): { x: number; y: number } | null {
+  const tile = document.querySelector<HTMLElement>(`[data-trophy-landing="${CSS.escape(userID)}"]`);
   if (!tile) {
     return null;
   }
@@ -180,8 +180,8 @@ function landing(userId: string): { x: number; y: number } | null {
   };
 }
 
-function fxVars(userId: string): Record<string, string> {
-  const point = landing(userId);
+function fxVars(userID: string): Record<string, string> {
+  const point = landing(userID);
   return point
     ? { '--fly-x': `${point.x}px`, '--fly-y': `${point.y}px` }
     : { '--fly-x': '0px', '--fly-y': '0px' };

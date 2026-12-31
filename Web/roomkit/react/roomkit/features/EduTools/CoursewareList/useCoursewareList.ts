@@ -98,7 +98,7 @@ function toRow(file: CoursewareItem): CoursewareRow {
   const pageLabel = Number.isFinite(pages) && pages > 0 ? t('Education.Courseware.PageCount', { n: pages }) : '';
   const sizeText = size > 0 ? sizeLabel(size) : '';
   return {
-    id: String(file.coursewareId),
+    id: String(file.coursewareID),
     name: file.name || '',
     kind,
     tag: ext ? TAG_BY_KIND[kind] : '',
@@ -106,7 +106,7 @@ function toRow(file: CoursewareItem): CoursewareRow {
     pageLabel,
     sizeLabel: sizeText,
     local: false,
-    preview: file.previewImageUrl || '',
+    preview: file.previewImageURL || '',
     source: file.url || '',
   };
 }

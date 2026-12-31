@@ -3,7 +3,7 @@
     :label="label || t('Participants.Panel')"
     :icon="IconMembers"
     :active="active"
-    @click="handleClick"
+    @click="emit('click')"
   >
     <template #icon>
       <IconMembers :size="22" />
@@ -17,19 +17,12 @@
 <script setup lang="ts">
 import { IconMembers, t } from '../../../base';
 import ToolbarButtonPC from '../../../layouts/ToolbarButtonPC/ToolbarButtonPC.vue';
-import { useParticipantAutoLoad, useParticipantCount } from '../participantData';
+import { useParticipantCount } from '../participantData';
 
 withDefaults(defineProps<{ active?: boolean; label?: string }>(), { active: false, label: '' });
 const emit = defineEmits<{ click: [] }>();
 
-const { refreshParticipants } = useParticipantAutoLoad();
 const { count, countLabel } = useParticipantCount();
-
-/** The room watch can miss the first empty load if the engine is not ready yet. */
-function handleClick() {
-  void refreshParticipants();
-  emit('click');
-}
 </script>
 
 <style scoped lang="scss" src="./ParticipantButtonPC.scss"></style>

@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  useVirtualBackgroundState,
-  VirtualBackgroundEvent,
-  VirtualBackgroundType,
-} from 'tuikit-atomicx-react/room';
-import type { VirtualBackgroundConfig } from 'tuikit-atomicx-react/room';
+import { useDeviceStore } from 'tuikit-atomicx-react/room';
+import TRTCCloud from 'trtc-cloud-js-sdk';
 import { IconClose, IconVirtualBg, TUIToast } from '../../../base';
 import { t, useI18n } from '../../../i18n';
 import backdrop from './assets/backdrop.jpeg';
@@ -20,6 +16,7 @@ import readingCorner from './assets/reading-corner.jpeg';
 import scienceLab from './assets/science-lab.jpeg';
 import studyRoom from './assets/study-room.jpeg';
 import {
+  applyVirtualBackground,
   cachedBackgroundImage,
   createDefaultBackgroundOptions,
   ERR_VIRTUAL_BACKGROUND_PACKAGE_REQUIRED,
@@ -31,6 +28,13 @@ import {
 } from './virtualBackground';
 import type { BackgroundOption, BackgroundPhoto, VirtualBackgroundParams } from './virtualBackground';
 import './VirtualBackgroundSettings.scss';
+
+type RTCEvents = {
+  on: (event: string, listener: (code: number) => void) => void;
+  off: (event: string, listener: (code: number) => void) => void;
+};
+
+let virtualBackgroundConfig: VirtualBackgroundParams | undefined;
 
 export interface VirtualBackgroundSettingsProps {
   previewReady?: boolean;
@@ -66,20 +70,6 @@ function hydratePhotoPaths(list: BackgroundOption[]): BackgroundOption[] {
   });
 }
 
-function toAtomicConfig(params: VirtualBackgroundParams): VirtualBackgroundConfig {
-  if (!params.enable) {
-    return { enable: false };
-  }
-  if (params.type === 'blur') {
-    return { enable: true, type: VirtualBackgroundType.blur };
-  }
-  return {
-    enable: true,
-    type: VirtualBackgroundType.image,
-    imagePath: params.imagePath,
-  };
-}
-
 function showError(error: unknown, fallbackKey: string) {
   const code = (error as { code?: number } | undefined)?.code;
   const messageKey = code === ERR_VIRTUAL_BACKGROUND_PACKAGE_REQUIRED
@@ -88,22 +78,26 @@ function showError(error: unknown, fallbackKey: string) {
   TUIToast.error(t(messageKey));
 }
 
-function handleAbort() {
-  TUIToast.error(t('VirtualBackground.Aborted'));
+function handleAbort(code: number) {
+  if (code === -1006) {
+    TUIToast.error(t('VirtualBackground.Aborted'));
+  }
+}
+
+function isVirtualBackgroundSupported(): boolean {
+  try {
+    const plugin = TRTCCloud.getPlugin('VirtualBackground');
+    return !!plugin && 'isSupported' in plugin && plugin.isSupported();
+  } catch {
+    return false;
+  }
 }
 
 export function VirtualBackgroundSettings(props: VirtualBackgroundSettingsProps) {
   const { previewReady = true, compact = false, className, style } = props;
   const { t: translate } = useI18n();
-  const {
-    virtualBackgroundConfig,
-    initVirtualBackground,
-    setVirtualBackground,
-    saveVirtualBackground,
-    isSupported,
-    subscribeEvent,
-    unsubscribeEvent,
-  } = useVirtualBackgroundState();
+  const { isCameraTesting } = useDeviceStore();
+  const cloudRef = useRef<TRTCCloud & RTCEvents>(TRTCCloud.getTRTCShareInstance({}) as TRTCCloud & RTCEvents);
 
   const [options, setOptionsState] = useState<BackgroundOption[]>(
     () => hydratePhotoPaths(createDefaultBackgroundOptions(BACKGROUND_PHOTOS)),
@@ -116,24 +110,8 @@ export function VirtualBackgroundSettings(props: VirtualBackgroundSettingsProps)
   const isReadyRef = useRef(isReady);
   const previewReadyRef = useRef(previewReady);
   previewReadyRef.current = previewReady;
-  const configRef = useRef(virtualBackgroundConfig);
-  configRef.current = virtualBackgroundConfig;
-  const stateRef = useRef({
-    initVirtualBackground,
-    setVirtualBackground,
-    saveVirtualBackground,
-    isSupported,
-    subscribeEvent,
-    unsubscribeEvent,
-  });
-  stateRef.current = {
-    initVirtualBackground,
-    setVirtualBackground,
-    saveVirtualBackground,
-    isSupported,
-    subscribeEvent,
-    unsubscribeEvent,
-  };
+  const isCameraTestingRef = useRef(isCameraTesting);
+  isCameraTestingRef.current = isCameraTesting;
 
   function setOptions(next: BackgroundOption[]) {
     optionsRef.current = next;
@@ -150,14 +128,6 @@ export function VirtualBackgroundSettings(props: VirtualBackgroundSettingsProps)
     setIsReadyState(next);
   }
 
-  function isEnvSupported() {
-    try {
-      return stateRef.current.isSupported();
-    } catch {
-      return false;
-    }
-  }
-
   function labelFor(option: BackgroundOption): string {
     if (option.kind === 'none') {
       return translate('VirtualBackground.Close');
@@ -169,7 +139,7 @@ export function VirtualBackgroundSettings(props: VirtualBackgroundSettingsProps)
   }
 
   function restoreSelection() {
-    const config = configRef.current as VirtualBackgroundParams | undefined;
+    const config = virtualBackgroundConfig;
     const recalled = config?.type === 'image' ? recalledBackgroundId(config.imagePath) : undefined;
     setSelectedId(recalled ?? resolveSelectedBackgroundId(config, optionsRef.current));
   }
@@ -180,11 +150,9 @@ export function VirtualBackgroundSettings(props: VirtualBackgroundSettingsProps)
     if (option.kind === 'image') {
       setOptions(optionsRef.current.map(item => (item.id === option.id ? next : item)));
     }
-    const config = toAtomicConfig(toVirtualBackgroundParams(next));
-    await stateRef.current.setVirtualBackground(config);
-    // setVirtualBackground only enables the camera-test preview. Persist onto
-    // the published conference stream immediately so the in-room view updates.
-    await stateRef.current.saveVirtualBackground();
+    const config = toVirtualBackgroundParams(next);
+    await applyVirtualBackground(cloudRef.current, config, isCameraTestingRef.current);
+    virtualBackgroundConfig = config;
   }
 
   async function applyCurrent() {
@@ -209,24 +177,25 @@ export function VirtualBackgroundSettings(props: VirtualBackgroundSettingsProps)
     try {
       await apply(option);
     } catch (error) {
+      restoreSelection();
       showError(error, 'VirtualBackground.ApplyFailed');
     }
   }
 
-  const fnsRef = useRef({ restoreSelection, applyCurrent, isEnvSupported });
-  fnsRef.current = { restoreSelection, applyCurrent, isEnvSupported };
+  const fnsRef = useRef({ restoreSelection, applyCurrent });
+  fnsRef.current = { restoreSelection, applyCurrent };
 
   useEffect(() => {
     let disposed = false;
-    const { subscribeEvent: subscribe, unsubscribeEvent: unsubscribe } = stateRef.current;
-    subscribe(VirtualBackgroundEvent.onAbort, handleAbort);
+    const cloud = cloudRef.current;
+    if (!isVirtualBackgroundSupported()) {
+      TUIToast.error(t('VirtualBackground.NotSupported'));
+      return undefined;
+    }
+    cloud.on('onError', handleAbort);
     (async () => {
-      if (!fnsRef.current.isEnvSupported()) {
-        TUIToast.error(t('VirtualBackground.NotSupported'));
-        return;
-      }
       try {
-        await stateRef.current.initVirtualBackground({ assetsPath: VIRTUAL_BACKGROUND_ASSETS_PATH });
+        await cloud.useVirtualBackground(VIRTUAL_BACKGROUND_ASSETS_PATH);
         if (disposed) {
           return;
         }
@@ -239,7 +208,7 @@ export function VirtualBackgroundSettings(props: VirtualBackgroundSettingsProps)
     })();
     return () => {
       disposed = true;
-      unsubscribe(VirtualBackgroundEvent.onAbort, handleAbort);
+      cloud.off('onError', handleAbort);
     };
   }, []);
 

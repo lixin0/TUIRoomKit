@@ -165,26 +165,11 @@
   --cap-row-gap: 7px;
 
   padding: 10px 12px 11px;
-  color: var(--rk-text-primary);
-  background: color-mix(in srgb, var(--rk-bg-surface) 88%, transparent);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--rk-border);
   border-radius: 12px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 
-  &.cap-panel-empty {
-    min-height: 0;
-  }
-
   .cap-placeholder {
-    box-sizing: border-box;
-    padding-right: var(--cap-action-reserve);
-    padding-left: var(--cap-action-reserve);
-  }
-
-  .cap-placeholder-text {
-    min-width: 0;
-    max-width: 100%;
+    padding-inline: var(--cap-action-reserve);
   }
 
   .cap-row {
@@ -196,18 +181,8 @@
   }
 
   .cap-speaker {
-    font-size: var(--rk-fs-sm);
     font-weight: 500;
     line-height: 16px;
-    color: var(--rk-text-secondary);
-  }
-
-  .cap-line-secondary {
-    color: var(--rk-text-tertiary);
-  }
-
-  .cap-live {
-    color: var(--rk-text-tertiary);
   }
 }
 

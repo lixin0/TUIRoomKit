@@ -8,10 +8,6 @@
   border-top: 1px solid var(--rk-border);
 }
 
-.room-chat-mobile .message-input-disabled {
-  opacity: 0.6;
-}
-
 .room-chat-mobile .message-input-tools {
   display: flex;
   flex: none;
@@ -106,6 +102,7 @@
 
 .room-chat-mobile .message-input-disabled .message-input-field {
   color: var(--rk-text-disabled);
+  opacity: 0.6;
 }
 
 .rk-scene-education .room-chat-mobile .message-input-field {

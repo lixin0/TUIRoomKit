@@ -17,9 +17,9 @@ import {
   DeviceError,
   DeviceStatus,
   DeviceType,
-  useDeviceState,
-  useRoomParticipantState,
-  useRoomState,
+  useDeviceStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-vue3/room';
 import { IconMicOff, TUIToast, t } from '../../../base';
 import { useParticipantPermission } from '../../Participants/participantData';
@@ -32,13 +32,13 @@ withDefaults(defineProps<{
   size?: number;
 }>(), { size: 20 });
 
-const { microphoneStatus, microphoneLastError, openLocalMicrophone } = useDeviceState();
-const { currentRoom } = useRoomState();
-const { muteMicrophone, unmuteMicrophone } = useRoomParticipantState();
+const { microphoneStatus, microphoneLastError, openLocalMicrophone } = useDeviceStore();
+const { currentRoom } = useRoomStore();
+const { localParticipant, muteMicrophone, unmuteMicrophone } = useRoomParticipantStore();
 const { handleDeviceError, microphoneFault } = useDeviceFault();
 
 const isProcessing = ref(false);
-const microphoneOn = computed(() => microphoneStatus.value === DeviceStatus.On);
+const microphoneOn = computed(() => localParticipant.value?.microphoneStatus === DeviceStatus.On);
 const hasDeviceError = computed(() =>
   microphoneLastError.value !== DeviceError.NoError || !!microphoneFault.value,
 );
@@ -64,9 +64,11 @@ async function toggleMicrophone() {
   isProcessing.value = true;
   try {
     if (wasOn) {
-      await muteMicrophone();
+      muteMicrophone();
     } else {
-      await openLocalMicrophone();
+      if (microphoneStatus.value !== DeviceStatus.On) {
+        await openLocalMicrophone();
+      }
       await unmuteMicrophone();
     }
   } catch (error) {

@@ -1,101 +1,63 @@
 import { computed, toValue } from 'vue';
 import type { MaybeRefOrGetter } from 'vue';
-import { useAITranscriberState } from 'tuikit-atomicx-vue3/room';
-import { IconAI, IconAISubtitleCC, IconAITranscription, t } from '../../../base';
+import { IconAISubtitleCC, IconPause, IconSpeechToText, t } from '../../../base';
 import type { OverflowSubmenuItem } from '../../../layouts/OverflowToolbarPC/overflowItem';
 import { useASRState } from '../useASRState';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 
-/**
- * Caption-entry actions shared by the PC dropdown, the overflow drill-in, and the
- * H5 sheet. Each surface picks its own labels and controls; the enable rules stay here.
- */
 export function useCaptionEntryMenu(
   transcriptOpen: MaybeRefOrGetter<boolean>,
   onToggleTranscript: () => void,
 ) {
-  const { capViewOpen, presentCaptionHint, hideCaptionOverlay } = useSubtitleViewState();
-  const { asrOn, canManageASR, confirmStartASR, confirmStopASR } = useASRState();
-  const { realtimeMessageList } = useAITranscriberState();
+  const { capViewOpen } = useSubtitleViewState();
+  const { asrOn, confirmStopASR, toggleLiveCaptions, ensureASRStarted } = useASRState();
 
   const isTranscriptOpen = computed(() => toValue(transcriptOpen));
-  const showWaitHint = computed(() => !asrOn.value && !canManageASR.value);
-  const captionDisabled = computed(() => !asrOn.value);
-  const hasTranscript = computed(() => realtimeMessageList.value.some(message => (
-    Boolean(message.sourceText)
-  )));
-  const transcriptDisabled = computed(() => (
-    !asrOn.value && !isTranscriptOpen.value && !hasTranscript.value
-  ));
-  const isCaptionChecked = computed(() => asrOn.value && capViewOpen.value);
-
-  const transcriptionLabel = computed(() => (
-    asrOn.value ? t('AITools.TranscriptionStop') : t('AITools.TranscriptionStart')
-  ));
-  const captionLabel = computed(() => (
-    isCaptionChecked.value ? t('AITools.SubtitlesClose') : t('AITools.SubtitlesOpen')
-  ));
-  const recordLabel = computed(() => (
-    isTranscriptOpen.value
-      ? t('AITools.RealtimeMessageListClose')
-      : t('AITools.RealtimeMessageListOpen')
-  ));
-  const note = computed(() => (showWaitHint.value ? t('AITools.WaitHost') : ''));
+  const isCaptionChecked = computed(() => capViewOpen.value);
 
   const items = computed<OverflowSubmenuItem[]>(() => {
-    const rows: OverflowSubmenuItem[] = [];
-    if (canManageASR.value) {
-      rows.push({
-        command: 'transcription',
-        label: transcriptionLabel.value,
-        icon: IconAI,
-        checked: asrOn.value,
-      });
-      rows.push({ divider: true });
+    const entries: OverflowSubmenuItem[] = [];
+    if (asrOn.value) {
+      entries.push(
+        {
+          command: 'stop',
+          label: t('AITools.StopTranscription'),
+          icon: IconPause,
+          danger: true,
+        },
+        { divider: true },
+      );
     }
-    rows.push({
-      command: 'caption',
-      label: captionLabel.value,
-      icon: IconAISubtitleCC,
-      disabled: captionDisabled.value,
-    });
-    rows.push({
-      command: 'transcript',
-      label: recordLabel.value,
-      icon: IconAITranscription,
-      disabled: transcriptDisabled.value,
-    });
-    return rows;
+    entries.push(
+      {
+        command: 'caption',
+        label: t(isCaptionChecked.value ? 'AITools.SubtitlesClose' : 'AITools.SubtitlesOpen'),
+        icon: IconAISubtitleCC,
+      },
+      {
+        command: 'transcript',
+        label: t(isTranscriptOpen.value ? 'AITools.RealtimeMessageListClose' : 'AITools.RealtimeMessageListOpen'),
+        icon: IconSpeechToText,
+      },
+    );
+    return entries;
   });
 
   function run(command: string): boolean {
-    if (command === 'transcription') {
-      if (!canManageASR.value) {
-        return false;
-      }
-      if (asrOn.value) {
-        confirmStopASR();
-      } else {
-        confirmStartASR();
-      }
+    if (command === 'stop') {
+      void confirmStopASR();
       return true;
     }
     if (command === 'caption') {
-      if (captionDisabled.value) {
-        return false;
-      }
-      if (isCaptionChecked.value) {
-        hideCaptionOverlay();
-      } else {
-        presentCaptionHint();
-      }
+      toggleLiveCaptions();
       return true;
     }
     if (command === 'transcript') {
-      if (transcriptDisabled.value) {
-        return false;
-      }
+      const opening = !isTranscriptOpen.value;
       onToggleTranscript();
+      if (opening) {
+        ensureASRStarted();
+      }
       return true;
     }
     return false;
@@ -103,15 +65,6 @@ export function useCaptionEntryMenu(
 
   return {
     asrOn,
-    canManageASR,
-    showWaitHint,
-    isCaptionChecked,
-    captionDisabled,
-    transcriptDisabled,
-    transcriptionLabel,
-    captionLabel,
-    recordLabel,
-    note,
     items,
     run,
   };

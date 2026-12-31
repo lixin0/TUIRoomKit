@@ -60,7 +60,7 @@
         </header>
         <div v-if="joinedExpanded" class="participant-panel-rows">
           <TUIEmptyState v-if="joinedRows.length === 0" compact :title="t('Participants.Empty')" />
-          <ParticipantRow v-for="row in joinedRows" :key="row.userId" :row="row" />
+          <ParticipantRow v-for="row in joinedRows" :key="row.userID" :row="row" />
         </div>
       </section>
 
@@ -92,7 +92,7 @@
         </header>
         <div v-if="pendingExpanded" class="participant-panel-rows">
           <TUIEmptyState v-if="pendingRows.length === 0" compact :title="t('Participants.Empty')" />
-          <PendingRow v-for="row in pendingRows" :key="row.userId" :row="row" />
+          <PendingRow v-for="row in pendingRows" :key="row.userID" :row="row" />
         </div>
       </section>
     </div>

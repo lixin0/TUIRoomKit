@@ -1,4 +1,4 @@
-import { useRoomParticipantState } from 'tuikit-atomicx-vue3/room';
+import { useRoomParticipantStore } from 'tuikit-atomicx-vue3/room';
 import { toastRoomError } from '../../utils/roomError';
 
 /**
@@ -33,17 +33,17 @@ const writeChains = new Map<string, Promise<boolean>>();
  * would lose rapid interactions.
  */
 export function writeParticipantMetaData(
-  userId: string,
+  userID: string,
   patch: Record<string, string>,
   fallback: string,
 ): Promise<boolean> {
-  const { updateParticipantMetaData, participantList } = useRoomParticipantState();
-  const previous = writeChains.get(userId) ?? Promise.resolve(true);
+  const { updateParticipantMetaData, participantList } = useRoomParticipantStore();
+  const previous = writeChains.get(userID) ?? Promise.resolve(true);
   const run = previous.then(async () => {
-    const live = participantList.value.find(member => member.userId === userId)?.metaData ?? {};
+    const live = participantList.value.find(member => member.userID === userID)?.metaData ?? {};
     const merged = { ...live, ...patch };
     try {
-      await updateParticipantMetaData({ userId, metaData: merged });
+      await updateParticipantMetaData({ userID, metaData: merged });
       return true;
     } catch (error) {
       console.error('[RoomKit.participants] metaData write failed:', error);
@@ -51,10 +51,10 @@ export function writeParticipantMetaData(
       return false;
     }
   });
-  writeChains.set(userId, run);
+  writeChains.set(userID, run);
   void run.then(() => {
-    if (writeChains.get(userId) === run) {
-      writeChains.delete(userId);
+    if (writeChains.get(userID) === run) {
+      writeChains.delete(userID);
     }
   });
   return run;

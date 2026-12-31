@@ -1,5 +1,5 @@
-import type { MessageInfo } from 'tuikit-atomicx-vue3/chat';
-import { useLoginState, useRoomParticipantState } from 'tuikit-atomicx-vue3/room';
+import type { MessageInfo } from 'tuikit-atomicx-vue3/room';
+import { useLoginStore, useRoomParticipantStore } from 'tuikit-atomicx-vue3/room';
 
 type SenderInfo = {
   name: string;
@@ -7,13 +7,13 @@ type SenderInfo = {
 };
 
 export function useSenderInfo() {
-  const { participantList } = useRoomParticipantState();
-  const { loginUserInfo } = useLoginState();
+  const { participantList } = useRoomParticipantStore();
+  const { loginUserInfo } = useLoginStore();
 
   return (message: MessageInfo): SenderInfo => {
     const { from } = message;
-    const userId = from.userID || '';
-    const participant = participantList.value.find(item => item.userId === userId);
+    const userID = from.userID || '';
+    const participant = participantList.value.find(item => item.userID === userID);
     const name = (
       participant?.nameCard
       || participant?.userName
@@ -21,12 +21,12 @@ export function useSenderInfo() {
       || from.nickname
       || from.friendRemark
       || ''
-    ).trim() || userId;
+    ).trim() || userID;
 
     const selfAvatar = message.isSentBySelf
       ? (loginUserInfo.value as { avatarUrl?: string } | null)?.avatarUrl
       : '';
-    const avatarUrl = (participant?.avatarUrl || selfAvatar || '').trim();
+    const avatarUrl = (participant?.avatarURL || selfAvatar || '').trim();
 
     return { name, avatarUrl };
   };

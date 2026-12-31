@@ -27,7 +27,7 @@
           {{ t('Login.Title') }}
         </h1>
         <p class="login-page-lead">
-          {{ lead || t('Login.LeadUserId') }}
+          {{ lead || t('Login.LeadUserID') }}
         </p>
         <div class="login-page-body">
           <slot />

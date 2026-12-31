@@ -1,4 +1,4 @@
-import type { ContactListProvider } from '../../../core';
+import type { RoomKitContactListProvider } from '../../../core';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
@@ -20,7 +20,7 @@ import PendingRow from './PendingRow';
 import './ParticipantListMobile.scss';
 
 export interface ParticipantListMobileProps {
-  contactList?: ContactListProvider;
+  contactList?: RoomKitContactListProvider;
   className?: string;
   style?: CSSProperties;
 }
@@ -57,8 +57,8 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
   const { toggleAllMicrophone, toggleAllCamera, toggleAllScreenShare } = useRoomControlActions();
   const { invitePickerOpen, setInvitePickerOpen, openInvitePicker, callAll, inviteContacts } = useParticipantCall();
 
-  function openMemberSheet(userId: string) {
-    setSelectedUserId(userId);
+  function openMemberSheet(userID: string) {
+    setSelectedUserId(userID);
     setMemberSheetOpen(true);
   }
 
@@ -142,7 +142,7 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
                     {joinedRows.length === 0 && (
                       <TUIEmptyState compact title={t('Participants.Empty')} />
                     )}
-                    {joinedRows.map(row => <ParticipantRow key={row.userId} row={row} onSelect={openMemberSheet} />)}
+                    {joinedRows.map(row => <ParticipantRow key={row.userID} row={row} onSelect={openMemberSheet} />)}
                   </div>
                 )}
               </section>
@@ -182,7 +182,7 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
                       {pendingRows.length === 0 && (
                         <TUIEmptyState compact title={t('Participants.Empty')} />
                       )}
-                      {pendingRows.map(row => <PendingRow key={row.userId} row={row} />)}
+                      {pendingRows.map(row => <PendingRow key={row.userID} row={row} />)}
                     </div>
                   )}
                 </section>
@@ -219,7 +219,7 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
         </footer>
       )}
 
-      <ParticipantMemberSheet open={memberSheetOpen} userId={selectedUserId} onUpdateOpen={setMemberSheetOpen} />
+      <ParticipantMemberSheet open={memberSheetOpen} userID={selectedUserId} onUpdateOpen={setMemberSheetOpen} />
       <ParticipantActionSheet
         open={moreSheetOpen}
         groups={[[screenShareControl]]}

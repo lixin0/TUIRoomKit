@@ -32,7 +32,7 @@ const DEFAULT_KICKED_OUT_NOTICE_KEY = 'RoomNotifications.DefaultKickedOut';
 
 interface RoomKitViews {
   scenes: SceneViews;
-  schedule: ComponentType<RoomKitScheduleOptions & { roomId: string; onClosed: () => void }>;
+  schedule: ComponentType<RoomKitScheduleOptions & { roomID: string; onClosed: () => void }>;
 }
 
 let views: RoomKitViews | undefined;
@@ -111,7 +111,7 @@ export function createSceneMount() {
     view.mount(
       <RoomEntryContext.Provider value={options.entryState}>
         <Suspense fallback={null}>
-          <SceneView roomName={options.roomId} />
+          <SceneView roomName={options.roomID} />
         </Suspense>
       </RoomEntryContext.Provider>,
       host,
@@ -152,7 +152,7 @@ export function createSceneMount() {
 export function createScheduleMount() {
   const view = createViewHost();
 
-  function mount(options: RoomKitScheduleOptions & { roomId: string }) {
+  function mount(options: RoomKitScheduleOptions & { roomID: string }) {
     const ScheduleView = getViews().schedule;
     const host = createScheduleOverlay();
     const onClosed = () => queueMicrotask(() => {

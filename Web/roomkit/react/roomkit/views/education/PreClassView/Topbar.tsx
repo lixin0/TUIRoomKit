@@ -7,13 +7,13 @@ import './Topbar.scss';
 
 interface TopbarProps {
   userName?: string;
-  userId?: string;
+  userID?: string;
   avatarUrl?: string;
   actions?: ReactNode;
   onLogout: () => void;
 }
 
-export default function Topbar({ userName, userId, avatarUrl, actions, onLogout }: TopbarProps) {
+export default function Topbar({ userName, userID, avatarUrl, actions, onLogout }: TopbarProps) {
   const { t } = useI18n();
   const [isProfileOpen, setProfileOpen] = useState(false);
   const [isLogoutOpen, setLogoutOpen] = useState(false);
@@ -42,7 +42,7 @@ export default function Topbar({ userName, userId, avatarUrl, actions, onLogout 
                 {avatar}
                 <div className="preclass-profile-name">{displayName}</div>
               </div>
-              {userId && <ProfileUserId userId={userId} size="sm" />}
+              {userID && <ProfileUserId userID={userID} size="sm" />}
               <button
                 type="button"
                 className="preclass-profile-logout"

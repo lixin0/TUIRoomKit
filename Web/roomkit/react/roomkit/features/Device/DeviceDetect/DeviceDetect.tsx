@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getPlatform } from '@tencentcloud/universal-api';
-import { useDeviceState, useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
+import { useDeviceStore, useLoginStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import { RoomKitProvider } from '../../../base';
 import DeviceDetectMobile from './DeviceDetectMobile';
 import DeviceDetectPC from './DeviceDetectPC';
@@ -16,7 +16,7 @@ export interface DeviceDetectEnterPreference {
 
 export interface DeviceDetectProps {
   /** The class this page is about to enter; it drives the countdown. */
-  roomId: string;
+  roomID: string;
   /** Scene token pack for the page chrome; `auto` mirrors the active scene. */
   scene?: string;
   /** The user backed out; the host returns to the lobby. */
@@ -33,7 +33,7 @@ export interface DeviceDetectProps {
  * device state, and the host then runs the join and unmounts this page.
  */
 export function DeviceDetect({
-  roomId,
+  roomID,
   scene = 'education',
   onClose,
   onEnter,
@@ -50,30 +50,30 @@ export function DeviceDetect({
     stopCameraTest,
     stopMicrophoneTest,
     stopSpeakerTest,
-  } = useDeviceState();
-  const { getRoomInfo } = useRoomState();
-  const { loginUserInfo } = useLoginState();
+  } = useDeviceStore();
+  const { getRoomInfo } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
   const deviceStateRef = useRef({ isCameraTesting, isMicrophoneTesting, isSpeakerTesting });
   deviceStateRef.current = { isCameraTesting, isMicrophoneTesting, isSpeakerTesting };
 
   useEffect(() => {
     // The countdown needs the booked start; unknown rooms simply hide it.
     let cancelled = false;
-    getRoomInfo({ roomId })
+    getRoomInfo({ roomID })
       .then((info) => {
         if (cancelled) return;
         setScheduledStartTime(info?.scheduledStartTime);
         // The classroom treats the room owner as the teacher and everyone else as a
         // student, so the hint follows that same line instead of any lobby-side pick.
-        if (info?.roomOwner?.userId) {
-          setIsStudent(info.roomOwner.userId !== loginUserInfo?.userId);
+        if (info?.roomOwner?.userID) {
+          setIsStudent(info.roomOwner.userID !== loginUserInfo?.userID);
         }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [roomId, getRoomInfo, loginUserInfo]);
+  }, [roomID, getRoomInfo, loginUserInfo]);
 
   async function enterClass() {
     if (isEntering) return;

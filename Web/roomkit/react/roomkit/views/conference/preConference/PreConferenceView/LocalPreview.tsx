@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import TUIRoomEngine from '@tencentcloud/tuiroom-engine-js';
-import { useLoginState } from 'tuikit-atomicx-react/room';
-import { DeviceError, DeviceType, useDeviceState } from 'tuikit-atomicx-react/room';
+import {
+  DeviceError,
+  DeviceType,
+  useDeviceStore,
+  useLoginStore,
+} from 'tuikit-atomicx-react/room';
 import {
   IconAlertCircle,
   IconCam,
@@ -31,18 +34,18 @@ export interface LocalPreviewProps {
 export function LocalPreview(props: LocalPreviewProps) {
   const { onBannerChange } = props;
   const { t } = useI18n();
-  const { loginUserInfo } = useLoginState();
-  const userName = loginUserInfo?.userName || loginUserInfo?.userId || '';
-  const avatarUrl = loginUserInfo?.avatarUrl || '';
+  const { loginUserInfo } = useLoginStore();
+  const userName = loginUserInfo?.nickname || loginUserInfo?.userID || '';
+  const avatarUrl = loginUserInfo?.avatarURL || '';
   const [micMenuOpen, setMicMenuOpen] = useState(false);
   const [camMenuOpen, setCamMenuOpen] = useState(false);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const cameraOnBeforeSettingsRef = useRef(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('videoEffect');
+  const [isCameraTestLoading, setIsCameraTestLoading] = useState(false);
   const {
     isCameraTesting,
-    isCameraTestLoading,
     isMicrophoneTesting,
     cameraLastError,
     microphoneLastError,
@@ -50,7 +53,7 @@ export function LocalPreview(props: LocalPreviewProps) {
     stopCameraTest,
     startMicrophoneTest,
     stopMicrophoneTest,
-  } = useDeviceState();
+  } = useDeviceStore();
   const {
     errorTitle,
     errorDesc,
@@ -68,7 +71,12 @@ export function LocalPreview(props: LocalPreviewProps) {
       if (!previewRef.current) {
         return;
       }
-      await startCameraTest({ view: previewRef.current });
+      setIsCameraTestLoading(true);
+      try {
+        await startCameraTest({ view: previewRef.current });
+      } finally {
+        setIsCameraTestLoading(false);
+      }
       clearDeviceFault(DeviceType.Camera);
     } catch (error) {
       await handleDeviceError(DeviceType.Camera, error);
@@ -125,10 +133,8 @@ export function LocalPreview(props: LocalPreviewProps) {
 
   useEffect(() => {
     onBannerChange?.(checkInsecureContext() ? 'Device.Fault.InsecureBanner' : undefined);
-    TUIRoomEngine.once('ready', () => {
-      startCameraPreview().catch(() => {});
-      startMicrophonePreview().catch(() => {});
-    });
+    startCameraPreview().catch(() => {});
+    startMicrophonePreview().catch(() => {});
     return () => {
       stopCameraTest().catch(() => {});
       stopMicrophoneTest().catch(() => {});

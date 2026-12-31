@@ -1,58 +1,27 @@
-@use '../../../base/theme/mixins' as *;
+@use '../../../base/styles/mixins' as mixins;
 
 .calendar-card {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 28px;
   overflow: hidden;
-  background: var(--rk-bg-surface);
-  border-radius: var(--rk-radius-xl);
-}
-
-.cal-header {
-  display: flex;
-  flex: none;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 28px;
-  margin-bottom: 14px;
-}
-
-.cal-title {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 28px;
-  margin: 0;
-  font-size: var(--rk-fs-lg);
-  font-weight: 600;
-  color: var(--rk-text-primary);
-}
-
-.cal-title-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  background: var(--rk-brand);
-  border-radius: 50%;
 }
 
 .cal-nav {
   display: flex;
+  flex: none;
   gap: 4px;
   align-items: center;
+  justify-content: flex-end;
 }
 
-.cal-nav.is-hidden {
-  pointer-events: none;
-  visibility: hidden;
+.calendar-card > .cal-nav {
+  margin-bottom: 10px;
 }
 
 .cal-nav .cal-nav-btn {
-  @include icon-button(28px);
+  @include mixins.icon-button(28px);
 
   color: var(--rk-text-secondary);
   background: color-mix(in srgb, var(--rk-text-primary) 6%, var(--rk-bg-surface));
@@ -104,7 +73,7 @@
 .cal-day:hover {
   background: var(--rk-bg-muted);
 }
-
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown -- Vue scoped-style escape. */
 .rk-root[data-rk-theme='dark'] .cal-day {
   color: var(--rk-text-primary);
 }
@@ -237,7 +206,7 @@
 }
 
 .cal-item-title {
-  @include ellipsis;
+  @include mixins.ellipsis;
 
   margin: 0;
   font-size: var(--rk-fs-md);
@@ -298,7 +267,7 @@
 }
 
 .cal-item-icon {
-  @include icon-button(28px);
+  @include mixins.icon-button(28px);
 
   color: var(--rk-text-secondary);
   border-radius: 8px;
@@ -398,38 +367,28 @@
 .cal-empty-action:hover {
   text-decoration: underline;
 }
-
-.rk-root[data-rk-theme='light'] .cal-item:not(.is-live) .cal-item-actions .cal-item-join:not(:hover) {
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown -- Vue scoped-style escape. */
+:global(.rk-root[data-rk-theme='light']) .cal-item:not(.is-live) .cal-item-actions .cal-item-join:not(:hover) {
   background: #eceef4;
 }
-
-.rk-root[data-rk-theme='dark'] .cal-item {
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown -- Vue scoped-style escape. */
+:global(.rk-root[data-rk-theme='dark']) .cal-item {
   background: rgba(140, 170, 230, 0.035);
 }
-
-.rk-root[data-rk-theme='dark'] .cal-item:hover {
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown -- Vue scoped-style escape. */
+:global(.rk-root[data-rk-theme='dark']) .cal-item:hover {
   background: rgba(140, 170, 230, 0.07);
 }
-
-.rk-root[data-rk-theme='dark'] .cal-item:not(.is-live) .cal-item-actions .cal-item-join:not(:hover) {
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown -- Vue scoped-style escape. */
+:global(.rk-root[data-rk-theme='dark']) .cal-item:not(.is-live) .cal-item-actions .cal-item-join:not(:hover) {
   background: var(--rk-bg-surface);
 }
-
-.rk-root[data-rk-theme='dark'] .cal-item.is-live .cal-item-bar {
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown -- Vue scoped-style escape. */
+:global(.rk-root[data-rk-theme='dark']) .cal-item.is-live .cal-item-bar {
   box-shadow: 0 0 10px color-mix(in srgb, var(--rk-brand) 45%, transparent);
 }
 
-@media (width <= 900px) {
-  .calendar-card {
-    min-height: 400px;
-  }
-}
-
 @media (width <= 520px) {
-  .calendar-card {
-    padding: 20px;
-  }
-
   .cal-item {
     gap: 8px;
     padding: 11px 8px;

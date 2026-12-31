@@ -11,8 +11,10 @@
 
           <div class="education-topbar-right">
             <div class="education-topbar-group">
-              <MicButton v-if="widgetVisible.MicWidget !== false" :icon-size="16" caret-direction="down" />
-              <CameraButton v-if="widgetVisible.CameraWidget !== false" caret-direction="down" @open-setting="openSettings" />
+              <div class="education-topbar-group" @click.capture="guardDeviceClick">
+                <MicButton v-if="widgetVisible.MicWidget !== false" :icon-size="16" caret-direction="down" />
+                <CameraButton v-if="widgetVisible.CameraWidget !== false" caret-direction="down" @open-setting="openSettings" />
+              </div>
               <ToolbarButtonPC
                 v-if="isTeacher && widgetVisible.ScreenShareWidget !== false"
                 :label="shareButton.label"
@@ -95,52 +97,52 @@
              the video element nor the board canvas is rebuilt. -->
         <main class="education-workspace" :class="{ 'is-small': isSmall }">
           <section v-if="isSmall" class="education-stage-strip">
-            <div class="education-stage-strip-track">
-              <RoomParticipantView
-                class="education-tile"
-                :participant="teacher"
-                :stream-type="VideoStreamType.Camera"
-                :lazy-load="{ enable: false }"
-              >
-                <template #participantViewUI>
-                  <EducationParticipantOverlay
-                    :participant="teacher"
-                    role="teacher"
-                    :face-size="32"
-                    show-speaking-halo
-                  />
-                </template>
-              </RoomParticipantView>
-              <RoomParticipantView
-                v-for="student in students"
-                :key="student.userId"
-                class="education-tile"
-                :participant="student"
-                :stream-type="VideoStreamType.Camera"
-                :lazy-load="{ enable: false }"
-                :data-trophy-landing="student.userId"
-              >
-                <template #participantViewUI>
-                  <EducationParticipantOverlay
-                    :participant="student"
-                    role="student"
-                    :face-size="32"
-                    :viewer-is-teacher="isTeacher"
-                    show-speaking-halo
-                  />
-                </template>
-              </RoomParticipantView>
-            </div>
+            <TUIWatermark :content="watermarkText">
+              <div class="education-stage-strip-track">
+                <RoomParticipantView
+                  class="education-tile"
+                  :participant="teacher"
+                  :stream-type="VideoStreamType.Camera"
+                >
+                  <template #participantViewUI>
+                    <EducationParticipantOverlay
+                      :participant="teacher"
+                      role="teacher"
+                      :face-size="32"
+                      show-speaking-halo
+                    />
+                  </template>
+                </RoomParticipantView>
+                <RoomParticipantView
+                  v-for="student in stagedStudents"
+                  :key="student.userID"
+                  class="education-tile"
+                  :participant="student"
+                  :stream-type="VideoStreamType.Camera"
+                  :data-trophy-landing="student.userID"
+                >
+                  <template #participantViewUI>
+                    <EducationParticipantOverlay
+                      :participant="student"
+                      role="student"
+                      :face-size="32"
+                      :is-teacher="isTeacher"
+                      :stage="stage"
+                      show-speaking-halo
+                    />
+                  </template>
+                </RoomParticipantView>
+              </div>
+            </TUIWatermark>
           </section>
           <section class="education-slot" :class="isSmall || isShareInMain ? 'is-main' : 'is-side'">
-            <div class="education-board">
+            <TUIWatermark class="education-board" :content="watermarkText">
               <template v-if="participantWithScreen">
                 <RoomParticipantView
                   class="education-board-stream"
                   :participant="participantWithScreen"
                   :stream-type="VideoStreamType.Screen"
                   :fill-mode="FillMode.Fit"
-                  :lazy-load="{ enable: false }"
                 />
                 <WhiteboardView :participant="participantWithScreen" :stream-type="VideoStreamType.Screen" />
                 <span v-if="isScreenSharing" class="education-board-live">
@@ -166,25 +168,26 @@
                 <IconEduStageEmpty class="edu-stage-empty-art" />
                 <span class="education-board-empty-text">{{ t('Education.StageEmpty') }}</span>
               </div>
-            </div>
+            </TUIWatermark>
           </section>
 
           <section v-if="!isSmall" class="education-slot" :class="isShareInMain ? 'is-side' : 'is-main'">
-            <RoomParticipantView
-              class="education-tile"
-              :participant="teacher"
-              :stream-type="VideoStreamType.Camera"
-              :fill-mode="isShareInMain ? FillMode.Fill : FillMode.Fit"
-              :lazy-load="{ enable: false }"
-            >
-              <template #participantViewUI>
-                <EducationParticipantOverlay
-                  :participant="teacher"
-                  role="teacher"
-                  :face-size="isShareInMain ? 72 : 120"
-                />
-              </template>
-            </RoomParticipantView>
+            <TUIWatermark :content="watermarkText">
+              <RoomParticipantView
+                class="education-tile"
+                :participant="teacher"
+                :stream-type="VideoStreamType.Camera"
+                :fill-mode="isShareInMain ? FillMode.Fill : FillMode.Fit"
+              >
+                <template #participantViewUI>
+                  <EducationParticipantOverlay
+                    :participant="teacher"
+                    role="teacher"
+                    :face-size="isShareInMain ? 72 : 120"
+                  />
+                </template>
+              </RoomParticipantView>
+            </TUIWatermark>
           </section>
 
           <button
@@ -198,22 +201,23 @@
             <IconEduSwap :size="14" />
           </button>
 
-          <section v-if="!isSmall" class="education-slot is-student" :data-trophy-landing="students[0]?.userId || ''">
-            <RoomParticipantView
-              class="education-tile"
-              :participant="students[0]"
-              :stream-type="VideoStreamType.Camera"
-              :lazy-load="{ enable: false }"
-            >
-              <template #participantViewUI>
-                <EducationParticipantOverlay
-                  :participant="students[0]"
-                  role="student"
-                  :face-size="72"
-                  :viewer-is-teacher="isTeacher"
-                />
-              </template>
-            </RoomParticipantView>
+          <section v-if="!isSmall" class="education-slot is-student" :data-trophy-landing="students[0]?.userID || ''">
+            <TUIWatermark :content="watermarkText">
+              <RoomParticipantView
+                class="education-tile"
+                :participant="students[0]"
+                :stream-type="VideoStreamType.Camera"
+              >
+                <template #participantViewUI>
+                  <EducationParticipantOverlay
+                    :participant="students[0]"
+                    role="student"
+                    :face-size="72"
+                    :is-teacher="isTeacher"
+                  />
+                </template>
+              </RoomParticipantView>
+            </TUIWatermark>
           </section>
 
           <section v-if="!isSmall && widgetVisible.RoomChatWidget !== false" class="education-chat">
@@ -242,20 +246,24 @@
           </section>
         </main>
 
-        <!-- small: the class chat floats. The bar carries the title and mute-all;
-             the notice card stays inside the chat panel. -->
-        <button
-          v-if="isSmall && widgetVisible.RoomChatWidget !== false"
-          class="education-float-chat-fab"
-          :class="{ 'is-open': chatOpen }"
-          type="button"
-          :aria-expanded="chatOpen"
-          :aria-label="t('Education.ChatTitle')"
-          @click="chatOpen = !chatOpen"
-        >
-          <IconChat :size="18" />
-          <em v-if="chatUnreadLabel" class="education-float-chat-badge">{{ chatUnreadLabel }}</em>
-        </button>
+        <div v-if="isSmall" class="education-small-float-dock">
+          <button
+            v-if="widgetVisible.RoomChatWidget !== false"
+            ref="chatFabRef"
+            class="education-float-chat-fab"
+            :class="{ 'is-open': chatOpen }"
+            type="button"
+            :title="t('Education.ChatTitle')"
+            @click="toggleChat"
+          >
+            <IconChat :size="18" />
+            <span v-if="chatUnreadLabel" class="education-float-chat-badge">{{ chatUnreadLabel }}</span>
+          </button>
+          <EduHandUpButton
+            :stage="stage"
+            :is-teacher="isTeacher"
+          />
+        </div>
         <TUIDragContainer
           v-if="isSmall && widgetVisible.RoomChatWidget !== false"
           v-show="chatOpen"
@@ -319,7 +327,7 @@
           @select="settingsTab = $event"
           @close="settingsOpen = false"
         />
-        <EduRosterPC v-model:open="rosterOpen" :show-mute-all="isSmall" />
+        <EduRosterPC v-model:open="rosterOpen" :show-mute-all="isSmall" :stage="isSmall ? stage : undefined" />
         <CoursewareList
           v-if="isTeacher"
           v-model:open="coursewareOpen"
@@ -364,9 +372,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
-import { FillMode, RoomParticipantView, VideoStreamType, useRoomParticipantState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { FillMode, RoomParticipantView, VideoStreamType, useLoginStore, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconChat,
   IconClose,
@@ -386,6 +394,7 @@ import {
   TUISwitch,
   TUIToast,
   TUITooltip,
+  TUIWatermark,
   useFullscreen,
   t,
 } from '../../base';
@@ -397,6 +406,7 @@ import {
   CameraButton,
   CoursewareList,
   CurrentEduRoomInfoPC,
+  EduHandUpButton,
   LocalNetworkInfoPC,
   MicButton,
   ParticipantButtonPC,
@@ -405,6 +415,7 @@ import {
   SettingButtonPC,
   SettingsDialogPC,
   Trophy,
+  useEduSmallClassStage,
   useShareLink,
   WhiteboardView,
 } from '../../features';
@@ -444,8 +455,15 @@ const hostRef = ref<ComponentPublicInstance | null>(null);
 const rootRef = computed<HTMLElement | null>(() => (hostRef.value?.$el as HTMLElement | null) ?? null);
 
 const classroom = useClassroom();
+const { loginUserInfo } = useLoginStore();
+const { localParticipant } = useRoomParticipantStore();
+const watermarkText = computed(() => {
+  const name = localParticipant.value?.nameCard || localParticipant.value?.userName || loginUserInfo.value?.nickname || '';
+  const userID = localParticipant.value?.userID || loginUserInfo.value?.userID || '';
+  return name && userID && name !== userID ? `${name} ${userID}` : (name || userID);
+});
 const { isTeacher, classMode, isShareInMain, canToggleShareInMain, teacher, students } = classroom;
-const { participantWithScreen } = useRoomParticipantState();
+const { displayedSharer: participantWithScreen, pickerOpen, confirmScreenShare } = useScreenShare();
 // Mounted before the join runs, so tips catch events a late joiner receives.
 useClassroomNotices(classroom, { onLeave: () => emit('leave') });
 useAutoPlayDialog();
@@ -494,20 +512,32 @@ async function onToggleSilenceAll() {
   }
   TUIToast.success(t(next ? 'Education.Settings.ChatOffSelf' : 'Education.Settings.ChatOnSelf'));
 }
-const { currentRoom } = useRoomState();
-const shareLink = computed(() => shareLinkOf(currentRoom.value?.roomId));
-const roomId = computed(() => currentRoom.value?.roomId || '');
+const { currentRoom } = useRoomStore();
+const shareLink = computed(() => shareLinkOf(currentRoom.value?.roomID));
+const roomID = computed(() => currentRoom.value?.roomID || '');
 const isSmall = computed(() => classMode.value === ClassMode.Small);
+
+const stage = useEduSmallClassStage(isSmall);
+const { stagedStudents } = stage;
+
+function guardDeviceClick(event: Event) {
+  if (stage.canUseLocalDevices.value) {
+    return;
+  }
+  event.stopPropagation();
+  event.preventDefault();
+  TUIToast.info(t('Education.Toast.StageForMic'));
+}
 
 /** Keyed on the room owner, so the teacher's earlier lines keep the tag while they are away. */
 function isTeacherMessage(message: { from?: { userID?: string } }) {
-  return Boolean(message.from?.userID) && message.from?.userID === currentRoom.value?.roomOwner?.userId;
+  return Boolean(message.from?.userID) && message.from?.userID === currentRoom.value?.roomOwner?.userID;
 }
 const chatOpen = ref(false);
 const chatUnread = useChatChannel({
   channel: computed(() => (
-    isSmall.value && roomId.value && widgetVisible.value.RoomChatWidget !== false
-      ? roomId.value
+    isSmall.value && roomID.value && widgetVisible.value.RoomChatWidget !== false
+      ? roomID.value
       : ''
   )),
   isActive: chatOpen,
@@ -516,6 +546,7 @@ const chatUnreadLabel = computed(() => {
   if (chatOpen.value || chatUnread.value <= 0) return '';
   return chatUnread.value > 99 ? '99+' : String(chatUnread.value);
 });
+const chatFabRef = ref<HTMLElement | null>(null);
 const chatPosition = ref<DragContainerPosition | null>(null);
 const chatWidth = ref<number | null>(null);
 const chatHeight = ref<number | null>(null);
@@ -525,25 +556,22 @@ const chatResizeEdges: DragContainerEdge[] = [
 const CHAT_MIN_WIDTH = 280;
 const CHAT_MIN_HEIGHT = 280;
 
-/** Docked at the bottom-right of the window. */
-function placeChatDefault(): void {
-  const w = Math.min(320, window.innerWidth - 24);
-  const h = Math.min(window.innerHeight * 0.68, 560);
-  chatWidth.value = w;
-  chatHeight.value = h;
-  chatPosition.value = {
-    x: Math.max(0, window.innerWidth - w - 10),
-    y: Math.max(0, window.innerHeight - h - 66),
-  };
-}
-
-watch(isSmall, (small) => {
-  if (!small) {
-    chatOpen.value = false;
-    return;
+function toggleChat(): void {
+  if (!chatOpen.value && !chatPosition.value) {
+    const w = Math.min(320, window.innerWidth - 24);
+    const h = Math.min(window.innerHeight * 0.68, 560);
+    chatWidth.value = w;
+    chatHeight.value = h;
+    const button = chatFabRef.value?.getBoundingClientRect();
+    if (button) {
+      chatPosition.value = {
+        x: Math.max(0, button.left - 8 - w),
+        y: Math.max(0, button.bottom - h),
+      };
+    }
   }
-  placeChatDefault();
-}, { immediate: true });
+  chatOpen.value = !chatOpen.value;
+}
 
 const {
   failed: boardFailed,
@@ -558,7 +586,6 @@ const {
   open: openCourseware,
   addUploads,
 } = useCoursewareList(coursewareList);
-const { pickerOpen, confirmScreenShare } = useScreenShare();
 const { fullscreen, toggle: toggleFullscreen } = useFullscreen(rootRef);
 
 // Classroom events ride the chat group; wire them at view level.
@@ -1087,58 +1114,32 @@ function openSettings(tab: SettingsTab = 'audio') {
   text-align: center;
 }
 
-.education-float-chat-fab {
+.education-small-float-dock {
   position: fixed;
   right: 16px;
   bottom: 16px;
   z-index: 220;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  color: var(--rk-text-secondary);
-  cursor: pointer;
-  background: color-mix(in srgb, var(--rk-bg-surface) 72%, transparent);
-  backdrop-filter: saturate(180%) blur(20px);
-  border: 1px solid var(--rk-border);
-  border-radius: 50%;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.education-float-chat-fab {
+  @include mixins.edu-float-fab;
 }
 
 .education-float-chat-badge {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  box-sizing: border-box;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 600;
-  line-height: 16px;
-  color: #fff;
-  text-align: center;
-  pointer-events: none;
-  background: var(--rk-danger);
-  border-radius: 8px;
-}
-
-.education-float-chat-fab:hover,
-.education-float-chat-fab.is-open {
-  color: var(--rk-brand);
-  border-color: var(--rk-brand);
+  @include mixins.edu-float-badge(var(--rk-danger));
 }
 
 .education-float-chat {
+  @include mixins.edu-float-panel;
+
   z-index: 200;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--rk-bg-surface);
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--rk-border);
 }
 
 .education-float-chat.is-dragging {
@@ -1211,18 +1212,11 @@ function openSettings(tab: SettingsTab = 'audio') {
 }
 
 .education-float-chat-close {
+  @include mixins.icon-button(24px);
+
   position: relative;
   z-index: 7;
-  display: grid;
-  place-items: center;
-  align-self: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
   color: var(--rk-text-secondary);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
   border-radius: 6px;
 }
 

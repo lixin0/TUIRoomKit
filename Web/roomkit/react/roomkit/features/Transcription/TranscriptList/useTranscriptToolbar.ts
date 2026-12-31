@@ -11,22 +11,9 @@ import type { TranscriptLogHandle } from './TranscriptLog';
 export function useTranscriptToolbar() {
   const { t } = useI18n();
   const [keyword, setKeyword] = useState('');
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const isSearchOpenRef = useRef(false);
   const listRef = useRef<TranscriptLogHandle | null>(null);
 
-  function toggleSearch() {
-    const next = !isSearchOpenRef.current;
-    isSearchOpenRef.current = next;
-    setIsSearchOpen(next);
-    if (!next) {
-      setKeyword('');
-    }
-  }
-
-  function closeSearch() {
-    isSearchOpenRef.current = false;
-    setIsSearchOpen(false);
+  function clearSearch() {
     setKeyword('');
   }
 
@@ -44,10 +31,8 @@ export function useTranscriptToolbar() {
   return {
     keyword,
     setKeyword,
-    isSearchOpen,
     listRef,
-    toggleSearch,
-    closeSearch,
+    clearSearch,
     copyLog,
   };
 }

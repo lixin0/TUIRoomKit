@@ -1,17 +1,17 @@
-import { useRoomParticipantState } from 'tuikit-atomicx-vue3/room';
-import type { TranscriberLanguage, TranscriberMessage } from 'tuikit-atomicx-vue3/room';
+import { useRoomParticipantStore } from 'tuikit-atomicx-vue3/room';
+import type { TranscriberMessage } from 'tuikit-atomicx-vue3/room';
 import type { CaptionDisplayMode } from './constants';
 
-const { participantList } = useRoomParticipantState();
+const { participantList } = useRoomParticipantStore();
 
-const getParticipant = (userId: string) => participantList.value.find(participant => participant.userId === userId);
+const getParticipant = (userID: string) => participantList.value.find(participant => participant.userID === userID);
 
-export const getDisplayName = (userId: string) => {
-  const participant = getParticipant(userId);
-  return participant?.nameCard || participant?.userName || participant?.userId || userId;
+export const getDisplayName = (userID: string) => {
+  const participant = getParticipant(userID);
+  return participant?.nameCard || participant?.userName || participant?.userID || userID;
 };
 
-export const getDisplayAvatar = (userId: string) => getParticipant(userId)?.avatarUrl || '';
+export const getDisplayAvatar = (userID: string) => getParticipant(userID)?.avatarURL || '';
 
 /**
  * Concatenate consecutive caption turns without forcing a visual jump.
@@ -30,39 +30,32 @@ export const joinCaptionText = (left: string, right: string): string => {
 };
 
 /**
- * Picks the translation for `targetLanguage` from a message. Matches the exact
- * tag first, then the base language (`zh-cn` matches `zh`), and falls back to
- * the first translation. The fallback keeps members seeing the room-wide
- * translation when the owner's language choice differs from their local
- * preference, since translation config is room-wide but the preference is not.
+ * Each listener receives at most one translation — their own language — so
+ * the first value is the translation to render.
  */
-const getTranslationText = (message: TranscriberMessage, language: TranscriberLanguage | ''): string => {
-  const translations = message.translationTexts ?? [];
-  const target = String(language ?? '').trim().toLowerCase();
-  if (!target || translations.length === 0) {
-    return '';
-  }
-  const targetBase = target.split('-')[0];
-  const matched = translations.find(item => (
-    item.language === target || item.language.split('-')[0] === targetBase
-  ));
-  return (matched ?? translations[0]).text;
-};
+const getTranslationText = (message: TranscriberMessage): string => (
+  Object.values(message.translationTexts ?? {})[0] ?? ''
+);
 
 /**
  * Transcript and captions both read source first, then translation. `translation`
- * is empty when `mode` is `source-only` or the utterance has no target text.
+ * is empty unless `mode` is `bilingual`. In `translation-only` the translation
+ * takes the main line and the original is dropped; utterances without a
+ * translation yet fall back to the recognized source.
  * The caption overlay always requests `bilingual` so hide can animate the
  * existing slot closed instead of deleting the string and snapping height.
  */
 export const getRecordLines = (
   message: TranscriberMessage,
-  targetLanguage: TranscriberLanguage | '',
   mode: CaptionDisplayMode,
 ): { source: string; translation: string } => {
   const source = message.sourceText;
   if (mode === 'source-only') {
     return { source, translation: '' };
   }
-  return { source, translation: getTranslationText(message, targetLanguage) };
+  const translation = getTranslationText(message);
+  if (mode === 'translation-only') {
+    return { source: translation || source, translation: '' };
+  }
+  return { source, translation };
 };

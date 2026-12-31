@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { TUIMessageBox, t } from '@tencentcloud/roomkit-web-react';
-import { LoginEvent, useLoginState } from 'tuikit-atomicx-react/room';
+import { LoginEvent, useLoginStore } from 'tuikit-atomicx-react/room';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { suppressAutoLogin } from './features/Login/hooks/useLoginSession';
 import { RouterView } from './router/index';
@@ -9,7 +9,7 @@ import './App.scss';
 const EXIT_OVERLAY_TARGET = 'body';
 
 export function App() {
-  const { subscribeEvent, unsubscribeEvent } = useLoginState();
+  const { subscribeEvent, unsubscribeEvent } = useLoginStore();
   const navigate = useNavigate();
   const location = useLocation();
   const latestRef = useRef({ navigate, path: location.pathname });

@@ -7,20 +7,21 @@ import { useClassroomProtocol } from '../classroomProtocol';
 export interface BoardAuthButtonProps {
   /** A student: only students are granted drawing on the shared content. */
   participant: RoomParticipant;
-  viewerIsTeacher: boolean;
+  isTeacher: boolean;
   size: number;
+  disabled?: boolean;
   className?: string;
 }
 
 export function BoardAuthButton(props: BoardAuthButtonProps) {
-  const { participant, viewerIsTeacher, size, className } = props;
+  const { participant, isTeacher, size, disabled = false, className } = props;
   const { t } = useI18n();
   const { isLocal } = useParticipantPermission();
   const { isBoardAuthorized, setBoardAuthorized } = useClassroomProtocol();
 
   const isAuthorized = isBoardAuthorized(participant);
   /** Only the teacher grants, and never to themselves. */
-  const canControl = viewerIsTeacher && !isLocal(participant);
+  const canControl = !disabled && isTeacher && !isLocal(participant);
   const label = t(isAuthorized ? 'Education.Roster.RevokeBoard' : 'Education.Roster.AuthorizeBoard');
   const classes = [className, isAuthorized ? 'is-on' : ''].filter(Boolean).join(' ');
   const icon = isAuthorized ? <IconEduWhiteboardAuth size={size} /> : <IconEduWhiteboardAuthOff size={size} />;

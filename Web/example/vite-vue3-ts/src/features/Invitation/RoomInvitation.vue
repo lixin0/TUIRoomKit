@@ -33,8 +33,8 @@
         <b>{{ invitation?.roomName }}</b>
       </div>
       <div class="room-invitation-row">
-        <span>{{ t('RoomInvitation.Id') }}</span>
-        <b>{{ formattedRoomId }}</b>
+        <span>{{ t('RoomInvitation.RoomID') }}</span>
+        <b>{{ formattedRoomID }}</b>
       </div>
     </div>
     <template #footer>
@@ -75,10 +75,10 @@ const { incoming: invitation, countdown, accept, reject } = useRoomInvitation({
 });
 
 const open = computed(() => Boolean(invitation.value));
-const formattedRoomId = computed(() => formatRoomId(invitation.value?.roomId ?? ''));
+const formattedRoomID = computed(() => formatRoomID(invitation.value?.roomID ?? ''));
 
-function formatRoomId(roomId: string) {
-  return roomId.replace(/(\d{3})(?=\d)/g, '$1 ');
+function formatRoomID(roomID: string) {
+  return roomID.replace(/(\d{3})(?=\d)/g, '$1 ');
 }
 </script>
 

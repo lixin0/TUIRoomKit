@@ -1,6 +1,7 @@
 import { computed, nextTick, onUnmounted, provide, ref, toRef, watch } from 'vue';
-import type { MessageInfo } from 'tuikit-atomicx-vue3/chat';
-import { MessageStatus, MessageType, useChatContext } from 'tuikit-atomicx-vue3/chat';
+import type { MessageInfo } from 'tuikit-atomicx-vue3/room';
+import { MessageStatus, MessageType } from 'tuikit-atomicx-vue3/room';
+import { useChatContext } from '../useChatChannel';
 import { t } from '../../../base';
 import { EDU_CLASS_EVENT_ID, isProtocolMessage } from '../customMessage';
 import { isHiddenProtocolMessage, shouldHideMemberNotice } from '../memberNotice';

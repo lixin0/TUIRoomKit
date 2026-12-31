@@ -120,6 +120,17 @@
   margin: 0 -16px;
 }
 
+.rk-popup:has(.live-summary.is-mobile) {
+  .rk-popup-handle {
+    padding-bottom: 4px;
+  }
+
+  .rk-popup-head {
+    height: 44px;
+    padding: 0 16px;
+  }
+}
+
 .conference-mobile-caption-menu {
   margin: 0 -16px;
 }

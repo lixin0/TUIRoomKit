@@ -1,31 +1,34 @@
 <template>
-  <div
+  <TopbarStatusButton
     v-if="isRecording"
-    class="cloud-recording-status"
-    :class="{ 'is-clickable': canRecord }"
-    role="status"
+    :label="t('CloudRecording.StatusLabel')"
+    tone="danger"
+    :compact="compact"
+    :clickable="canRecord"
     @click="handleClick"
-  >
-    <span class="cloud-recording-status-dot" aria-hidden="true" />
-    <span>{{ t('CloudRecording.StatusLabel') }}</span>
-  </div>
+  />
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import {
   RecordingStatus,
-  RoomParticipantRole,
-  useLoginState,
-  useRoomParticipantState,
-  useRoomState,
+  ParticipantRole as RoomParticipantRole,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-vue3/room';
 import { TUIMessageBox, TUIToast, t } from '../../../base';
+import TopbarStatusButton from '../../../layouts/TopbarStatusButton/TopbarStatusButton.vue';
 import { getRoomErrorKey } from '../../../utils/roomError';
 
-const { currentRoom, stopRecording } = useRoomState();
-const { loginUserInfo } = useLoginState();
-const { localParticipant } = useRoomParticipantState();
+defineProps<{
+  compact?: boolean;
+}>();
+
+const { currentRoom, stopRecording } = useRoomStore();
+const { loginUserInfo } = useLoginStore();
+const { localParticipant } = useRoomParticipantStore();
 
 const isBusy = ref(false);
 
@@ -35,11 +38,11 @@ const isRecording = computed(
 
 /** Same fail-closed rule as CloudRecordingButton: owner from the room record, admin from the local row. */
 const canRecord = computed(() => {
-  const userId = loginUserInfo.value?.userId;
-  if (!userId) {
+  const userID = loginUserInfo.value?.userID;
+  if (!userID) {
     return false;
   }
-  if (currentRoom.value?.roomOwner?.userId === userId) {
+  if (currentRoom.value?.roomOwner?.userID === userID) {
     return true;
   }
   return localParticipant.value?.role === RoomParticipantRole.Admin;
@@ -83,48 +86,3 @@ async function handleClick() {
   }
 }
 </script>
-
-<style scoped lang="scss">
-.cloud-recording-status {
-  box-sizing: border-box;
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  height: 24px;
-  padding: 0 10px;
-  font-size: var(--rk-fs-sm);
-  font-weight: 500;
-  color: var(--rk-danger);
-  user-select: none;
-  background: color-mix(in srgb, var(--rk-danger) 14%, transparent);
-  border-radius: 8px;
-}
-
-.cloud-recording-status.is-clickable {
-  cursor: pointer;
-}
-
-.cloud-recording-status.is-clickable:hover {
-  opacity: 0.9;
-}
-
-.cloud-recording-status-dot {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  background: var(--rk-danger);
-  border-radius: 50%;
-
-  /* steps(10) approximates the old breathing pulse with fewer GPU blends. */
-  animation: cloud-recording-status-pulse 1.2s steps(10, end) infinite;
-}
-
-@keyframes cloud-recording-status-pulse {
-  0%,
-  15%,
-  100% { opacity: 1; }
-
-  50%,
-  65% { opacity: 0.3; }
-}
-</style>

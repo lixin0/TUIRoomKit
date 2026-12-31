@@ -12,8 +12,8 @@ export interface RoomInvitationMobileProps {
   onReject?: () => void;
 }
 
-function formatRoomId(roomId: string) {
-  return roomId.replace(/(\d{3})(?=\d)/g, '$1 ');
+function formatRoomID(roomID: string) {
+  return roomID.replace(/(\d{3})(?=\d)/g, '$1 ');
 }
 
 /** Schedule fields are Unix timestamps in seconds. */
@@ -91,8 +91,8 @@ export function RoomInvitationMobile(props: RoomInvitationMobileProps) {
               )
               : null}
             <span className="room-invitation-mobile-chip">
-              <span>{t('RoomInvitation.Id')}</span>
-              <b>{formatRoomId(invitation.roomId)}</b>
+              <span>{t('RoomInvitation.RoomID')}</span>
+              <b>{formatRoomID(invitation.roomID)}</b>
             </span>
           </div>
           <div className="room-invitation-mobile-hint">

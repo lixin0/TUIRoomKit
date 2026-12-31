@@ -1,12 +1,12 @@
 /* Cursor pages and engine-ready retries are sequential. */
 /* eslint-disable no-await-in-loop */
 import { useEffect, useRef, useState } from 'react';
-import { TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
-import { LoginStatus, useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
+import { LoginStatus, useLoginStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import type { RoomInfo, RoomUser } from 'tuikit-atomicx-react/room';
+import { TUIErrorCode } from '../../utils/roomError';
 import type { PickedContact } from '../Participants/contactData';
 import type { ScheduleOutcome, ScheduleRoomInput } from './SchedulePanel/scheduleForm';
-import { scheduleRoom, updateScheduledRoom } from './scheduleActions';
+import { bindScheduleRoomApi, scheduleRoom, updateScheduledRoom } from './scheduleActions';
 import { getClassMode } from './classMode';
 import type { ClassMode } from './classMode';
 import type { ClassCourse } from './classTypes';
@@ -38,31 +38,32 @@ function toRoomInput(input: BookInput): ScheduleRoomInput {
     roomName: input.title,
     scheduledStartTime: input.start,
     scheduledEndTime: input.end,
-    scheduleAttendees: input.attendees.map(user => user.userId),
+    scheduleAttendees: input.attendees.map(user => user.userID),
     isAllMicrophoneDisabled: input.muteAll,
   };
 }
 
 export function useClassSchedule() {
-  const roomState = useRoomState();
-  const { loginStatus, loginUserInfo } = useLoginState();
+  const roomState = useRoomStore();
+  bindScheduleRoomApi(roomState);
+  const { loginStatus, loginUserInfo } = useLoginStore();
   const [now, setNow] = useState(Date.now);
   const [loading, setLoading] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const isLoading = useRef(false);
-  const selfId = loginUserInfo?.userId ?? '';
+  const selfId = loginUserInfo?.userID ?? '';
   const isReady = loginStatus === LoginStatus.LOGINED && !!selfId;
   const courses: ClassCourse[] = !isReady
     ? []
     : roomState.scheduledRoomList
       .filter(room => !!room.scheduledStartTime && !!room.scheduledEndTime && room.scheduledEndTime * 1000 > now)
       .map((room: RoomInfo): ClassCourse => ({
-        roomId: room.roomId,
-        title: room.roomName || room.roomId,
+        roomID: room.roomID,
+        title: room.roomName || room.roomID,
         start: room.scheduledStartTime ?? 0,
         end: room.scheduledEndTime ?? 0,
-        teacherName: room.roomOwner?.userName || room.roomOwner?.userId || '',
-        isMine: !!room.roomOwner?.userId && room.roomOwner.userId === selfId,
+        teacherName: room.roomOwner?.userName || room.roomOwner?.userID || '',
+        isMine: !!room.roomOwner?.userID && room.roomOwner.userID === selfId,
         status: now >= (room.scheduledStartTime ?? 0) * 1000 ? 'live' : 'idle',
         muteAll: !!room.isAllMicrophoneDisabled,
         classMode: getClassMode(room),
@@ -101,34 +102,34 @@ export function useClassSchedule() {
     }
   }
 
-  async function fetchAttendees(roomId: string): Promise<PickedContact[]> {
+  async function fetchAttendees(roomID: string): Promise<PickedContact[]> {
     const attendees: RoomUser[] = [];
     let cursor = '';
     do {
-      const page = await roomState.getScheduledAttendees({ roomId, cursor });
+      const page = await roomState.getScheduledAttendees({ roomID, cursor });
       attendees.push(...page.attendees);
       ({ cursor } = page);
     } while (cursor);
-    return attendees.map(user => ({ userId: user.userId, userName: user.userName || user.userId }));
+    return attendees.map(user => ({ userID: user.userID, userName: user.userName || user.userID }));
   }
 
   function book(input: BookInput): Promise<ScheduleOutcome> {
-    return scheduleRoom(toRoomInput(input), input.classMode === 'small' ? 'edu_small_' : 'edu_1v1_');
+    return scheduleRoom(toRoomInput(input), { roomIDPrefix: input.classMode === 'small' ? 'edu_small_' : 'edu_1v1_' });
   }
 
-  async function update(roomId: string, input: BookInput): Promise<ScheduleOutcome> {
+  async function update(roomID: string, input: BookInput): Promise<ScheduleOutcome> {
     let before: string[];
     try {
-      before = (await fetchAttendees(roomId)).map(user => user.userId);
+      before = (await fetchAttendees(roomID)).map(user => user.userID);
     } catch (error) {
       console.error('[Schedule] Failed to load class members before update:', error);
       return { failure: 'failed' };
     }
-    return updateScheduledRoom(roomId, toRoomInput(input), before);
+    return updateScheduledRoom(roomID, toRoomInput(input), before);
   }
 
-  async function cancel(roomId: string): Promise<void> {
-    await roomState.cancelScheduledRoom({ roomId });
+  async function cancel(roomID: string): Promise<void> {
+    await roomState.cancelScheduledRoom({ roomID });
   }
 
   useEffect(() => {

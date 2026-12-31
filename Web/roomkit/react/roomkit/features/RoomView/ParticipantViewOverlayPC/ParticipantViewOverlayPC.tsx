@@ -57,11 +57,11 @@ export function ParticipantViewOverlayPC({
       {showVideoMask && (
         <div className="participant-view-overlay-mask" aria-hidden="true">
           <div className="participant-view-overlay-avatar">
-            {participant.avatarUrl
+            {participant.avatarURL
               ? (
                 <img
                   className="participant-view-overlay-avatar-img"
-                  src={participant.avatarUrl}
+                  src={participant.avatarURL}
                   alt=""
                   draggable="false"
                 />

@@ -3,12 +3,12 @@ import type { ComponentType } from 'react';
 import {
   DeviceStatus,
   RoomEvent,
-  RoomParticipantRole,
+  ParticipantRole,
   RoomParticipantStatus,
-  useDeviceState,
-  useLoginState,
-  useRoomParticipantState,
-  useRoomState,
+  useDeviceStore,
+  useLoginStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import {
   IconCam,
@@ -47,7 +47,7 @@ export type PendingCallState = 'idle' | 'calling' | 'no-answer';
 
 export interface JoinedRowData {
   participant: RoomParticipant;
-  userId: string;
+  userID: string;
   name: string;
   avatarUrl: string;
   isSelf: boolean;
@@ -63,7 +63,7 @@ export interface JoinedRowData {
 
 export interface PendingRowData {
   participant: RoomParticipant;
-  userId: string;
+  userID: string;
   name: string;
   avatarUrl: string;
   callState: PendingCallState;
@@ -97,9 +97,9 @@ const NAME_LIST_BUDGET = 20;
 const CALL_FAILED_HOLD_MS = 2000;
 
 export function participantDisplayName(
-  participant: Pick<RoomParticipant, 'userId' | 'userName'> & { nameCard?: string },
+  participant: { userID?: string; userName: string; nameCard?: string },
 ): string {
-  return (participant.nameCard || participant.userName || participant.userId).trim();
+  return (participant.nameCard || participant.userName || participant.userID || '').trim();
 }
 
 export function matchesParticipantQuery(participant: RoomParticipant, query: string): boolean {
@@ -108,7 +108,7 @@ export function matchesParticipantQuery(participant: RoomParticipant, query: str
     return true;
   }
   return participantDisplayName(participant).toLowerCase().includes(keyword)
-    || participant.userId.toLowerCase().includes(keyword);
+    || participant.userID.toLowerCase().includes(keyword);
 }
 
 /**
@@ -138,9 +138,9 @@ export function formatNameList(names: string[]): string {
  */
 export function compareParticipants(a: RoomParticipant, b: RoomParticipant, localUserId?: string): number {
   const flags = (participant: RoomParticipant): boolean[] => [
-    participant.userId === localUserId,
-    participant.role === RoomParticipantRole.Owner,
-    participant.role === RoomParticipantRole.Admin,
+    participant.userID === localUserId,
+    participant.role === ParticipantRole.Owner,
+    participant.role === ParticipantRole.Admin,
     participant.screenShareStatus === DeviceStatus.On,
     participant.cameraStatus === DeviceStatus.On && participant.microphoneStatus === DeviceStatus.On,
     participant.cameraStatus === DeviceStatus.On,
@@ -169,7 +169,7 @@ export interface CommandContext {
   isSelf: boolean;
   canManageTarget: boolean;
   isRoomOwner: boolean;
-  role: RoomParticipantRole;
+  role: ParticipantRole;
 }
 
 export function availableCommands(context: CommandContext): Array<{ command: ParticipantCommand; group: ParticipantCommandGroup }> {
@@ -186,9 +186,9 @@ export function availableCommands(context: CommandContext): Array<{ command: Par
   }
   if (context.isRoomOwner) {
     commands.push({ command: 'transfer', group: 'identity' });
-    if (context.role === RoomParticipantRole.GeneralUser) {
+    if (context.role === ParticipantRole.GeneralUser) {
       commands.push({ command: 'set-admin', group: 'identity' });
-    } else if (context.role === RoomParticipantRole.Admin) {
+    } else if (context.role === ParticipantRole.Admin) {
       commands.push({ command: 'revoke-admin', group: 'identity' });
     }
   }
@@ -218,10 +218,10 @@ function camLabel(isSelf: boolean, isOn: boolean): string {
 }
 
 function roleTagOf(participant: RoomParticipant): ParticipantRoleTag {
-  if (participant.role === RoomParticipantRole.Owner) {
+  if (participant.role === ParticipantRole.Owner) {
     return 'owner';
   }
-  return participant.role === RoomParticipantRole.Admin ? 'admin' : null;
+  return participant.role === ParticipantRole.Admin ? 'admin' : null;
 }
 
 /** Ringing callees that were rejected or timed out hold "no answer" for a moment. */
@@ -245,37 +245,37 @@ function getNoAnswer(): ReadonlySet<string> {
   return noAnswerUserIds;
 }
 
-export function clearNoAnswer(userId: string) {
-  clearTimeout(noAnswerTimers.get(userId));
-  noAnswerTimers.delete(userId);
-  if (noAnswerUserIds.has(userId)) {
+export function clearNoAnswer(userID: string) {
+  clearTimeout(noAnswerTimers.get(userID));
+  noAnswerTimers.delete(userID);
+  if (noAnswerUserIds.has(userID)) {
     const next = new Set(noAnswerUserIds);
-    next.delete(userId);
+    next.delete(userID);
     setNoAnswerUserIds(next);
   }
 }
 
-export function markNoAnswer(userId: string) {
-  clearNoAnswer(userId);
-  setNoAnswerUserIds(new Set(noAnswerUserIds).add(userId));
-  noAnswerTimers.set(userId, setTimeout(() => clearNoAnswer(userId), CALL_FAILED_HOLD_MS));
+export function markNoAnswer(userID: string) {
+  clearNoAnswer(userID);
+  setNoAnswerUserIds(new Set(noAnswerUserIds).add(userID));
+  noAnswerTimers.set(userID, setTimeout(() => clearNoAnswer(userID), CALL_FAILED_HOLD_MS));
 }
 
 export function useParticipantPermission() {
-  const { currentRoom } = useRoomState();
-  const { loginUserInfo } = useLoginState();
-  const { localParticipant } = useRoomParticipantState();
+  const { currentRoom } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
+  const { localParticipant } = useRoomParticipantStore();
 
-  const localUserId = loginUserInfo?.userId;
-  const isRoomOwner = Boolean(localUserId) && currentRoom?.roomOwner?.userId === localUserId;
+  const localUserId = loginUserInfo?.userID;
+  const isRoomOwner = Boolean(localUserId) && currentRoom?.roomOwner?.userID === localUserId;
   const canManageMembers = isRoomOwner
-    || (Boolean(localUserId) && localParticipant?.role === RoomParticipantRole.Admin);
+    || (Boolean(localUserId) && localParticipant?.role === ParticipantRole.Admin);
   /** Only the host and admins may open their own device while the room disables it for everyone. */
-  const isHostOrAdmin = localParticipant?.role === RoomParticipantRole.Owner
-    || localParticipant?.role === RoomParticipantRole.Admin;
+  const isHostOrAdmin = localParticipant?.role === ParticipantRole.Owner
+    || localParticipant?.role === ParticipantRole.Admin;
 
   function isLocal(participant: RoomParticipant): boolean {
-    return Boolean(localUserId) && participant.userId === localUserId;
+    return Boolean(localUserId) && participant.userID === localUserId;
   }
 
   function canManageParticipant(participant: RoomParticipant): boolean {
@@ -283,9 +283,9 @@ export function useParticipantPermission() {
       return false;
     }
     if (isRoomOwner) {
-      return participant.role !== RoomParticipantRole.Owner;
+      return participant.role !== ParticipantRole.Owner;
     }
-    return participant.role === RoomParticipantRole.GeneralUser;
+    return participant.role === ParticipantRole.GeneralUser;
   }
 
   function commandsFor(participant: RoomParticipant) {
@@ -302,19 +302,19 @@ export function useParticipantPermission() {
 
 function useJoinedRowBuilder() {
   useI18n();
-  const { microphoneStatus, cameraStatus } = useDeviceState();
+  const { cameraStatus } = useDeviceStore();
   const { isLocal, canManageParticipant, commandsFor } = useParticipantPermission();
 
   return function toJoinedRow(participant: RoomParticipant): JoinedRowData {
     const isSelf = isLocal(participant);
-    const isMicOn = (isSelf ? microphoneStatus : participant.microphoneStatus) === DeviceStatus.On;
+    const isMicOn = participant.microphoneStatus === DeviceStatus.On;
     const isCamOn = (isSelf ? cameraStatus : participant.cameraStatus) === DeviceStatus.On;
     const canOperateMedia = isSelf || canManageParticipant(participant);
     return {
       participant,
-      userId: participant.userId,
+      userID: participant.userID,
       name: participantDisplayName(participant),
-      avatarUrl: participant.avatarUrl,
+      avatarUrl: participant.avatarURL,
       isSelf,
       roleTag: roleTagOf(participant),
       isSharing: participant.screenShareStatus === DeviceStatus.On,
@@ -334,18 +334,31 @@ function useJoinedRowBuilder() {
 
 function toPendingRow(participant: RoomParticipant, noAnswer: ReadonlySet<string>): PendingRowData {
   let callState: PendingCallState = 'idle';
-  if (noAnswer.has(participant.userId)) {
+  if (noAnswer.has(participant.userID)) {
     callState = 'no-answer';
   } else if (participant.roomStatus === RoomParticipantStatus.InCalling) {
     callState = 'calling';
   }
   return {
     participant,
-    userId: participant.userId,
+    userID: participant.userID,
     name: participantDisplayName(participant),
-    avatarUrl: participant.avatarUrl,
+    avatarUrl: participant.avatarURL,
     callState,
   };
+}
+
+/**
+ * Joined participants sorted by the member list order. Shared by the member panel
+ * and RoomView so video tiles always match the member list order.
+ */
+export function useSortedParticipants(): RoomParticipant[] {
+  const { localParticipant, participantList } = useShareParticipants();
+  const localUserId = localParticipant?.userID ?? '';
+  return useMemo(
+    () => [...participantList].sort((left, right) => compareParticipants(left, right, localUserId)),
+    [participantList, localUserId],
+  );
 }
 
 /**
@@ -353,27 +366,24 @@ function toPendingRow(participant: RoomParticipant, noAnswer: ReadonlySet<string
  * rejected and timed-out calls to drive the "no answer" state of pending rows.
  */
 export function useParticipantList() {
-  const roomState = useRoomState();
+  const roomState = useRoomStore();
   const { currentRoom, subscribeEvent, unsubscribeEvent } = roomState;
-  const { pendingParticipantList } = useRoomParticipantState();
-  const { participantList } = useShareParticipants();
+  const { pendingParticipantList } = useRoomParticipantStore();
+  const joinedParticipants = useSortedParticipants();
   const { localUserId } = useParticipantPermission();
   const toJoinedRow = useJoinedRowBuilder();
   const noAnswer = useSyncExternalStore(subscribeNoAnswer, getNoAnswer, getNoAnswer);
 
   const [searchKeyword, setSearchKeyword] = useState('');
   const isSearching = Boolean(searchKeyword.trim());
-  const roomId = currentRoom?.roomId;
+  const roomID = currentRoom?.roomID;
 
-  const joinedParticipants = useMemo(() => (
-    [...participantList].sort((left, right) => compareParticipants(left, right, localUserId))
-  ), [participantList, localUserId]);
   // AtomicX keeps leftover invites in a process-wide map until the SDK room exists.
   const pendingParticipants = useMemo(() => (
-    roomId
+    roomID
       ? [...pendingParticipantList].sort((left, right) => compareParticipants(left, right, localUserId))
       : []
-  ), [roomId, pendingParticipantList, localUserId]);
+  ), [roomID, pendingParticipantList, localUserId]);
 
   const joinedRows = joinedParticipants
     .filter(participant => matchesParticipantQuery(participant, searchKeyword))
@@ -391,19 +401,19 @@ export function useParticipantList() {
   const marker = '\u0000';
   const [before = '', after = ''] = t('Participants.SearchEmptyDesc', { query: marker }).split(marker);
   const searchEmptyDesc = { before, query: searchKeyword.trim(), after };
-  const joinedIds = joinedParticipants.map(item => item.userId);
+  const joinedIds = joinedParticipants.map(item => item.userID);
   /** Members already in the room or being rung cannot be picked again. */
   const occupiedIds = useMemo(() => [...new Set([
-    ...joinedParticipants.map(item => item.userId),
+    ...joinedParticipants.map(item => item.userID),
     ...pendingParticipants
       .filter(item => item.roomStatus === RoomParticipantStatus.InCalling)
-      .map(item => item.userId),
+      .map(item => item.userID),
   ])], [joinedParticipants, pendingParticipants]);
 
   useEffect(() => {
     function onCallFailed({ roomInfo, call }: { roomInfo: RoomInfo; call: RoomCall }) {
-      if (roomInfo.roomId === roomState.currentRoom?.roomId && call.caller.userId === localUserId) {
-        markNoAnswer(call.callee.userId);
+      if (roomInfo.roomID === roomState.currentRoom?.roomID && call.caller.userID === localUserId) {
+        markNoAnswer(call.callee.userID);
       }
     }
     subscribeEvent(RoomEvent.onCallRejected, onCallFailed);
@@ -433,9 +443,9 @@ export function useParticipantList() {
 }
 
 /** Looks a joined member up by id; null once the member has left. */
-export function useJoinedParticipant(userId: string): RoomParticipant | null {
+export function useJoinedParticipant(userID: string): RoomParticipant | null {
   const { participantList } = useShareParticipants();
-  return participantList.find(item => item.userId === userId) ?? null;
+  return participantList.find(item => item.userID === userID) ?? null;
 }
 
 /** One joined member resolved to a row; null once the member has left. */
@@ -492,7 +502,7 @@ export function useParticipantMenu(participant: RoomParticipant | null) {
 
 export function useRoomControls() {
   useI18n();
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
   const { canManageMembers } = useParticipantPermission();
 
   const micActive = Boolean(currentRoom?.isAllMicrophoneDisabled);
@@ -519,7 +529,7 @@ export function useRoomControls() {
 
 /** Badge count comes from the room record reported by the server. */
 export function useParticipantCount() {
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
   const count = currentRoom?.participantCount ?? 0;
   const countLabel = count > 99 ? '99+' : String(count);
   return { count, countLabel };
@@ -529,7 +539,7 @@ export function useParticipantCount() {
  * Process-wide room-enter load state, shared by every hook instance so the load
  * runs once per room change no matter which host component observed it first.
  */
-let watchedRoomId: string | undefined;
+let watchedRoomID: string | undefined;
 let inFlight: Promise<void> | null = null;
 
 /**
@@ -538,14 +548,14 @@ let inFlight: Promise<void> | null = null;
  * before the engine is ready and return an empty list.
  */
 export function useParticipantAutoLoad() {
-  const roomState = useRoomState();
-  const roomId = roomState.currentRoom?.roomId;
-  const { getParticipantList, getAudienceList } = useRoomParticipantState();
+  const roomState = useRoomStore();
+  const roomID = roomState.currentRoom?.roomID;
+  const { getParticipantList, getAudienceList } = useRoomParticipantStore();
 
   async function refreshParticipants(): Promise<void> {
-    // AtomicX getInvitationList({ roomId: '' }) reloads leftover invites into the
+    // AtomicX getInvitationList({ roomID: '' }) reloads leftover invites into the
     // process-wide pending map. Wait until the current SDK room exists.
-    if (!roomState.currentRoom?.roomId) {
+    if (!roomState.currentRoom?.roomID) {
       return;
     }
     if (inFlight) {
@@ -568,16 +578,16 @@ export function useParticipantAutoLoad() {
   // Vue binds this watch in a detached effect scope; tuikit-atomicx-react exposes no
   // currentRoom subscription outside React, so the first mounted instance observes it.
   useEffect(() => {
-    if (roomId === watchedRoomId) {
+    if (roomID === watchedRoomID) {
       return;
     }
-    const previousRoomId = watchedRoomId;
-    watchedRoomId = roomId;
-    if (roomId && roomId !== previousRoomId) {
+    const previousRoomID = watchedRoomID;
+    watchedRoomID = roomID;
+    if (roomID && roomID !== previousRoomID) {
       void refreshParticipants();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomId]);
+  }, [roomID]);
 
   useEffect(() => {
     void refreshParticipants();

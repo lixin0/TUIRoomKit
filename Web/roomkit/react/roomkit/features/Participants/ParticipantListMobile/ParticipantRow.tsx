@@ -12,7 +12,7 @@ import './ParticipantRow.scss';
 
 export interface ParticipantRowProps {
   row: JoinedRowData;
-  onSelect?: (userId: string) => void;
+  onSelect?: (userID: string) => void;
 }
 
 export function ParticipantRow(props: ParticipantRowProps) {
@@ -26,7 +26,7 @@ export function ParticipantRow(props: ParticipantRowProps) {
       tabIndex={row.hasMenu ? 0 : undefined}
       onClick={() => {
         if (row.hasMenu) {
-          onSelect?.(row.userId);
+          onSelect?.(row.userID);
         }
       }}
     >

@@ -1,12 +1,16 @@
 import { useSyncExternalStore } from 'react';
-import type { ContactListProvider, InterceptorAction, ParticipantViewUIComponent, ShareLink, WidgetVisible } from './roomkit/types';
-import type { CoursewareItem, RoomKitContact, RoomKitInterceptorHandler } from './roomkitManager/types';
+import type { InterceptorAction, ParticipantViewUIComponent, ShareLink, WidgetVisible } from './roomkit/types';
+import type { RoomKitContact, CoursewareItem, RoomKitCredentials, RoomKitInterceptorHandler } from './roomkitManager/types';
+
+type CredentialsProvider = () => Pick<RoomKitCredentials, 'sdkAppID' | 'userID' | 'userSig'>;
+export type RoomKitContactListProvider = () => RoomKitContact[] | Promise<RoomKitContact[]>;
+let credentialsProvider: CredentialsProvider | undefined;
 
 interface RoomKitState {
   participantViewUI?: ParticipantViewUIComponent;
   widgetVisible: WidgetVisible;
   shareLink?: ShareLink;
-  contactList?: ContactListProvider;
+  contactList?: RoomKitContactListProvider;
   coursewareList: CoursewareItem[];
 }
 
@@ -30,7 +34,7 @@ function update(patch: Partial<RoomKitState>) {
   listeners.forEach(listener => listener());
 }
 
-function setContactList(provider?: RoomKitContact[] | ContactListProvider) {
+function setContactList(provider?: RoomKitContact[] | RoomKitContactListProvider) {
   if (Array.isArray(provider)) {
     const contacts = [...provider];
     update({ contactList: () => contacts });
@@ -73,6 +77,12 @@ async function runHandlers(action: InterceptorAction, handlers: Set<RoomKitInter
 }
 
 export const roomKitState = {
+  getCredentials() {
+    return credentialsProvider?.();
+  },
+  setCredentialsProvider(provider: CredentialsProvider) {
+    credentialsProvider = provider;
+  },
   getSnapshot,
   update,
   setContactList,
@@ -82,6 +92,7 @@ export const roomKitState = {
   addInterceptor,
   runInterceptors,
   reset() {
+    credentialsProvider = undefined;
     interceptors.clear();
     update({ coursewareList: [], contactList: undefined, shareLink: undefined });
   },

@@ -69,7 +69,7 @@
           >
             <TUIAvatar
               v-for="contact in picked"
-              :key="contact.userId"
+              :key="contact.userID"
               class="user-picker-mobile-selected-avatar"
               :size="28"
               :src="contact.avatarUrl"
@@ -82,14 +82,14 @@
         <div class="user-picker-mobile-list" :class="{ 'is-empty': !canAddTypedUserId && !visibleContacts.length }">
           <div
             v-for="contact in visibleContacts"
-            :key="contact.userId"
+            :key="contact.userID"
             class="user-picker-mobile-row"
             :class="{ 'is-occupied': contact.occupied }"
             role="checkbox"
-            :aria-checked="isPicked(contact.userId)"
+            :aria-checked="isPicked(contact.userID)"
             :aria-disabled="contact.occupied"
             tabindex="0"
-            @click="toggle(contact.userId)"
+            @click="toggle(contact.userID)"
           >
             <TUIAvatar :size="32" :src="contact.avatarUrl" :alt="contact.userName" />
             <div class="user-picker-mobile-info">
@@ -100,9 +100,9 @@
             </div>
             <span
               class="user-picker-mobile-check"
-              :class="{ 'is-checked': isPicked(contact.userId) || contact.occupied }"
+              :class="{ 'is-checked': isPicked(contact.userID) || contact.occupied }"
             >
-              <IconCheck v-if="isPicked(contact.userId) || contact.occupied" :size="12" />
+              <IconCheck v-if="isPicked(contact.userID) || contact.occupied" :size="12" />
             </span>
           </div>
 
@@ -110,9 +110,9 @@
             <div v-if="visibleContacts.length" class="user-picker-mobile-uid-sep" />
             <p v-else class="user-picker-mobile-uid-hint">
               <IconInfo :size="12" />
-              <span>{{ t('UserPicker.UserIdNotInContacts', { id: typedUserId }) }}</span>
+              <span>{{ t('UserPicker.UserIDNotInContacts', { id: typedUserId }) }}</span>
             </p>
-            <!-- Adding by userId is an action, not a search hit, so it does not pretend to be a contact. -->
+            <!-- Adding by userID is an action, not a search hit, so it does not pretend to be a contact. -->
             <div
               class="user-picker-mobile-row user-picker-mobile-uid-action"
               :class="{ 'is-occupied': isTypedUserIdJoined }"
@@ -125,14 +125,14 @@
               <span class="user-picker-mobile-uid-icon"><IconUserPlus :size="18" /></span>
               <div class="user-picker-mobile-info">
                 <span class="user-picker-mobile-uid-title">
-                  <span>{{ t('UserPicker.UserIdAddTitle') }}</span>
+                  <span>{{ t('UserPicker.UserIDAddTitle') }}</span>
                   <span class="user-picker-mobile-uid-code">{{ typedUserId }}</span>
                 </span>
-                <span class="user-picker-mobile-sub">{{ t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoomDesc' : 'UserPicker.UserIdAddDesc') }}</span>
+                <span class="user-picker-mobile-sub">{{ t(isTypedUserIdJoined ? 'UserPicker.UserIDInRoomDesc' : 'UserPicker.UserIDAddDesc') }}</span>
               </div>
               <span class="user-picker-mobile-uid-btn" :class="{ 'is-joined': isTypedUserIdJoined }">
                 <IconPlus v-if="!isTypedUserIdJoined" :size="10" />
-                {{ t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoom' : 'UserPicker.UserIdAdd') }}
+                {{ t(isTypedUserIdJoined ? 'UserPicker.UserIDInRoom' : 'UserPicker.UserIDAdd') }}
               </span>
             </div>
           </template>
@@ -152,12 +152,12 @@
 
       <div class="user-picker-mobile-page is-picked" :aria-hidden="!pickedView">
         <div class="user-picker-mobile-list">
-          <div v-for="contact in picked" :key="contact.userId" class="user-picker-mobile-row is-static">
+          <div v-for="contact in picked" :key="contact.userID" class="user-picker-mobile-row is-static">
             <TUIAvatar :size="32" :src="contact.avatarUrl" :alt="contact.userName" />
             <div class="user-picker-mobile-info">
               <span class="user-picker-mobile-name">{{ contact.userName }}</span>
             </div>
-            <div class="user-picker-mobile-remove" role="button" tabindex="0" @click="toggle(contact.userId)">
+            <div class="user-picker-mobile-remove" role="button" tabindex="0" @click="toggle(contact.userID)">
               {{ t('UserPicker.Remove') }}
             </div>
           </div>
@@ -192,7 +192,7 @@ const props = withDefaults(defineProps<{
   occupiedIds?: string[];
   /** Accounts already in the room; typing one shows it as joined instead of addable. */
   joinedIds?: string[];
-  /** Lets the search add a real account that is not in the contacts, by its userId. */
+  /** Lets the search add a real account that is not in the contacts, by its userID. */
   canAddByUserId?: boolean;
 }>(), {
   occupiedIds: () => [],
@@ -222,7 +222,7 @@ const {
 
 const typedUserId = computed(() => searchKeyword.value.trim());
 const isTypedUserIdTaken = computed(() => isPicked(typedUserId.value)
-  || contacts.value.some(contact => contact.userId === typedUserId.value));
+  || contacts.value.some(contact => contact.userID === typedUserId.value));
 const userIdLookupStatus = useUserIdLookup(() => (
   props.canAddByUserId && !isTypedUserIdTaken.value ? typedUserId.value : ''
 ));
@@ -270,9 +270,9 @@ function addTypedUserId() {
   if (!canAddTypedUserId.value || isTypedUserIdJoined.value) {
     return;
   }
-  const userId = typedUserId.value;
-  addUserId(userId);
-  TUIToast.success(t('UserPicker.UserIdAdded', { name: userId }));
+  const userID = typedUserId.value;
+  addUserId(userID);
+  TUIToast.success(t('UserPicker.UserIDAdded', { name: userID }));
   searchKeyword.value = '';
 }
 </script>

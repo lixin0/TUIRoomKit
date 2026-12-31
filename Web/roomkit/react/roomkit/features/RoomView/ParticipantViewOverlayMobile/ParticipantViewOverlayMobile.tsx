@@ -73,11 +73,11 @@ export function ParticipantViewOverlayMobile({
       {showVideoMask && (
         <div className="participant-view-overlay-mobile-mask" aria-hidden="true">
           <div className="participant-view-overlay-mobile-avatar">
-            {participant.avatarUrl
+            {participant.avatarURL
               ? (
                 <img
                   className="participant-view-overlay-mobile-avatar-img"
-                  src={participant.avatarUrl}
+                  src={participant.avatarURL}
                   alt=""
                   draggable="false"
                 />

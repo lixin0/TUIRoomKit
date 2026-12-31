@@ -12,17 +12,17 @@ import {
 import './JoinCard.scss';
 
 export interface JoinCardProps {
-  roomId?: string | number | null;
-  onUpdateRoomId?: (roomId: string | number | null) => void;
+  roomID?: string | number | null;
+  onUpdateRoomID?: (roomID: string | number | null) => void;
   onCreate?: () => void;
   onSchedule?: () => void;
-  onJoin?: (roomId: string) => void;
+  onJoin?: (roomID: string) => void;
 }
 
 export function JoinCard(props: JoinCardProps) {
   const {
-    roomId: roomInput = '',
-    onUpdateRoomId,
+    roomID: roomInput = '',
+    onUpdateRoomID,
     onCreate,
     onSchedule,
     onJoin,
@@ -38,7 +38,7 @@ export function JoinCard(props: JoinCardProps) {
       return;
     }
     if (!/^\d+$/.test(id)) {
-      TUIToast.info(t('Preconference.InvalidRoomId'));
+      TUIToast.info(t('Preconference.InvalidRoomID'));
       return;
     }
     onJoin?.(id);
@@ -78,12 +78,12 @@ export function JoinCard(props: JoinCardProps) {
       <form className="join-form" onSubmit={join}>
         <TUIInput
           modelValue={roomInput}
-          onUpdateModelValue={value => onUpdateRoomId?.(value)}
+          onUpdateModelValue={value => onUpdateRoomID?.(value)}
           type="number"
           className="join-input-row"
-          aria-label={t('Preconference.RoomIdLabel')}
-          placeholder={t('Preconference.RoomIdPlaceholder')}
-          maxlength={6}
+          aria-label={t('Preconference.RoomIDLabel')}
+          placeholder={t('Preconference.RoomIDPlaceholder')}
+          maxlength={9}
           prefixSlot={(
             <span className="prefix-icon" aria-hidden="true">
               <IconHash size={16} />

@@ -1,11 +1,17 @@
 <template>
-  <span class="network-signal-bars" :class="`network-signal-bars-${level}`">
+  <span
+    class="network-signal-bars"
+    :class="[`network-signal-bars-${level}`, { 'is-compact': compact }]"
+  >
     <i /><i /><i />
   </span>
 </template>
 
 <script setup lang="ts">
-defineProps<{ level: string }>();
+defineProps<{
+  level: string;
+  compact?: boolean;
+}>();
 </script>
 
 <style scoped lang="scss">
@@ -63,5 +69,21 @@ defineProps<{ level: string }>();
 .network-signal-bars-lag i:nth-child(2),
 .network-signal-bars-lag i:nth-child(3) {
   opacity: 0.28;
+}
+
+.network-signal-bars.is-compact {
+  height: 10px;
+
+  i:nth-child(1) {
+    height: 3px;
+  }
+
+  i:nth-child(2) {
+    height: 6.5px;
+  }
+
+  i:nth-child(3) {
+    height: 10px;
+  }
 }
 </style>

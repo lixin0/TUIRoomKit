@@ -1,9 +1,9 @@
 import { createElement, useEffect, useRef, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
+import { TUIErrorCode } from '../../utils/roomError';
 import { getPlatform } from '@tencentcloud/universal-api';
-import { DeviceError, DeviceType, useDeviceState } from 'tuikit-atomicx-react/room';
+import { DeviceError, DeviceType, useDeviceStore } from 'tuikit-atomicx-react/room';
 import { appHost } from '../../platform/appHost';
 import { TUIToast, resolveOverlayHost } from '../../base';
 import { t } from '../../i18n';
@@ -678,7 +678,7 @@ export function useDeviceFault(): DeviceFaultController {
 
   /* The device state comes from a hook, so the lastError watchers live in every caller;
      clearing a fault is idempotent, so several callers reacting together is harmless. */
-  const { cameraLastError, microphoneLastError } = useDeviceState();
+  const { cameraLastError, microphoneLastError } = useDeviceStore();
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   /* lastError recovering only clears the matching fault; opening a dialog still goes

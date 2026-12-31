@@ -2,13 +2,13 @@
   <div class="grid-layout">
     <div ref="bodyRef" class="grid-layout-body">
       <div
+        ref="contentRef"
         class="grid-layout-content"
         :class="{ 'is-center-last': !isPaged }"
-        :style="contentStyle"
       >
         <div
           v-for="streamInfo in currentPageStreamList"
-          :key="`${streamInfo.participant.userId}_${streamInfo.streamType}`"
+          :key="`${streamInfo.participant.userID}_${streamInfo.streamType}`"
           class="grid-layout-tile"
           @dblclick="emit('stream-double-click', streamInfo)"
         >
@@ -18,14 +18,13 @@
             :participant="streamInfo.participant"
             :stream-type="streamInfo.streamType"
             :fill-mode="FillMode.Fit"
-            :lazy-load="streamInfo.streamType === VideoStreamType.Screen ? { enable: false } : undefined"
           >
-            <template #participantViewUI="{ isStreamStopped }">
+            <template #participantViewUI>
               <slot
                 name="participantViewUI"
                 :participant="streamInfo.participant"
                 :stream-type="streamInfo.streamType"
-                :is-stream-stopped="isStreamStopped"
+                :is-stream-stopped="isStreamStopped(streamInfo)"
                 tile-role="thumb"
               />
             </template>
@@ -69,7 +68,7 @@ import {
 } from 'tuikit-atomicx-vue3/room';
 import { IconChevron, t } from '../../../base';
 import { fitTileSize } from '../layoutRules';
-import { useParticipantStreams } from '../useParticipantStreams';
+import { isStreamStopped, useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo } from '../useParticipantStreams';
 
 const emit = defineEmits<{
@@ -97,36 +96,55 @@ watch(pageCount, (count) => {
 });
 
 const bodyRef = ref<HTMLElement | null>(null);
-const bodySize = ref({ width: 0, height: 0 });
+const contentRef = ref<HTMLElement | null>(null);
 let resizeObserver: ResizeObserver | null = null;
 
-onMounted(() => {
-  resizeObserver = new ResizeObserver(([entry]) => {
-    bodySize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
-  });
-  resizeObserver.observe(bodyRef.value as HTMLElement);
-});
-
-onUnmounted(() => resizeObserver?.disconnect());
-
-/** The grid is sized to its tiles, so a short last row can center. */
-const contentStyle = computed(() => {
+/** Apply tile dimensions directly to the DOM so ResizeObserver updates land in the
+    same frame before paint, avoiding 1-frame lag jitter during sidebar transitions. */
+function applyGridSize(width: number, height: number) {
+  const content = contentRef.value;
+  if (!content) {
+    return;
+  }
   const count = Math.max(1, Math.min(participantStreamList.value.length, PAGE_SIZE));
   const columns = Math.min(Math.ceil(Math.sqrt(count)), MAX_COLUMN);
   const rows = Math.min(Math.ceil(count / columns), MAX_ROW);
   const { width: tileWidth, height: tileHeight } = fitTileSize(
-    bodySize.value.width, bodySize.value.height, columns, rows, GAP, TILE_RATIO,
+    width, height, columns, rows, GAP, TILE_RATIO,
   );
   if (!tileWidth) {
-    return {};
+    content.style.removeProperty('--grid-layout-tile-width');
+    content.style.removeProperty('--grid-layout-tile-height');
+    content.style.removeProperty('width');
+    content.style.removeProperty('height');
+    return;
   }
-  return {
-    '--grid-layout-tile-width': `${tileWidth}px`,
-    '--grid-layout-tile-height': `${tileHeight}px`,
-    'width': `${tileWidth * columns + (columns - 1) * GAP}px`,
-    'height': `${tileHeight * rows + (rows - 1) * GAP}px`,
-  };
+  content.style.setProperty('--grid-layout-tile-width', `${tileWidth}px`);
+  content.style.setProperty('--grid-layout-tile-height', `${tileHeight}px`);
+  content.style.width = `${tileWidth * columns + (columns - 1) * GAP}px`;
+  content.style.height = `${tileHeight * rows + (rows - 1) * GAP}px`;
+}
+
+watch(() => participantStreamList.value.length, () => {
+  const body = bodyRef.value;
+  if (body) {
+    applyGridSize(body.clientWidth, body.clientHeight);
+  }
 });
+
+onMounted(() => {
+  const body = bodyRef.value;
+  if (!body) {
+    return;
+  }
+  applyGridSize(body.clientWidth, body.clientHeight);
+  resizeObserver = new ResizeObserver(([entry]) => {
+    applyGridSize(entry.contentRect.width, entry.contentRect.height);
+  });
+  resizeObserver.observe(body);
+});
+
+onUnmounted(() => resizeObserver?.disconnect());
 </script>
 
 <style scoped lang="scss">

@@ -1,6 +1,6 @@
-import { computed, readonly, ref, watch } from 'vue';
+import { computed, onScopeDispose, readonly, ref, watch } from 'vue';
 import type { ComputedRef } from 'vue';
-import { DeviceError, useDeviceState, useLoginState, useRoomParticipantState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { DeviceError, useDeviceStore, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import { t, useUIConfig } from '../../../base';
 import { useRoomKitState } from '../../../core';
 import { coursewareBoardConfig, coursewareToolbarApps } from '../../../features/EduTools/CoursewareList/useCoursewareList';
@@ -20,12 +20,12 @@ function readBoardSurface(root: HTMLElement | null): string | undefined {
  * and a screen share hold the same share slot, so sharing the screen closes the board first.
  */
 function useTeacherBoard(classroom: Classroom, root: () => HTMLElement | null, isEnteringRoom: ComputedRef<boolean>, builtinToolbar: boolean) {
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
   const { isSessionActive, startWhiteboard } = useWhiteboardState();
   const { uiConfig } = useUIConfig();
   const { runInterceptors } = useRoomKitState();
   const { holder, isBusy, startScreenShare, stopScreenShare } = useScreenShare(() => runInterceptors('startScreenShare'));
-  const { screenLastError } = useDeviceState();
+  const { screenLastError } = useDeviceStore();
 
   const failed = ref(false);
   /** The share slot holds the teacher's own screen, not the board. */
@@ -48,7 +48,7 @@ function useTeacherBoard(classroom: Classroom, root: () => HTMLElement | null, i
   }
 
   watch(() => !isEnteringRoom.value
-    && !!currentRoom.value?.roomId
+    && !!currentRoom.value?.roomID
     && classroom.isTeacher.value
     && holder.value === 'none'
     && !isSessionActive.value
@@ -89,7 +89,7 @@ function useTeacherBoard(classroom: Classroom, root: () => HTMLElement | null, i
 
 /**
  * Where this client's own start of the annotation stands. The running session itself is
- * the SDK's `isSessionActive`; this only stops a failed start from being retried in a loop.
+ * tracked by `isSessionActive`; this only stops a failed start from being retried in a loop.
  */
 type AnnotationStartState = 'idle' | 'starting' | 'failed';
 
@@ -100,25 +100,20 @@ type AnnotationStartState = 'idle' | 'starting' | 'failed';
  * ends the annotation while the permission stays on, so it restarts on the new share.
  */
 function useStudentAnnotation(classroom: Classroom, builtinToolbar: boolean) {
-  const { loginUserInfo } = useLoginState();
   const { isAnnotationOn, isSessionActive, playingSharerId, startAnnotation, stopAnnotation } = useWhiteboardState();
+  const { holder } = useScreenShare();
   const { uiConfig } = useUIConfig();
-  const { participantWithScreen } = useRoomParticipantState();
+  const { participantWithScreen } = useRoomParticipantStore();
   const { isTeacher, isSelfDrawingAllowed } = classroom;
 
   /** The student can hold an annotation on the teacher's share, drawing or not. */
-  const canAnnotate = computed(() => {
-    const selfId = loginUserInfo.value?.userId ?? '';
-    const sharerId = participantWithScreen.value?.userId;
-    // The sharer's row turns on before its stream plays, and a stale row never plays.
-    return !isTeacher.value && !!sharerId && sharerId !== selfId
-      && playingSharerId.value === sharerId;
-  });
+  const canAnnotate = computed(() => !isTeacher.value && holder.value === 'remote'
+    && !!playingSharerId.value && playingSharerId.value === participantWithScreen.value?.userID);
 
   let startState: AnnotationStartState = 'idle';
 
   // A change of permission, share or playback earns a fresh attempt.
-  watch(() => [canAnnotate.value, isSelfDrawingAllowed.value, participantWithScreen.value?.userId], () => {
+  watch(() => [canAnnotate.value, isSelfDrawingAllowed.value, participantWithScreen.value?.userID], () => {
     startState = 'idle';
   });
 
@@ -164,9 +159,12 @@ export function useClassroomBoard(
   const { setInteractive } = useWhiteboardState();
   const { isTeacher, isSelfDrawingAllowed, isShareInMain } = classroom;
 
-  watch(() => isShareInMain.value && (isTeacher.value || !!isSelfDrawingAllowed.value), (isInteractive) => {
-    void setInteractive(isInteractive);
+  watch(() => isShareInMain.value && (isTeacher.value || !!isSelfDrawingAllowed.value), (canDraw) => {
+    void setInteractive(canDraw);
   }, { immediate: true });
+  onScopeDispose(() => {
+    void setInteractive(true);
+  });
 
   useStudentAnnotation(classroom, builtinToolbar);
   return useTeacherBoard(classroom, root, isEnteringRoom, builtinToolbar);

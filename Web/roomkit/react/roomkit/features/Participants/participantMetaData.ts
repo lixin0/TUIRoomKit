@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { roomParticipantClient, useRoomParticipantState, useRoomState } from 'tuikit-atomicx-react/room';
+import { useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import type { RoomParticipant } from 'tuikit-atomicx-react/room';
 import { toastRoomError } from '../../utils/roomError';
 
@@ -26,7 +26,7 @@ interface AcknowledgedMetaData {
   metaData: Record<string, string>;
 }
 
-let metadataRoomId: string | undefined;
+let metadataRoomID: string | undefined;
 let acknowledgedMetaData = new Map<string, AcknowledgedMetaData>();
 const metadataListeners = new Set<() => void>();
 
@@ -46,29 +46,48 @@ function publishMetaData(next: Map<string, AcknowledgedMetaData>) {
   metadataListeners.forEach(listener => listener());
 }
 
-function readAcknowledgedMetaData(participant: RoomParticipant, roomId: string | undefined) {
-  const acknowledged = roomId === metadataRoomId ? acknowledgedMetaData.get(participant.userId) : undefined;
+function isSameMetaData(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(key => a[key] === b[key]);
+}
+
+function readAcknowledgedMetaData(participant: RoomParticipant, roomID: string | undefined) {
+  const acknowledged = roomID === metadataRoomID ? acknowledgedMetaData.get(participant.userID) : undefined;
   const synced = participant.metaData ?? {};
   // Valtio snapshot proxies differ between readers; compare values, not references.
   // Changed SDK metadata supersedes the local acknowledgement, including remote edits.
-  const isUnchanged = acknowledged
-    && Object.keys(synced).length === Object.keys(acknowledged.source).length
-    && Object.entries(synced).every(([key, value]) => acknowledged.source[key] === value);
+  const isUnchanged = acknowledged && isSameMetaData(synced, acknowledged.source);
   return isUnchanged ? acknowledged.metaData : synced;
 }
 
 /** Successful writes stay visible even when the engine does not echo them to the writer. */
 export function useParticipantMetaData() {
-  const { currentRoom } = useRoomState();
-  const roomId = currentRoom?.roomId;
+  const { currentRoom } = useRoomStore();
+  const { participantList, localParticipant } = useRoomParticipantStore();
+  const roomID = currentRoom?.roomID;
   useSyncExternalStore(subscribeMetaData, getMetaDataSnapshot, getMetaDataSnapshot);
   useEffect(() => {
-    if (metadataRoomId !== roomId) {
-      metadataRoomId = roomId;
+    if (metadataRoomID !== roomID) {
+      metadataRoomID = roomID;
       publishMetaData(new Map());
+      return;
     }
-  }, [roomId]);
-  return (participant: RoomParticipant) => readAcknowledgedMetaData(participant, roomId);
+    if (acknowledgedMetaData.size === 0) return;
+    // Evict entries as soon as the SDK syncs a different record so a later
+    // remote revert back to the original `source` value (ABA) is not shadowed.
+    let changed = false;
+    const next = new Map(acknowledgedMetaData);
+    acknowledgedMetaData.forEach((entry, userID) => {
+      const member = participantList.find(item => item.userID === userID)
+        ?? (localParticipant?.userID === userID ? localParticipant : undefined);
+      if (!member || !isSameMetaData(member.metaData ?? {}, entry.source)) {
+        next.delete(userID);
+        changed = true;
+      }
+    });
+    if (changed) publishMetaData(next);
+  }, [roomID, participantList, localParticipant]);
+  return (participant: RoomParticipant) => readAcknowledgedMetaData(participant, roomID);
 }
 
 /**
@@ -89,41 +108,57 @@ export function useParticipantMetaData() {
  * ref; a queued write merges over whatever the store held when its turn came.
  */
 export function useWriteParticipantMetaData() {
-  const { participantList } = useRoomParticipantState();
-  const roomState = useRoomState();
+  const { participantList, localParticipant, updateParticipantMetaData } = useRoomParticipantStore();
+  const roomState = useRoomStore();
   useParticipantMetaData();
   const participantListRef = useRef(participantList);
   participantListRef.current = participantList;
+  const localParticipantRef = useRef(localParticipant);
+  localParticipantRef.current = localParticipant;
+
+  function findParticipant(userID: string) {
+    return participantListRef.current.find(member => member.userID === userID)
+      ?? (localParticipantRef.current?.userID === userID ? localParticipantRef.current : undefined);
+  }
 
   return function writeParticipantMetaData(
-    userId: string,
+    userID: string,
     patch: Record<string, string>,
     fallback: string,
   ): Promise<boolean> {
-    const roomId = roomState.currentRoom?.roomId;
-    const previous = writeChains.get(userId) ?? Promise.resolve(true);
+    const roomID = roomState.currentRoom?.roomID;
+    const previous = writeChains.get(userID) ?? Promise.resolve(true);
     const run = previous.then(async () => {
-      const participant = participantListRef.current.find(member => member.userId === userId);
-      const live = participant ? readAcknowledgedMetaData(participant, roomId) : {};
+      const participant = findParticipant(userID);
+      const source = { ...(participant?.metaData ?? {}) };
+      const live = participant ? readAcknowledgedMetaData(participant, roomID) : {};
       const merged = { ...live, ...patch };
       try {
-        await roomParticipantClient.updateParticipantMetaData({ userId, metaData: merged });
+        await updateParticipantMetaData({ userID, metaData: merged });
       } catch (error) {
         console.error('[RoomKit.participants] metaData write failed:', error);
         toastRoomError(error, { fallback });
         return false;
       }
-      if (roomId === roomState.currentRoom?.roomId && roomId === metadataRoomId && participant) {
-        const next = new Map(acknowledgedMetaData);
-        next.set(userId, { source: { ...participant.metaData }, metaData: merged });
-        publishMetaData(next);
+      const latest = findParticipant(userID);
+      if (roomID === roomState.currentRoom?.roomID && roomID === metadataRoomID && latest) {
+        const latestSynced = latest.metaData ?? {};
+        if (isSameMetaData(latestSynced, source) && !isSameMetaData(source, merged)) {
+          const next = new Map(acknowledgedMetaData);
+          next.set(userID, { source, metaData: merged });
+          publishMetaData(next);
+        } else if (acknowledgedMetaData.has(userID)) {
+          const next = new Map(acknowledgedMetaData);
+          next.delete(userID);
+          publishMetaData(next);
+        }
       }
       return true;
     });
-    writeChains.set(userId, run);
+    writeChains.set(userID, run);
     void run.then(() => {
-      if (writeChains.get(userId) === run) {
-        writeChains.delete(userId);
+      if (writeChains.get(userID) === run) {
+        writeChains.delete(userID);
       }
     });
     return run;

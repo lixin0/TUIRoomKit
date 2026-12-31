@@ -1,11 +1,11 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import type { MessageInfo } from 'tuikit-atomicx-react/chat';
+import type { MessageInfo } from 'tuikit-atomicx-react/room';
 import {
   MessageStatus,
   MessageType,
-  useLoginStore,
-} from 'tuikit-atomicx-react/chat';
-import { useRoomState } from 'tuikit-atomicx-react/room';
+  useMessageActionStore,
+} from 'tuikit-atomicx-react/room';
+import { useRoomStore } from 'tuikit-atomicx-react/room';
 import { TUIMessageBox, TUIToast } from '../../../base';
 import { t } from '../../../base/i18n';
 import { formatTimestampToTime } from '../../../utils/formatTimestamp';
@@ -69,7 +69,7 @@ export function useChatMessage(props: ChatMessageProps) {
     setMenuOpen(false);
   }, [chatScrollTick]);
   const resolveProfile = useSenderProfile();
-  const { getChat } = useLoginStore();
+  const messageActionState = useMessageActionStore(props.message);
   const overlay = useMessageOverlay();
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
@@ -81,7 +81,7 @@ export function useChatMessage(props: ChatMessageProps) {
     return text ?? '';
   });
   const retryLockedRef = useRef(false);
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
   const messageRef = useRef(props.message);
   messageRef.current = props.message;
 
@@ -116,7 +116,7 @@ export function useChatMessage(props: ChatMessageProps) {
   const isOwnerMessage = (
     Boolean(props.isHighlightOwner)
     && Boolean(message.from?.userID)
-    && message.from?.userID === currentRoom?.roomOwner?.userId
+    && message.from?.userID === currentRoom?.roomOwner?.userID
   );
   const displayStatus = overlay?.statusOf(message) ?? message.status;
   const isRecalled = displayStatus === MessageStatus.Recalled;
@@ -212,7 +212,7 @@ export function useChatMessage(props: ChatMessageProps) {
 
   function onActionCommand(command: string | number) {
     const action = visibleActions.find(item => item.key === command);
-    const result = action?.onClick?.(message);
+    const result = action?.onClick?.(message, messageActionState);
     if (result == null || (action?.key !== 'recall' && action?.key !== 'delete')) return;
     Promise.resolve(result)
       .then(() => {
@@ -257,8 +257,11 @@ export function useChatMessage(props: ChatMessageProps) {
         closable: false,
       });
       if (!confirmed) return;
-      const raw = (message as MessageInfo & { _rawSDK?: unknown })._rawSDK;
-      await getChat()?.resendMessage(raw);
+      if ('resend' in messageActionState && typeof messageActionState.resend === 'function') {
+        await (messageActionState.resend as () => Promise<void>)();
+      } else {
+        TUIToast.error(t('RoomChat.send_failed'));
+      }
     } catch (error) {
       TUIToast.error(getSendErrorMessage(error));
     } finally {

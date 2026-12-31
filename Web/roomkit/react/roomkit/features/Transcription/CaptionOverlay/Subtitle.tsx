@@ -6,10 +6,7 @@ import {
   useState,
 } from 'react';
 import type { CSSProperties } from 'react';
-import {
-  RealtimeTranscriberEvent,
-  useAITranscriberState,
-} from 'tuikit-atomicx-react/room';
+import { AITranscriberStoreEvent } from 'tuikit-atomicx-react/room';
 import { TUIAvatar } from '../../../base';
 import { useI18n } from '../../../i18n';
 import {
@@ -27,13 +24,13 @@ import {
   joinCaptionText,
   useCaptionParticipants,
 } from '../display';
+import { useRoomAITranscriberState } from '../useASRState';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 import CaptionStreamText from './CaptionStreamText';
 import TypingDots from './TypingDots';
 import type { CaptionDisplayMode, CaptionFontSize } from '../constants';
 import type {
-  RealtimeTranscriberEventCallback,
-  RealtimeTranscriberEventInfoMap,
+  ReceiveTranscriberMessage,
   TranscriberMessage,
 } from 'tuikit-atomicx-react/room';
 import './Subtitle.scss';
@@ -42,13 +39,10 @@ const SECONDARY_SIZE_RATIO = 0.85;
 const MIN_SECONDARY_FONT_SIZE = 12;
 
 export interface SubtitleProps {
-  targetLanguage?: string;
   captionMode?: CaptionDisplayMode;
   fontSize?: CaptionFontSize;
   /** Keep the last captions on screen while settings are open. */
   pinned?: boolean;
-  /** Stopped-transcription card: always show the stopped placeholder. */
-  stopped?: boolean;
   /** H5 card: light surface, tighter lines, smaller avatar. */
   variant?: 'pc' | 'mobile';
 }
@@ -226,16 +220,14 @@ function useSpeakerRowMotion(messages: SpeakerRow[]) {
 
 export function Subtitle(props: SubtitleProps) {
   const {
-    targetLanguage = '',
     captionMode = 'bilingual',
     fontSize = DEFAULT_CAPTION_FONT_SIZE,
     pinned = false,
-    stopped = false,
     variant = 'pc',
   } = props;
   useCaptionParticipants();
   const { t } = useI18n();
-  const { subscribeEvent, unsubscribeEvent } = useAITranscriberState();
+  const { subscribeEvent, unsubscribeEvent } = useRoomAITranscriberState();
   const {
     enableHintVisible,
     setHasCaptionMessages,
@@ -250,10 +242,8 @@ export function Subtitle(props: SubtitleProps) {
   const subtitleTimeout = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const nextSpeakerSlot = useRef(0);
   const pinnedRef = useRef(pinned);
-  const targetLanguageRef = useRef(targetLanguage);
   speakerCaptionsRef.current = speakerCaptions;
   pinnedRef.current = pinned;
-  targetLanguageRef.current = targetLanguage;
 
   const primaryFontSize = CAPTION_FONT_SIZE_PC[fontSize];
   const primaryLineHeight = Math.round(primaryFontSize * (isMobile ? 1.45 : 1.5));
@@ -304,7 +294,7 @@ export function Subtitle(props: SubtitleProps) {
     const { speakerUserId } = message;
     const joinSpeakerLines = (messages: TranscriberMessage[]) => (
       messages.reduce((acc, item) => {
-        const lines = getRecordLines(item, targetLanguageRef.current, 'bilingual');
+        const lines = getRecordLines(item, 'bilingual');
         return {
           source: joinCaptionText(acc.source, lines.source),
           translation: joinCaptionText(acc.translation, lines.translation),
@@ -345,22 +335,12 @@ export function Subtitle(props: SubtitleProps) {
   };
 
   useEffect(() => {
-    const handler = (
-      eventInfo: RealtimeTranscriberEventInfoMap[
-        RealtimeTranscriberEvent.onReceiveTranscriberMessage
-      ],
-    ) => {
+    const handler = (eventInfo: ReceiveTranscriberMessage) => {
       onMessageRef.current(eventInfo.message);
     };
-    subscribeEvent(
-      RealtimeTranscriberEvent.onReceiveTranscriberMessage,
-      handler as RealtimeTranscriberEventCallback,
-    );
+    subscribeEvent(AITranscriberStoreEvent.onReceiveTranscriberMessage, handler);
     return () => {
-      unsubscribeEvent(
-        RealtimeTranscriberEvent.onReceiveTranscriberMessage,
-        handler as RealtimeTranscriberEventCallback,
-      );
+      unsubscribeEvent(AITranscriberStoreEvent.onReceiveTranscriberMessage, handler);
       Object.values(subtitleTimeout.current).forEach((timeout) => {
         clearTimeout(timeout);
       });
@@ -375,18 +355,19 @@ export function Subtitle(props: SubtitleProps) {
       .map((speaker) => {
         const lastMessage = speaker.messages[speaker.messages.length - 1];
         const joined = speaker.messages.reduce((acc, message) => {
-          const lines = getRecordLines(message, targetLanguage, 'bilingual');
+          const lines = getRecordLines(message, 'bilingual');
           return {
             source: joinCaptionText(acc.source, lines.source),
             translation: joinCaptionText(acc.translation, lines.translation),
           };
         }, { source: '', translation: '' });
+        const translationOnly = captionMode === 'translation-only';
         return {
           speakerUserId: speaker.speakerUserId,
           slot: speaker.slot,
           timestamp: lastMessage?.timestamp ?? 0,
-          source: joined.source,
-          translation: joined.translation,
+          source: translationOnly ? (joined.translation || joined.source) : joined.source,
+          translation: translationOnly ? '' : joined.translation,
           isCompleted: Boolean(lastMessage?.isCompleted),
         };
       })
@@ -401,11 +382,11 @@ export function Subtitle(props: SubtitleProps) {
     return speakers
       .filter(item => visibleIds.has(item.speakerUserId))
       .sort((a, b) => a.slot - b.slot);
-  }, [speakerCaptions, targetLanguage]);
+  }, [speakerCaptions, captionMode]);
 
   const { rows, motionClass } = useSpeakerRowMotion(displayMessages);
-  const placeholderText = t(stopped ? 'ASRTools.SubtitleStoppedPlaceholder' : 'ASRTools.SubtitlePlaceholder');
-  const isPlaceholderVisible = stopped || (enableHintVisible && displayMessages.length === 0);
+  const placeholderText = t('ASRTools.SubtitlePlaceholder');
+  const isPlaceholderVisible = enableHintVisible && displayMessages.length === 0;
   const isEmptyPinned = pinned && displayMessages.length === 0 && !isPlaceholderVisible;
   const isPanelVisible = isPlaceholderVisible || displayMessages.length > 0 || pinned;
   const hasMessages = displayMessages.length > 0;

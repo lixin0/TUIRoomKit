@@ -52,7 +52,7 @@
             <CurrentEduRoomInfoMobile :share-link="shareLink" :room-name="roomName" :orientation="orientation" />
             <LocalNetworkInfoMobile :orientation="orientation" />
           </div>
-          <div class="education-mobile-topbar-right">
+          <div v-if="showTopDevices" class="education-mobile-topbar-right">
             <MicButtonMobile v-if="widgetVisible.MicWidget !== false" :size="18" />
             <CameraButtonMobile v-if="widgetVisible.CameraWidget !== false" />
           </div>
@@ -65,40 +65,53 @@
           >
             <div class="education-mobile-board">
               <div class="education-mobile-board-frame">
-                <template v-if="participantWithScreen">
-                  <RoomParticipantView
-                    class="education-mobile-board-stream"
-                    :participant="participantWithScreen"
-                    :stream-type="VideoStreamType.Screen"
-                    :fill-mode="FillMode.Fit"
-                    :lazy-load="{ enable: false }"
-                  />
-                  <WhiteboardView :participant="participantWithScreen" :stream-type="VideoStreamType.Screen" />
-                  <WhiteboardToolsMobile v-if="isShareInMain && (isTeacher || isSelfDrawingAllowed) && widgetVisible.AnnotationWidget !== false" />
-                </template>
-                <div v-else class="education-mobile-board-empty">
-                  <IconEduStageEmpty class="edu-stage-empty-art" />
-                  <span class="education-mobile-board-empty-text">{{ t('Education.StageEmpty') }}</span>
-                </div>
+                <TUIWatermark :content="watermarkText" :font="{ fontSize: 14 }" :gap="[84, 63]" :max-width="150">
+                  <template v-if="participantWithScreen">
+                    <RoomParticipantView
+                      class="education-mobile-board-stream"
+                      :participant="participantWithScreen"
+                      :stream-type="VideoStreamType.Screen"
+                      :fill-mode="FillMode.Fit"
+                    />
+                    <WhiteboardView :participant="participantWithScreen" :stream-type="VideoStreamType.Screen" />
+                    <WhiteboardToolsMobile v-if="isShareInMain && (isTeacher || isSelfDrawingAllowed) && widgetVisible.AnnotationWidget !== false" />
+                  </template>
+                  <div v-else class="education-mobile-board-empty">
+                    <IconEduStageEmpty class="edu-stage-empty-art" />
+                    <span class="education-mobile-board-empty-text">{{ t('Education.StageEmpty') }}</span>
+                  </div>
+                </TUIWatermark>
               </div>
             </div>
           </div>
 
           <ChatBullet
-            v-if="roomId && widgetVisible.RoomChatWidget !== false"
-            :key="roomId"
+            v-if="roomID && widgetVisible.RoomChatWidget !== false"
+            :key="roomID"
             class="education-mobile-barrage"
-            :channel="roomId"
+            :channel="roomID"
             collapsible
             :placeholder-key="isSmall ? 'Education.Chat.Placeholder' : 'Education.Chat.PlaceholderOnetoone'"
           />
+          <EduHandUpButtonMobile
+            v-if="showStudentHandUp && orientation === Orientation.Landscape"
+            class="education-mobile-handup-float"
+            :stage="stage"
+            landscape
+          />
 
-          <div v-if="isSmall" class="education-mobile-rail">
+          <TUIWatermark
+            v-if="isSmall"
+            class="education-mobile-rail"
+            :content="watermarkText"
+            :font="{ fontSize: 14 }"
+            :gap="[84, 63]"
+            :max-width="150"
+          >
             <RoomParticipantView
               class="education-mobile-tile is-teacher"
               :participant="teacher"
               :stream-type="VideoStreamType.Camera"
-              :lazy-load="{ enable: false }"
             >
               <template #participantViewUI>
                 <EducationParticipantOverlay
@@ -113,12 +126,11 @@
             </RoomParticipantView>
             <RoomParticipantView
               v-for="(student, index) in railStudents"
-              :key="student?.userId ?? `empty-${index}`"
+              :key="student?.userID ?? `empty-${index}`"
               class="education-mobile-tile"
               :participant="student"
               :stream-type="VideoStreamType.Camera"
-              :lazy-load="{ enable: false }"
-              :data-trophy-landing="student?.userId"
+              :data-trophy-landing="student?.userID"
             >
               <template #participantViewUI>
                 <EducationParticipantOverlay
@@ -131,37 +143,49 @@
                 />
               </template>
             </RoomParticipantView>
-          </div>
-          <RoomParticipantView
+          </TUIWatermark>
+          <TUIWatermark
             v-else
             class="education-mobile-tile"
             :class="isShareInMain ? 'is-side' : 'is-main'"
-            :participant="teacher"
-            :stream-type="VideoStreamType.Camera"
-            :fill-mode="isShareInMain ? FillMode.Fill : FillMode.Fit"
-            :lazy-load="{ enable: false }"
+            :content="watermarkText"
+            :font="{ fontSize: 14 }"
+            :gap="[84, 63]"
+            :max-width="150"
           >
-            <template #participantViewUI>
-              <EducationParticipantOverlay
-                :participant="teacher"
-                role="teacher"
-                :face-size="isShareInMain ? 36 : 72"
-                is-mobile
-              />
-            </template>
-          </RoomParticipantView>
-          <RoomParticipantView
+            <RoomParticipantView
+              :participant="teacher"
+              :stream-type="VideoStreamType.Camera"
+              :fill-mode="isShareInMain ? FillMode.Fill : FillMode.Fit"
+            >
+              <template #participantViewUI>
+                <EducationParticipantOverlay
+                  :participant="teacher"
+                  role="teacher"
+                  :face-size="isShareInMain ? 36 : 72"
+                  is-mobile
+                />
+              </template>
+            </RoomParticipantView>
+          </TUIWatermark>
+          <TUIWatermark
             v-if="!isSmall"
             class="education-mobile-tile education-mobile-seat-student"
-            :participant="students[0]"
-            :stream-type="VideoStreamType.Camera"
-            :lazy-load="{ enable: false }"
-            :data-trophy-landing="students[0]?.userId || ''"
+            :data-trophy-landing="students[0]?.userID || ''"
+            :content="watermarkText"
+            :font="{ fontSize: 14 }"
+            :gap="[84, 63]"
+            :max-width="150"
           >
-            <template #participantViewUI>
-              <EducationParticipantOverlay :participant="students[0]" role="student" :face-size="36" is-mobile />
-            </template>
-          </RoomParticipantView>
+            <RoomParticipantView
+              :participant="students[0]"
+              :stream-type="VideoStreamType.Camera"
+            >
+              <template #participantViewUI>
+                <EducationParticipantOverlay :participant="students[0]" role="student" :face-size="36" is-mobile />
+              </template>
+            </RoomParticipantView>
+          </TUIWatermark>
 
           <section v-if="widgetVisible.RoomChatWidget !== false" class="education-mobile-chat">
             <RoomChat
@@ -180,6 +204,9 @@
                 >
                   {{ t('Education.Teacher') }}
                 </span>
+              </template>
+              <template v-if="showStudentHandUp" #input-prefix>
+                <EduHandUpButtonMobile :stage="stage" />
               </template>
             </RoomChat>
           </section>
@@ -220,9 +247,10 @@
 </template>
 
 <script setup lang="ts">
+import { useScreenShare } from '../../features/ScreenShare/useScreenShare';
 import { computed, ref } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
-import { FillMode, RoomParticipantView, VideoStreamType, useRoomParticipantState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { FillMode, RoomParticipantView, VideoStreamType, useLoginStore, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconChevronRightMobile,
   IconEduStageEmpty,
@@ -232,6 +260,7 @@ import {
   TUIInput,
   TUILoading,
   TUIPopover,
+  TUIWatermark,
   t,
   useKeyboardAvoidance,
   useOrientation,
@@ -243,15 +272,16 @@ import {
   CameraButtonMobile,
   ChatBullet,
   CurrentEduRoomInfoMobile,
+  EduHandUpButtonMobile,
   LocalNetworkInfoMobile,
   MicButtonMobile,
   RoomChat,
   Trophy,
+  useEduSmallClassStage,
   useShareLink,
   WhiteboardToolsMobile,
   WhiteboardView,
 } from '../../features';
-
 import { EDU_CLASS_EVENT_ID } from '../../features/Chat/customMessage';
 import { useSelfEnterAnnouncer } from '../../features/Chat/memberNotice';
 import { useAutoPlayDialog } from './hooks/useAutoPlayDialog';
@@ -279,8 +309,15 @@ const {
 const { widgetVisible, shareLink: configuredLink } = useRoomKitState();
 const shareLinkOf = useShareLink(configuredLink);
 const classroom = useClassroom();
+const { loginUserInfo } = useLoginStore();
+const { localParticipant } = useRoomParticipantStore();
+const watermarkText = computed(() => {
+  const name = localParticipant.value?.nameCard || localParticipant.value?.userName || loginUserInfo.value?.nickname || '';
+  const userID = localParticipant.value?.userID || loginUserInfo.value?.userID || '';
+  return name && userID && name !== userID ? `${name} ${userID}` : (name || userID);
+});
 const { teacher, students, isShareInMain, classMode, isTeacher, isSelfDrawingAllowed } = classroom;
-const { participantWithScreen } = useRoomParticipantState();
+const { displayedSharer: participantWithScreen } = useScreenShare();
 useClassroomNotices(classroom, { onLeave: () => emit('leave') });
 useSelfEnterAnnouncer(EDU_CLASS_EVENT_ID);
 useAutoPlayDialog();
@@ -305,21 +342,24 @@ const isIOSChrome = /CriOS/.test(navigator.userAgent) && (
 
 useKeyboardAvoidance(rootRef, { enabled: () => orientation.value === Orientation.Portrait });
 
-const { currentRoom } = useRoomState();
-const shareLink = computed(() => shareLinkOf(currentRoom.value?.roomId));
+const { currentRoom } = useRoomStore();
+const shareLink = computed(() => shareLinkOf(currentRoom.value?.roomID));
 
-const roomId = computed(() => currentRoom.value?.roomId || '');
+const roomID = computed(() => currentRoom.value?.roomID || '');
 const isSmall = computed(() => classMode.value === ClassMode.Small);
+const stage = useEduSmallClassStage(isSmall);
+const showTopDevices = computed(() => stage.canUseLocalDevices.value);
+const showStudentHandUp = computed(() => isSmall.value && !isTeacher.value);
 
 /** Keyed on the room owner, so the teacher's earlier lines keep the tag while they are away. */
 function isTeacherMessage(message: { from?: { userID?: string } }) {
-  return Boolean(message.from?.userID) && message.from?.userID === currentRoom.value?.roomOwner?.userId;
+  return Boolean(message.from?.userID) && message.from?.userID === currentRoom.value?.roomOwner?.userID;
 }
 
 const railStudents = computed(() => (
   isSmall.value && orientation.value === Orientation.Portrait
-    ? padStudentSeats(students.value)
-    : students.value
+    ? padStudentSeats(stage.stagedStudents.value)
+    : stage.stagedStudents.value
 ));
 
 useClassroomBoard(classroom, () => rootRef.value, isEnteringRoom, false);
@@ -755,6 +795,17 @@ useClassroomBoard(classroom, () => rootRef.value, isEnteringRoom, false);
 
 .education-mobile[data-mode='small'][data-orient='landscape'] .education-mobile-body {
   grid-template: 'rail' auto 'main' minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.education-mobile[data-mode='small'][data-orient='landscape'] .education-mobile-barrage {
+  max-width: calc(100% - 76px);
+}
+
+.education-mobile-handup-float {
+  position: absolute;
+  right: calc(10px + var(--edu-safe-right));
+  bottom: calc(10px + var(--edu-safe-bottom));
+  z-index: 22;
 }
 
 .education-mobile[data-mode='small'][data-orient='landscape'] .education-mobile-rail {

@@ -5,6 +5,8 @@ export interface ToolbarButtonMobileProps extends Omit<HTMLAttributes<HTMLDivEle
   /** Accessible name; the more sheet also prints it under the circle. */
   label: string;
   active?: boolean;
+  /** Independent background task state: tints only the icon while active controls the circle fill. */
+  running?: boolean;
   /** Reported as `aria-pressed`; toggles that open a panel set it, plain actions leave it out. */
   pressed?: boolean;
   /** Looks unavailable but still emits click, so the handler can explain why */
@@ -19,6 +21,7 @@ export function ToolbarButtonMobile(props: ToolbarButtonMobileProps) {
   const {
     label,
     active = false,
+    running,
     pressed = undefined,
     blocked = false,
     disabled = false,
@@ -41,6 +44,8 @@ export function ToolbarButtonMobile(props: ToolbarButtonMobileProps) {
       className={[
         'toolbar-button-mobile',
         active ? 'is-active' : '',
+        running === true ? 'is-running' : '',
+        running === false ? 'is-stopped' : '',
         blocked ? 'is-blocked' : '',
         disabled ? 'is-disabled' : '',
         className ?? '',

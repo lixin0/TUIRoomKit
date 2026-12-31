@@ -19,7 +19,7 @@
 <script setup lang="ts">
 import { getPlatform } from '@tencentcloud/universal-api';
 import { onMounted, ref } from 'vue';
-import { useDeviceState, useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useDeviceStore, useLoginStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import { RoomKitProvider } from '../../../base';
 import DeviceDetectMobile from './DeviceDetectMobile.vue';
 import DeviceDetectPC from './DeviceDetectPC.vue';
@@ -28,7 +28,7 @@ defineOptions({ name: 'DeviceDetect' });
 
 const props = withDefaults(defineProps<{
   /** The class this page is about to enter; it drives the countdown. */
-  roomId: string;
+  roomID: string;
   /** Scene token pack for the page chrome; `auto` mirrors the active scene. */
   scene?: string;
 }>(), {
@@ -51,7 +51,7 @@ const scheduledStartTime = ref<number>();
 const isEntering = ref(false);
 /* Students are the safe default: their hint stays true for everyone while the owner is unknown. */
 const isStudent = ref(true);
-const { loginUserInfo } = useLoginState();
+const { loginUserInfo } = useLoginStore();
 
 const {
   isCameraTesting,
@@ -60,7 +60,7 @@ const {
   stopCameraTest,
   stopMicrophoneTest,
   stopSpeakerTest,
-} = useDeviceState();
+} = useDeviceStore();
 
 async function enterClass() {
   if (isEntering.value) {
@@ -82,13 +82,13 @@ async function enterClass() {
 
 onMounted(() => {
   // The countdown needs the booked start; unknown rooms simply hide it.
-  useRoomState().getRoomInfo({ roomId: props.roomId })
+  useRoomStore().getRoomInfo({ roomID: props.roomID })
     .then((info) => {
       scheduledStartTime.value = info?.scheduledStartTime;
       // The classroom treats the room owner as the teacher and everyone else as a
       // student, so the hint follows that same line instead of any lobby-side pick.
-      if (info?.roomOwner?.userId) {
-        isStudent.value = info.roomOwner.userId !== loginUserInfo.value?.userId;
+      if (info?.roomOwner?.userID) {
+        isStudent.value = info.roomOwner.userID !== loginUserInfo.value?.userID;
       }
     })
     .catch(() => {});

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useRoomState } from 'tuikit-atomicx-react/room';
+import { useRoomStore } from 'tuikit-atomicx-react/room';
 import { IconChevron, IconClock, IconInfo, useI18n, useOrientation } from '../../../base';
 import DeviceDetectPreview from './DeviceDetectPreview';
 import type { DeviceDetectPreviewHandle } from './DeviceDetectPreview';
@@ -35,7 +35,7 @@ export default function DeviceDetectMobile({
   const rootRef = useRef<HTMLDivElement>(null);
   const { orientation } = useOrientation(rootRef);
   const isLandscape = orientation === 'landscape';
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
   const { countdown, tagKey } = useTimeCountDown(() => scheduledStartTime ?? currentRoom?.scheduledStartTime);
 
   function toggleCamera(enabled: boolean) {

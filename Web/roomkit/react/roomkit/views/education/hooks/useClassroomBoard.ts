@@ -1,6 +1,6 @@
 import { roomKitState } from '../../../core/useRoomKitState';
 import { useEffect, useRef, useState } from 'react';
-import { DeviceError, useDeviceState, useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
+import { DeviceError, useDeviceStore, useLoginStore, useRoomStore } from 'tuikit-atomicx-react/room';
 import { t, useUIConfig } from '../../../base';
 import type { ElementRef } from '../../../base/headless/types';
 import { coursewareBoardConfig, coursewareToolbarApps } from '../../../features/EduTools/CoursewareList/useCoursewareList';
@@ -40,11 +40,11 @@ function readBoardSurface(root: HTMLElement | null): string | undefined {
  * and a screen share hold the same share slot, so sharing the screen closes the board first.
  */
 function useTeacherBoard(classroom: Classroom, root: ElementRef, isEnteringRoom: boolean, builtinToolbar: boolean) {
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
   const { isSessionActive, startWhiteboard } = useWhiteboardState();
   const { uiConfig } = useUIConfig();
   const { holder, isBusy, startScreenShare, stopScreenShare, pickerProps } = useScreenShare(() => roomKitState.runInterceptors('startScreenShare'));
-  const { screenLastError } = useDeviceState();
+  const { screenLastError } = useDeviceStore();
 
   const [failed, setFailed] = useState(false);
   /** The share slot holds the teacher's own screen, not the board. */
@@ -54,7 +54,7 @@ function useTeacherBoard(classroom: Classroom, root: ElementRef, isEnteringRoom:
   themeRef.current = uiConfig.theme;
 
   const shouldOpen = shouldOpenBoard({
-    inRoom: !isEnteringRoom && !!currentRoom?.roomId,
+    inRoom: !isEnteringRoom && !!currentRoom?.roomID,
     isTeacher: classroom.isTeacher,
     sharing: holder !== 'none',
     sessionActive: isSessionActive,
@@ -126,13 +126,13 @@ type AnnotationStartState = 'idle' | 'starting' | 'failed';
  * ends the annotation while the permission stays on, so it restarts on the new share.
  */
 function useStudentAnnotation(classroom: Classroom, builtinToolbar: boolean) {
-  const { loginUserInfo } = useLoginState();
+  const { loginUserInfo } = useLoginStore();
   const { isAnnotationOn, isSessionActive, playingSharerId, startAnnotation, stopAnnotation } = useWhiteboardState();
   const { uiConfig } = useUIConfig();
   const { isTeacher, isSelfDrawingAllowed, sharer } = classroom;
 
-  const selfId = loginUserInfo?.userId ?? '';
-  const sharerId = sharer?.userId;
+  const selfId = loginUserInfo?.userID ?? '';
+  const sharerId = sharer?.userID;
   /** The student can hold an annotation on the teacher's share, drawing or not. */
   // The sharer's row turns on before its stream plays, and a stale row never plays.
   const canAnnotate = !isTeacher && !!sharerId && sharerId !== selfId && playingSharerId === sharerId;

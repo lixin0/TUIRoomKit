@@ -72,6 +72,7 @@
       </TUIPopover>
     </div>
     <div class="message-input-composer">
+      <slot name="input-prefix" />
       <textarea
         ref="draftRef"
         v-model="draft"
@@ -202,10 +203,6 @@ watch(() => props.active, releaseKeyboard);
   border-top: 1px solid var(--rk-border);
 }
 
-.message-input-disabled {
-  opacity: 0.6;
-}
-
 .message-input-tools {
   display: flex;
   flex: none;
@@ -262,6 +259,7 @@ watch(() => props.active, releaseKeyboard);
 
 .message-input-disabled .message-input-field {
   color: var(--rk-text-disabled);
+  opacity: 0.6;
 }
 
 .message-input-send {

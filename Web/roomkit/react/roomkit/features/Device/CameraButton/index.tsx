@@ -3,10 +3,10 @@ import {
   DeviceError,
   DeviceStatus,
   DeviceType,
-  RoomParticipantRole,
-  useDeviceState,
-  useRoomParticipantState,
-  useRoomState,
+  ParticipantRole,
+  useDeviceStore,
+  useRoomParticipantStore,
+  useRoomStore,
 } from 'tuikit-atomicx-react/room';
 import { IconCam, IconCamOff, TUIToast } from '../../../base';
 import { useI18n } from '../../../i18n';
@@ -32,17 +32,17 @@ export function CameraButton(props: CameraButtonProps) {
     cameraLastError,
     openLocalCamera,
     closeLocalCamera,
-  } = useDeviceState();
-  const { currentRoom } = useRoomState();
-  const { localParticipant } = useRoomParticipantState();
+  } = useDeviceStore();
+  const { currentRoom } = useRoomStore();
+  const { localParticipant } = useRoomParticipantStore();
   const { handleDeviceError, cameraFault } = useDeviceFault();
 
   const [isProcessing, setIsProcessing] = useState(false);
   const isProcessingRef = useRef(false);
   const cameraOn = cameraStatus === DeviceStatus.On;
   const hasDeviceError = cameraLastError !== DeviceError.NoError || !!cameraFault;
-  const isPrivileged = localParticipant?.role === RoomParticipantRole.Owner
-    || localParticipant?.role === RoomParticipantRole.Admin;
+  const isPrivileged = localParticipant?.role === ParticipantRole.Owner
+    || localParticipant?.role === ParticipantRole.Admin;
 
   /** Host and admin keep control; others cannot open the camera while the room disables video */
   const isCameraDisabled = (isPrivileged || cameraOn)

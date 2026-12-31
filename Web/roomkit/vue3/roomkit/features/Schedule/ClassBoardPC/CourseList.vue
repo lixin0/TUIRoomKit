@@ -11,10 +11,10 @@
     </div>
     <CourseCard
       v-for="course in courses"
-      :key="course.roomId"
+      :key="course.roomID"
       role="listitem"
       :course="course"
-      :link="linkOf(course.roomId)"
+      :link="linkOf(course.roomID)"
       :can-manage="canManage"
       @join="emit('join', $event)"
       @open="emit('open', $event)"
@@ -34,11 +34,11 @@ defineProps<{
   courses: ClassCourse[];
   canManage: boolean;
   isLoaded: boolean;
-  linkOf: (roomId: string) => string;
+  linkOf: (roomID: string) => string;
 }>();
 
 const emit = defineEmits<{
-  join: [roomId: string];
+  join: [roomID: string];
   open: [course: ClassCourse];
   more: [course: ClassCourse, command: CourseMoreCommand];
   invite: [course: ClassCourse];

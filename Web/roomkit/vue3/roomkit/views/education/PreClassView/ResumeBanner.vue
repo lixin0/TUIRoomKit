@@ -31,7 +31,7 @@ import { CLASS_MODES } from '../../../features/Schedule/classMode';
 import type { ClassCourse } from '../../../features/Schedule/classTypes';
 
 const props = defineProps<{
-  roomId: string;
+  roomID: string;
   /** Missing when the class is not in this user's schedule. */
   course?: ClassCourse;
   /** Shorter bar for the landscape phone lobby. */
@@ -50,7 +50,7 @@ const title = computed(() => (props.course
   : t('Preclass.ResumeTitleGeneric')));
 
 const subtitle = computed(() => [
-  `${t('Preclass.RoomId')} ${props.roomId}`,
+  `${t('Preclass.RoomID')} ${props.roomID}`,
   props.course ? t(CLASS_MODES[props.course.classMode].label) : '',
 ].filter(Boolean).join(' · '));
 </script>

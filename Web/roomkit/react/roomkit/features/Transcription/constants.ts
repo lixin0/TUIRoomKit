@@ -1,4 +1,8 @@
-import type { ASRSettingsOption } from 'tuikit-atomicx-react/room';
+/** Picker option for ASR source / target language. */
+export interface ASRSettingsOption<T = string> {
+  label: string;
+  value: T;
+}
 
 /** A speaker's caption line is dropped this long after its last update. */
 export const SUBTITLE_CLEAR_DELAY_MS = 5000;
@@ -18,14 +22,13 @@ export const MAX_CAPTION_BUFFER_CHARS = 240;
 /** Stagger between newly appended graphemes. Rewritten tails are not replayed. */
 export const STREAM_CHAR_REVEAL_MS = 30;
 
-export const DEFAULT_SOURCE_LANGUAGE = 'zh';
-export const DEFAULT_TARGET_LANGUAGE = 'en';
+export const DEFAULT_SOURCE_LANGUAGE = 'zh_en';
 
 /**
- * RoomKit caption display mode. The source line is always shown; translation
- * is an optional second line.
+ * RoomKit caption display mode: the recognized source, the source plus a
+ * translation line, or the translation alone.
  */
-export type CaptionDisplayMode = 'bilingual' | 'source-only';
+export type CaptionDisplayMode = 'bilingual' | 'source-only' | 'translation-only';
 
 export type CaptionFontSize = 's' | 'm' | 'l';
 
@@ -42,11 +45,11 @@ export const CAPTION_FONT_SIZE_PC: Record<CaptionFontSize, number> = {
   l: 18,
 };
 
-/** The caption dock dims itself after this long without any new speech. */
-export const SUBTITLE_IDLE_MS = 5000;
+/** The caption dock auto-hides itself after this long without any new speech. */
+export const SUBTITLE_AUTO_HIDE_MS = 5000;
 
 export const createSourceLanguageOptions = (translate: (key: string) => string): ASRSettingsOption<string>[] => [
-  { label: translate('AITools.SourceLanguageChineseEnglish'), value: 'zh' },
+  { label: translate('AITools.SourceLanguageChineseEnglish'), value: 'zh_en' },
   { label: translate('AITools.LanguageEnglish'), value: 'en' },
   { label: translate('AITools.LanguageCantonese'), value: 'zh-yue' },
   { label: translate('AITools.LanguageVietnamese'), value: 'vi' },
@@ -62,24 +65,6 @@ export const createSourceLanguageOptions = (translate: (key: string) => string):
   { label: translate('AITools.LanguageFrench'), value: 'fr' },
   { label: translate('AITools.LanguageMalay'), value: 'ms' },
   { label: translate('AITools.LanguageFilipino'), value: 'fil' },
-  { label: translate('AITools.LanguageGerman'), value: 'de' },
-  { label: translate('AITools.LanguageItalian'), value: 'it' },
-  { label: translate('AITools.LanguageRussian'), value: 'ru' },
-];
-
-export const createTargetLanguageOptions = (translate: (key: string) => string): ASRSettingsOption<string>[] => [
-  { label: translate('AITools.LanguageChineseSimplified'), value: 'zh' },
-  { label: translate('AITools.LanguageEnglish'), value: 'en' },
-  { label: translate('AITools.LanguageVietnamese'), value: 'vi' },
-  { label: translate('AITools.LanguageJapanese'), value: 'ja' },
-  { label: translate('AITools.LanguageKorean'), value: 'ko' },
-  { label: translate('AITools.LanguageIndonesian'), value: 'id' },
-  { label: translate('AITools.LanguageThai'), value: 'th' },
-  { label: translate('AITools.LanguagePortuguese'), value: 'pt' },
-  { label: translate('AITools.LanguageArabic'), value: 'ar' },
-  { label: translate('AITools.LanguageSpanish'), value: 'es' },
-  { label: translate('AITools.LanguageFrench'), value: 'fr' },
-  { label: translate('AITools.LanguageMalay'), value: 'ms' },
   { label: translate('AITools.LanguageGerman'), value: 'de' },
   { label: translate('AITools.LanguageItalian'), value: 'it' },
   { label: translate('AITools.LanguageRussian'), value: 'ru' },

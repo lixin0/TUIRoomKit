@@ -4,12 +4,12 @@
     v-model:position="dockPosition"
     v-model:width="dockWidth"
     class="conference-caption cap-dock"
-    :class="{ 'cap-dock-idle': isIdle || !hasVisibleContent }"
+    :class="{ 'cap-dock-auto-hidden': isAutoHidden || !hasVisibleContent }"
     boundary=".conference-stage"
     avoid=".conference-toolbar"
     :padding="CAPTION_DOCK_EDGE_PADDING"
     :min-width="MIN_CAPTION_DOCK_WIDTH"
-    @pointerdown="wake"
+    @pointerdown="resetAutoHiddenState"
     @pointerenter="handlePointerEnter"
     @pointerleave="isHovered = false"
   >
@@ -29,10 +29,9 @@
             class="cap-dock-action"
             type="button"
             :class="{ 'is-active': transcriptOpen }"
-            :aria-pressed="transcriptOpen"
             @click="emit('toggle-transcript')"
           >
-            <IconTranscriptDoc :size="14" />
+            <IconSpeechToText :size="14" />
           </button>
         </TUITooltip>
         <TUIPopover
@@ -72,13 +71,9 @@
         </TUITooltip>
       </div>
       <Subtitle
-        v-if="asrOn || isStoppedHint"
-        :key="isStoppedHint ? 'stopped' : 'live'"
-        :target-language="targetLanguage"
         :caption-mode="captionDisplayMode"
         :font-size="fontSize"
         :pinned="isOverlayHeld"
-        :stopped="isStoppedHint"
       />
     </div>
   </TUIDragContainer>
@@ -89,7 +84,7 @@ import { computed, ref, watch } from 'vue';
 import {
   IconClose,
   IconSettings,
-  IconTranscriptDoc,
+  IconSpeechToText,
   TUIDragContainer,
   TUIPopover,
   TUITooltip,
@@ -111,7 +106,7 @@ defineProps<{
 }>();
 
 const { fontSize, dockPosition, dockWidth, hideCaptionOverlay } = useSubtitleViewState();
-const { targetLanguage, asrOn, captionDisplayMode } = useASRState();
+const { captionDisplayMode } = useASRState();
 
 const dragRef = ref<InstanceType<typeof TUIDragContainer> | null>(null);
 const isHovered = ref(false);
@@ -124,16 +119,16 @@ const isOverlayHeld = computed(() => (
   || Boolean(dragRef.value?.isResizing)
 ));
 
-const { isStoppedHint, hasVisibleContent, showDockActions, isIdle, wake } = useCaptionDockChrome(isOverlayHeld);
+const { hasVisibleContent, showDockActions, isAutoHidden, resetAutoHiddenState } = useCaptionDockChrome(isOverlayHeld);
 
 function handlePointerEnter() {
   isHovered.value = true;
-  wake();
+  resetAutoHiddenState();
 }
 
 watch(isSettingsOpen, (open) => {
   if (open) {
-    wake();
+    resetAutoHiddenState();
   }
 });
 
@@ -165,12 +160,12 @@ watch(showDockActions, (visible) => {
   transition: transform 0.2s ease;
 }
 
-.cap-dock-idle {
+.cap-dock-auto-hidden {
   pointer-events: none;
   opacity: 0;
 }
 
-.cap-dock-idle .cap-dock-body {
+.cap-dock-auto-hidden .cap-dock-body {
   transform: translateY(12px);
 }
 
@@ -192,12 +187,12 @@ watch(showDockActions, (visible) => {
   content: '';
   background: transparent;
   border-radius: 2px;
-  transform: translateX(-50%);
   transition: background 0.15s ease;
+  transform: translateX(-50%);
 }
 
 .cap-dock:hover .cap-dock-handle::after {
-  background: rgb(255 255 255 / 32%);
+  background: rgba(255, 255, 255, 0.32);
 }
 
 .cap-dock-actions {
@@ -221,18 +216,18 @@ watch(showDockActions, (visible) => {
   @include icon-button(24px);
 
   position: relative;
-  color: rgb(255 255 255 / 78%);
+  color: rgba(255, 255, 255, 0.78);
   border-radius: 8px;
   transition: opacity 0.16s ease, background 0.12s ease, color 0.12s ease, transform 0.08s ease;
 }
 
 .cap-dock-action:hover {
   color: #fff;
-  background: rgb(255 255 255 / 16%);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .cap-dock-action:active {
-  background: rgb(255 255 255 / 22%);
+  background: rgba(255, 255, 255, 0.22);
   transform: scale(0.94);
 }
 

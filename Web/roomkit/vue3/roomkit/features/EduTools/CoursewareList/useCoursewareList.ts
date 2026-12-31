@@ -8,13 +8,13 @@ import { useScreenShare } from '../../ScreenShare/useScreenShare';
 export type CoursewareKind = 'ppt' | 'pdf' | 'img' | 'file';
 
 interface CoursewareItem {
-  coursewareId: string;
+  coursewareID: string;
   name: string;
   url: string;
   ext?: string;
   size?: number;
   totalPageCount?: number;
-  previewImageUrl?: string;
+  previewImageURL?: string;
 }
 
 const KIND_BY_EXT: Record<string, 'ppt' | 'pdf' | 'img'> = {
@@ -109,7 +109,7 @@ function toRow(file: CoursewareItem): CoursewareRow {
   const pageLabel = Number.isFinite(pages) && pages > 0 ? t('Education.Courseware.PageCount', { n: pages }) : '';
   const sizeText = size > 0 ? sizeLabel(size) : '';
   return {
-    id: String(file.coursewareId),
+    id: String(file.coursewareID),
     name: file.name || '',
     kind,
     tag: ext ? TAG_BY_KIND[kind] : '',
@@ -117,7 +117,7 @@ function toRow(file: CoursewareItem): CoursewareRow {
     pageLabel,
     sizeLabel: sizeText,
     local: false,
-    preview: file.previewImageUrl || '',
+    preview: file.previewImageURL || '',
     source: file.url || '',
   };
 }
@@ -181,64 +181,33 @@ export function useCoursewareList(coursewareList: Readonly<Ref<readonly Coursewa
   watch(isWhiteboardOn, (on) => {
     if (!on) {
       const state = windowState.value;
-      const window = state?.windows.find(item => item.id === state.focused);
-      const row = window && rows.value.find(item => windowIdOf(item.id) === window.id);
+      const focused = state?.windows.find(item => item.id === state.focused);
+      const row = focused && rows.value.find(item => windowIdOf(item.id) === focused.id);
       parked = row && PROVIDER_TYPE_BY_KIND[row.kind] ? row : null;
       return;
     }
     const saved = parked;
     parked = null;
-    if (!saved) {
-      return;
+    if (saved) {
+      void openWindow(saved, true);
     }
-    void restoreParked(saved);
   }, { flush: 'sync' });
 
-  async function restoreParked(saved: CoursewareRow): Promise<void> {
-    const providerType = PROVIDER_TYPE_BY_KIND[saved.kind];
-    if (!providerType) {
-      return;
-    }
-    const winId = windowIdOf(saved.id);
-    try {
-      await updatePlugin({
-        config: coursewareBoardConfig,
-        window: {
-          add: {
-            id: winId,
-            name: saved.name,
-            enablePageBar: true,
-            provider: { type: providerType, source: saved.source },
-          },
-        },
-      });
-      await updatePlugin({ window: { focus: winId } });
-    } catch (error) {
-      console.warn('[RoomKit.education] Failed to restore courseware:', error);
-    }
-  }
-
-  async function open(row: CoursewareRow): Promise<void> {
+  async function openWindow(row: CoursewareRow, restoring: boolean): Promise<void> {
     const providerType = PROVIDER_TYPE_BY_KIND[row.kind];
     if (!providerType) {
       TUIToast.info(t('Education.Courseware.UnsupportedType'));
       return;
     }
-    if (holder.value === 'local-screen') {
-      TUIToast.warning(t('Education.Courseware.StopShareFirst'));
-      return;
-    }
-    const winId = windowIdOf(row.id);
-    const alreadyOpen = (windowState.value?.windows ?? []).some(window => window.id === winId);
+    const windowId = windowIdOf(row.id);
+    const alreadyOpen = windowState.value?.windows.some(window => window.id === windowId);
     try {
-      if (alreadyOpen) {
-        await updatePlugin({ window: { focus: winId } });
-      } else {
+      if (!alreadyOpen) {
         await updatePlugin({
           config: coursewareBoardConfig,
           window: {
             add: {
-              id: winId,
+              id: windowId,
               name: row.name,
               enablePageBar: true,
               provider: { type: providerType, source: row.source },
@@ -246,10 +215,21 @@ export function useCoursewareList(coursewareList: Readonly<Ref<readonly Coursewa
           },
         });
       }
+      if (alreadyOpen || restoring) {
+        await updatePlugin({ window: { focus: windowId } });
+      }
     } catch (error) {
       console.warn('[RoomKit.education] Failed to open courseware:', error);
-      TUIToast.error(t('Education.Courseware.OpenFailed'));
+      if (!restoring) TUIToast.error(t('Education.Courseware.OpenFailed'));
     }
+  }
+
+  async function open(row: CoursewareRow): Promise<void> {
+    if (holder.value === 'local-screen') {
+      TUIToast.warning(t('Education.Courseware.StopShareFirst'));
+      return;
+    }
+    await openWindow(row, false);
   }
 
   return {

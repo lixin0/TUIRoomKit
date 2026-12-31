@@ -19,6 +19,7 @@ export type { EmptyStateKind } from './components/EmptyState/index.vue';
 export { default as TUIInput } from './components/Input/index.vue';
 export { default as TUISwitch } from './components/Switch/index.vue';
 export { default as TUISegmented } from './components/Segmented/index.vue';
+export { TUITabs, TUITabPane, TUITabExtra } from './components/Tabs';
 export { default as TUICheckbox } from './components/Checkbox/index.vue';
 export { default as TUIDatePicker } from './components/DatePicker/index.vue';
 export { default as TUISlider } from './components/Slider/index.vue';

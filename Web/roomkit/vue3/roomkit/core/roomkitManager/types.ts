@@ -2,11 +2,11 @@ import type { Component } from 'vue';
 import type { RoomEntryState } from './session/roomEntryState';
 
 export interface RoomKitCredentials {
-  sdkAppId: number;
-  userId: string;
+  sdkAppID: number;
+  userID: string;
   userSig: string;
   userName?: string;
-  avatarUrl?: string;
+  avatarURL?: string;
 }
 
 export interface RoomKitContainer {
@@ -25,7 +25,7 @@ export type SceneViews = Record<RoomKitScene, Component>;
 export interface MountOptions {
   entryState: RoomEntryState;
   container: RoomKitContainer & { appendTo: HTMLElement };
-  roomId: string;
+  roomID: string;
   scene: RoomKitScene;
 }
 
@@ -58,11 +58,11 @@ export enum RoomKitExitReason {
 }
 
 export interface RoomKitExitedPayload {
-  roomId: string;
+  roomID: string;
   reason: RoomKitExitReason;
 }
 
-export type RoomSessionExit = RoomKitExitedPayload | { roomId: string; error: unknown };
+export type RoomSessionExit = RoomKitExitedPayload | { roomID: string; error: unknown };
 
 export enum RoomKitEvent {
   onRoomExited = 'onRoomExited',
@@ -97,22 +97,22 @@ export interface RoomKitThemeOptions {
 }
 
 export interface CoursewareItem {
-  coursewareId: string;
+  coursewareID: string;
   url: string;
   name: string;
   ext?: string;
   size?: number;
   totalPageCount?: number;
-  previewImageUrl?: string;
+  previewImageURL?: string;
 }
 
 export interface RoomKitContact {
-  userId: string;
+  userID: string;
   userName?: string;
-  avatarUrl?: string;
+  avatarURL?: string;
 }
 
-export type RoomKitShareLink = string | ((roomId: string) => string);
+export type RoomKitShareLink = string | ((roomID: string) => string);
 
 /** Built-in controls whose visibility `widgetVisible` can turn off in the conference and education scenes; names match the previous RoomKit package. */
 export enum RoomWidget {
@@ -125,6 +125,7 @@ export enum RoomWidget {
   MemberWidget = 'MemberWidget',
   RecordingWidget = 'RecordingWidget',
   AIToolsWidget = 'AIToolsWidget',
+  SummaryWidget = 'SummaryWidget',
   SettingsWidget = 'SettingsWidget',
   LeaveRoomWidget = 'LeaveRoomWidget',
 }

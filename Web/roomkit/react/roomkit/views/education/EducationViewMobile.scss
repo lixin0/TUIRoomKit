@@ -494,6 +494,17 @@
   grid-template: 'rail' auto 'main' minmax(0, 1fr) / minmax(0, 1fr);
 }
 
+.education-mobile[data-mode='small'][data-orient='landscape'] .education-mobile-barrage {
+  max-width: calc(100% - 76px);
+}
+
+.education-mobile-handup-float {
+  position: absolute;
+  right: calc(10px + var(--edu-safe-right));
+  bottom: calc(10px + var(--edu-safe-bottom));
+  z-index: 22;
+}
+
 .education-mobile[data-mode='small'][data-orient='landscape'] .education-mobile-rail {
   justify-content: center;
   padding: 8px;

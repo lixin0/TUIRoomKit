@@ -269,7 +269,7 @@ import { TUILoading } from '@tencentcloud/roomkit-web-vue3-next'
   <span class="fake-icon">已隐藏</span>
 </TUIBadge>
 <TUIBadge :value="12" />`},input:{basic:`<template>
-  <TUIInput v-model="roomId" placeholder="会议号" clearable />
+  <TUIInput v-model="roomID" placeholder="会议号" clearable />
   <TUIInput v-model="password" type="password" placeholder="密码" show-password />
   <TUIInput v-model="note" type="textarea" placeholder="会议主题" :rows="3" />
 </template>
@@ -278,16 +278,16 @@ import { TUILoading } from '@tencentcloud/roomkit-web-vue3-next'
 import { ref } from 'vue'
 import { TUIInput } from '@tencentcloud/roomkit-web-vue3-next'
 
-const roomId = ref('123456789')
+const roomID = ref('123456789')
 const password = ref('')
 const note = ref('')
 <\/script>`,extra:`<template>
   <TUIInput v-model="amount" type="number" size="sm" placeholder="人数" :maxlength="3" />
   <p>人数：{{ amount }}（{{ amount === null ? 'null' : typeof amount }}）</p>
-  <TUIInput v-model="roomId" disabled placeholder="禁用" />
-  <TUIInput v-model="roomId" readonly placeholder="只读" />
-  <TUIInput v-model="roomId" status="error" placeholder="校验失败" />
-  <TUIInput v-model="roomId" size="lg" placeholder="大尺寸">
+  <TUIInput v-model="roomID" disabled placeholder="禁用" />
+  <TUIInput v-model="roomID" readonly placeholder="只读" />
+  <TUIInput v-model="roomID" status="error" placeholder="校验失败" />
+  <TUIInput v-model="roomID" size="lg" placeholder="大尺寸">
     <template #prefix>#</template>
     <template #suffix>号</template>
   </TUIInput>
@@ -300,12 +300,12 @@ import { ref } from 'vue'
 import { TUIButton, TUIInput } from '@tencentcloud/roomkit-web-vue3-next'
 
 const amount = ref(8)
-const roomId = ref('123456789')
+const roomID = ref('123456789')
 const showFocus = ref(false)
 const focusValue = ref('')
 <\/script>`,events:`<template>
   <TUIInput
-    v-model="roomId"
+    v-model="roomID"
     placeholder="会议号"
     @input="onEvent('input', $event)"
     @change="onEvent('change', $event)"
@@ -320,7 +320,7 @@ const focusValue = ref('')
 import { ref } from 'vue'
 import { TUIInput } from '@tencentcloud/roomkit-web-vue3-next'
 
-const roomId = ref('123456789')
+const roomID = ref('123456789')
 const lastEvent = ref('')
 
 function onEvent(name, value) {

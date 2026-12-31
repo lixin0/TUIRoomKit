@@ -10,10 +10,11 @@ import './LocalNetworkInfoMobile.scss';
 export interface LocalNetworkInfoMobileProps {
   /** Education H5 passes this. Conference leaves it portrait and keeps the sheet. */
   orientation?: 'portrait' | 'landscape';
+  compact?: boolean;
 }
 
 export function LocalNetworkInfoMobile(props: LocalNetworkInfoMobileProps) {
-  const { orientation = 'portrait' } = props;
+  const { orientation = 'portrait', compact = false } = props;
   const { t } = useI18n();
   const networkStatus = useLocalNetworkStatus();
 
@@ -38,7 +39,7 @@ export function LocalNetworkInfoMobile(props: LocalNetworkInfoMobileProps) {
   return (
     <>
       <div
-        className="local-network-info-mobile"
+        className={['local-network-info-mobile', compact ? 'is-compact' : ''].filter(Boolean).join(' ')}
         role="button"
         tabIndex={0}
         aria-label={t(displayStatus.label)}
@@ -52,7 +53,7 @@ export function LocalNetworkInfoMobile(props: LocalNetworkInfoMobileProps) {
           }
         }}
       >
-        <NetworkSignalBars level={displayStatus.level} />
+        <NetworkSignalBars level={displayStatus.level} compact={compact} />
       </div>
 
       <TUIPopup

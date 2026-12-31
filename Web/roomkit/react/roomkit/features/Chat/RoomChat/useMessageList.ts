@@ -1,7 +1,8 @@
 import { createContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { MessageInfo } from 'tuikit-atomicx-react/chat';
-import { MessageStatus, MessageType, getChannel, useChatContext } from 'tuikit-atomicx-react/chat';
+import type { MessageInfo } from 'tuikit-atomicx-react/room';
+import { MessageStatus, MessageType } from 'tuikit-atomicx-react/room';
 import { t } from '../../../base/i18n';
+import { useChatContext } from '../useChatChannel';
 import {
   ensureInitialHistory,
   historyWasPrepended,
@@ -54,6 +55,7 @@ export function useMessageList(props: MessageListProps) {
   const {
     activeConversationID,
     messageList,
+    hasOlderMessages,
     loadMessages,
     loadOlderMessages,
     messageListOnEvent,
@@ -61,9 +63,16 @@ export function useMessageList(props: MessageListProps) {
   } = useChatContext(props.channel);
 
   /** Live channel state for async code that runs between renders. */
-  function liveContext() {
-    return getChannel(props.channel).getSnapshot();
-  }
+  const liveContextRef = useRef({
+    activeConversationID,
+    messageList,
+    hasOlderMessages,
+  });
+  liveContextRef.current = {
+    activeConversationID,
+    messageList,
+    hasOlderMessages,
+  };
 
   const overlay = provideMessageOverlay();
   const actions = props.messageActionList;
@@ -125,7 +134,7 @@ export function useMessageList(props: MessageListProps) {
   });
 
   async function initialize() {
-    if (initializingRef.current || !liveContext().activeConversationID) {
+    if (initializingRef.current || !liveContextRef.current.activeConversationID) {
       return;
     }
     setLoadError(false);
@@ -134,16 +143,19 @@ export function useMessageList(props: MessageListProps) {
     initializingRef.current = true;
     try {
       await ensureInitialHistory(props.channel, loadMessages);
+      await nextTick(() => {});
       let extraPages = 0;
       while (shouldPrefetchOlderHistory({
-        loadedCount: liveContext().messageList?.length ?? 0,
-        hasOlder: liveContext().hasOlderMessages,
+        loadedCount: liveContextRef.current.messageList?.length ?? 0,
+        hasOlder: liveContextRef.current.hasOlderMessages,
         extraPages,
       })) {
         extraPages += 1;
         // Each page advances the history cursor, so the next page waits for this one.
         // eslint-disable-next-line no-await-in-loop
         await loadOlderMessages();
+        // eslint-disable-next-line no-await-in-loop
+        await nextTick(() => {});
       }
       setHistoryReady(true);
       await nextTick(() => {});
@@ -172,7 +184,7 @@ export function useMessageList(props: MessageListProps) {
       nearBottom,
       distanceFromBottom: listRef.current?.distanceFromBottom() ?? 0,
       loading: loadingOlderRef.current,
-      hasOlder: liveContext().hasOlderMessages,
+      hasOlder: liveContextRef.current.hasOlderMessages,
       hasInFlight,
       suppressed: Date.now() < local.suppressHistoryUntil,
     })) return;
@@ -191,7 +203,7 @@ export function useMessageList(props: MessageListProps) {
 
   function handleNewMessage(message: MessageInfo) {
     if (message.messageType === MessageType.Tips) return;
-    const conversationId = liveContext().activeConversationID;
+    const conversationId = liveContextRef.current.activeConversationID;
     if (conversationId) {
       clearConversationUnreadCount(conversationId).catch(() => {});
     }

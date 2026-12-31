@@ -22,7 +22,6 @@ export const CLASS_MODES: Record<ClassMode, ClassModeConfig> = {
   small: {
     label: 'Preclass.ClassModeSmall',
     hint: 'Preclass.ClassModeSmallDesc',
-    maxMembers: 6,
     isAvailable: true,
   },
   large: {
@@ -33,7 +32,7 @@ export const CLASS_MODES: Record<ClassMode, ClassModeConfig> = {
 
 /** The room id prefix is the only class-mode marker; ids without a known prefix (legacy or hand-entered) default to the 1v1 flow. */
 export function getClassMode(room: RoomInfo): ClassMode {
-  if (room.roomId?.startsWith('edu_small_')) {
+  if (room.roomID?.startsWith('edu_small_')) {
     return 'small';
   }
   return 'oneOnOne';

@@ -77,7 +77,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue';
-import { useDeviceState } from 'tuikit-atomicx-vue3/room';
+import { useDeviceStore } from 'tuikit-atomicx-vue3/room';
 import { TUIOption, TUISelect, TUIToast, t } from '../../base';
 
 const SPEAKER_TEST_URL
@@ -88,8 +88,7 @@ const MIC_TEST_INTERVAL = 200;
 const {
   microphoneList,
   currentMicrophone,
-  currentMicVolume,
-  testingMicVolume,
+  microphoneInputLevel,
   isMicrophoneTesting,
   speakerList,
   currentSpeaker,
@@ -102,15 +101,10 @@ const {
   stopMicrophoneTest,
   startSpeakerTest,
   stopSpeakerTest,
-} = useDeviceState();
-
-/** The device test reports its own volume; the room's value only covers a published mic. */
-const micVolume = computed(() =>
-  isMicrophoneTesting.value ? testingMicVolume.value : currentMicVolume.value,
-);
+} = useDeviceStore();
 
 const activeBarCount = computed(() => {
-  const volume = Math.min(100, Math.max(0, micVolume.value));
+  const volume = Math.min(100, Math.max(0, microphoneInputLevel.value));
   return Math.round((volume / 100) * LEVEL_BAR_COUNT);
 });
 

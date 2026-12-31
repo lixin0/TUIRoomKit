@@ -1,15 +1,15 @@
 import { computed, onScopeDispose, ref } from 'vue';
 import type { Ref } from 'vue';
-import { useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useLoginStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import { t, useCopyFeedback } from '../../../base';
 import { formatCopyFields } from '../../../utils/clipboard';
 
 /** The invitation button holds its copied state longer than the field rows. */
 const INVITATION_COPY_RESET_MS = 2000;
 
-export function useShareLink(shareLink: Ref<string | ((roomId: string) => string) | undefined>) {
-  return (roomId?: string): string => {
-    if (!roomId) {
+export function useShareLink(shareLink: Ref<string | ((roomID: string) => string) | undefined>) {
+  return (roomID?: string): string => {
+    if (!roomID) {
       return '';
     }
     const link = shareLink.value;
@@ -17,7 +17,7 @@ export function useShareLink(shareLink: Ref<string | ((roomId: string) => string
       return link ?? window.location.href;
     }
     try {
-      const url = link(roomId);
+      const url = link(roomID);
       if (typeof url === 'string') {
         return url;
       }
@@ -30,8 +30,8 @@ export function useShareLink(shareLink: Ref<string | ((roomId: string) => string
 }
 
 /** Room ID with the 3-3-3 digit spacing both info cards print. */
-export function formatRoomId(roomId: string): string {
-  return roomId.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
+export function formatRoomID(roomID: string): string {
+  return roomID.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
 }
 
 /** hh:mm:ss past one hour, mm:ss below it. */
@@ -57,17 +57,17 @@ function useNow() {
  * `roomName` is the H5 fallback shown before the room record carries one.
  */
 export function useRoomIdentity(roomName?: Ref<string | undefined>) {
-  const { currentRoom } = useRoomState();
-  const roomId = computed(() => currentRoom.value?.roomId ?? '');
+  const { currentRoom } = useRoomStore();
+  const roomID = computed(() => currentRoom.value?.roomID ?? '');
   const displayRoomName = computed(() =>
-    currentRoom.value?.roomName || roomName?.value || roomId.value,
+    currentRoom.value?.roomName || roomName?.value || roomID.value,
   );
-  return { roomId, displayRoomName };
+  return { roomID, displayRoomName };
 }
 
 /** Meeting timer counting from the room's create time. */
 export function useRoomElapsed() {
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
   const now = useNow();
   return computed(() => {
     const createTime = currentRoom.value?.createTime;
@@ -84,7 +84,7 @@ export function useRoomElapsed() {
  * the create-time clock.
  */
 export function useEduClassTimer() {
-  const { currentRoom } = useRoomState();
+  const { currentRoom } = useRoomStore();
   const now = useNow();
   return computed(() => {
     const scheduledStartMs = (currentRoom.value?.scheduledStartTime ?? 0) * 1000;
@@ -102,15 +102,15 @@ export function useEduClassTimer() {
  * `value` is the PC display form; `raw` is what gets copied.
  */
 export function useMeetingInfo(shareLink: Ref<string>, roomName?: Ref<string | undefined>) {
-  const { currentRoom } = useRoomState();
-  const { loginUserInfo } = useLoginState();
-  const { roomId, displayRoomName } = useRoomIdentity(roomName);
-  const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomId);
+  const { currentRoom } = useRoomStore();
+  const { loginUserInfo } = useLoginStore();
+  const { roomID, displayRoomName } = useRoomIdentity(roomName);
+  const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomID);
 
   const owner = computed(() => currentRoom.value?.roomOwner);
   const ownerName = computed(() => {
-    const name = owner.value?.userName || owner.value?.userId || '—';
-    return owner.value?.userId && owner.value.userId === loginUserInfo.value?.userId
+    const name = owner.value?.userName || owner.value?.userID || '—';
+    return owner.value?.userID && owner.value.userID === loginUserInfo.value?.userID
       ? `${name}${t('RoomInfo.Me')}`
       : name;
   });
@@ -118,7 +118,7 @@ export function useMeetingInfo(shareLink: Ref<string>, roomName?: Ref<string | u
   const fields = computed(() => {
     const password = currentRoom.value?.password ?? '';
     return [
-      { key: 'id', label: t('Invitation.RoomId'), value: formatRoomId(roomId.value), raw: roomId.value },
+      { key: 'id', label: t('Invitation.RoomID'), value: formatRoomID(roomID.value), raw: roomID.value },
       ...(password
         ? [{ key: 'password', label: t('Invitation.Password'), value: password, raw: password }]
         : []),
@@ -142,7 +142,7 @@ export function useMeetingInfo(shareLink: Ref<string>, roomName?: Ref<string | u
   }
 
   return {
-    roomId,
+    roomID,
     displayRoomName,
     owner,
     ownerName,

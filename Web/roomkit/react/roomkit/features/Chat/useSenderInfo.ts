@@ -1,5 +1,5 @@
-import type { MessageInfo } from 'tuikit-atomicx-react/chat';
-import { useLoginState, useRoomParticipantState } from 'tuikit-atomicx-react/room';
+import type { MessageInfo } from 'tuikit-atomicx-react/room';
+import { useLoginStore, useRoomParticipantStore } from 'tuikit-atomicx-react/room';
 
 type SenderFrom = {
   userID?: string;
@@ -20,13 +20,13 @@ export function clearSenderNameCache() {
 }
 
 export function useSenderProfile() {
-  const { participantList } = useRoomParticipantState();
-  const { loginUserInfo } = useLoginState();
+  const { participantList } = useRoomParticipantStore();
+  const { loginUserInfo } = useLoginStore();
 
   return (message: MessageInfo): SenderProfile => {
     const from = message.from as SenderFrom | undefined;
-    const userId = from?.userID || '';
-    const participant = participantList.find(item => item.userId === userId);
+    const userID = from?.userID || '';
+    const participant = participantList.find(item => item.userID === userID);
     const liveName = (
       participant?.nameCard
       || participant?.userName
@@ -36,16 +36,16 @@ export function useSenderProfile() {
       || ''
     ).trim();
 
-    let name = nameCache.get(userId) || liveName || userId;
-    if (liveName && liveName !== userId) {
-      nameCache.set(userId, liveName);
+    let name = nameCache.get(userID) || liveName || userID;
+    if (liveName && liveName !== userID) {
+      nameCache.set(userID, liveName);
       name = liveName;
     }
 
     const selfAvatar = message.isSentBySelf
-      ? (loginUserInfo as { avatarUrl?: string } | null)?.avatarUrl
+      ? loginUserInfo?.avatarURL
       : '';
-    const avatarUrl = (participant?.avatarUrl || selfAvatar || '').trim();
+    const avatarUrl = (participant?.avatarURL || selfAvatar || '').trim();
 
     return { name, avatarUrl };
   };

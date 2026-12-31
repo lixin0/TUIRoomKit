@@ -2,10 +2,21 @@
   <RoomKitProvider class="conference-mobile-root">
     <div class="conference-mobile">
       <template v-if="!isEnteringRoom">
-        <header class="conference-mobile-topbar">
-          <CurrentRoomInfoMobile :share-link="shareLink" :room-name="roomName" />
-          <LocalNetworkInfoMobile />
-          <CloudRecordingStatusMobile />
+        <header ref="topbarRef" class="conference-mobile-topbar">
+          <CurrentRoomInfoMobile :share-link="shareLink" :room-name="roomName">
+            <template #meta>
+              <LocalNetworkInfoMobile compact />
+              <CloudRecordingStatusMobile :compact="statusCompact" />
+              <SummaryStatusMobile
+                v-if="widgetVisible.SummaryWidget !== false"
+                :compact="statusCompact"
+              />
+              <TranscriptionStatusMobile
+                v-if="widgetVisible.AIToolsWidget !== false"
+                :compact="statusCompact"
+              />
+            </template>
+          </CurrentRoomInfoMobile>
           <div v-if="widgetVisible.LeaveRoomWidget !== false" class="conference-mobile-leave">
             <TUIPopover
               :open="leaveMenuOpen"
@@ -47,24 +58,31 @@
         </header>
 
         <main class="conference-mobile-stage">
-          <RoomViewMobile
-            :hide-overlay="Boolean(participantViewUI)"
-            :share-locked="annotating"
-            :pip-participant="speakerStream?.participant"
+          <TUIWatermark
+            :content="watermarkText"
+            :font="{ fontSize: 14 }"
+            :gap="[84, 63]"
+            :max-width="150"
           >
-            <template #participantViewUI="{ participant, streamType }">
-              <component
-                :is="participantViewUI"
-                v-if="participantViewUI"
-                :participant="participant"
-                :stream-type="streamType"
-              />
-            </template>
-          </RoomViewMobile>
+            <RoomViewMobile
+              :hide-overlay="Boolean(participantViewUI)"
+              :share-locked="annotating"
+              :pip-participant="speakerStream?.participant"
+            >
+              <template #participantViewUI="{ participant, streamType }">
+                <component
+                  :is="participantViewUI"
+                  v-if="participantViewUI"
+                  :participant="participant"
+                  :stream-type="streamType"
+                />
+              </template>
+            </RoomViewMobile>
+          </TUIWatermark>
           <CaptionOverlayMobile
             v-if="isCaptionShown"
             class="conference-mobile-caption"
-            @open-transcript="togglePanel('transcript')"
+            @open-settings="captionSettingsOpen = true"
           />
         </main>
 
@@ -79,10 +97,22 @@
               :is-chat-active="activePanel === 'chat'"
               @click="togglePanel('chat')"
             />
-            <CaptionEntryMobile v-if="widgetVisible.AIToolsWidget !== false" :active="capViewOpen" @click="togglePanel('captions')" />
             <CloudRecordingButtonMobile v-if="widgetVisible.RecordingWidget !== false" />
+            <SummaryButtonMobile
+              v-if="widgetVisible.SummaryWidget !== false"
+              :panel-open="activePanel === 'minutes'"
+              @toggle-panel="toggleMinutesPanel"
+            />
             <AnnotationButtonMobile v-if="widgetVisible.AnnotationWidget !== false" @update:active="annotating = $event" />
             <SettingButtonMobile v-if="widgetVisible.SettingsWidget !== false" @click="settingsOpen = true" />
+            <template #more>
+              <LiveCaptionButtonMobile v-if="widgetVisible.AIToolsWidget !== false" />
+              <TranscriptButtonMobile
+                v-if="widgetVisible.AIToolsWidget !== false"
+                :transcript-open="activePanel === 'transcript'"
+                @toggle="togglePanel('transcript')"
+              />
+            </template>
           </OverflowToolbarMobile>
         </footer>
 
@@ -103,19 +133,6 @@
           <ParticipantListMobile :load-contact-list="loadContactList" class="conference-mobile-panel" />
         </TUIPopup>
         <TUIPopup
-          :open="activePanel === 'captions'"
-          height="auto"
-          :title="t('AITools.Entry')"
-          @update:open="!$event && closePanel('captions')"
-        >
-          <CaptionMenuMobile
-            class="conference-mobile-caption-menu"
-            :transcript-open="activePanel === 'transcript'"
-            @transcription="closePanel('captions')"
-            @open-transcript="activePanel = 'transcript'"
-          />
-        </TUIPopup>
-        <TUIPopup
           :open="activePanel === 'transcript'"
           height="84%"
           :title="t('AITools.RealtimeMessageList')"
@@ -123,8 +140,15 @@
         >
           <TranscriptListMobile class="conference-mobile-panel" @open-settings="captionSettingsOpen = true" />
         </TUIPopup>
+        <TUIPopup
+          :open="activePanel === 'minutes'"
+          height="78%"
+          :title="t('Summary.InMeetingTitle')"
+          @update:open="!$event && closePanel('minutes')"
+        >
+          <LiveSummary class="conference-mobile-panel" mobile />
+        </TUIPopup>
         <CaptionSettingsMobile :open="captionSettingsOpen" @close="captionSettingsOpen = false" />
-        <CaptionConfirmDialog />
 
         <SettingsDialogMobile :open="settingsOpen" @close="settingsOpen = false" />
       </template>
@@ -163,7 +187,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { useRoomState } from 'tuikit-atomicx-vue3/room';
+import { useLoginStore, useRoomParticipantStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconPhone,
   RoomKitProvider,
@@ -174,6 +198,7 @@ import {
   TUIMessageBox,
   TUIPopover,
   TUIPopup,
+  TUIWatermark,
   t,
 } from '../../../base';
 import { useRoomKitState } from '../../../core';
@@ -181,15 +206,14 @@ import { useRoomEntry } from '../../hooks/useRoomEntry';
 import {
   AnnotationButtonMobile,
   CameraButtonMobile,
-  CaptionConfirmDialog,
-  CaptionEntryMobile,
-  CaptionMenuMobile,
   CaptionOverlayMobile,
   CaptionSettingsMobile,
   ChatButtonMobile,
   CloudRecordingButtonMobile,
   CloudRecordingStatusMobile,
   CurrentRoomInfoMobile,
+  LiveCaptionButtonMobile,
+  LiveSummary,
   LocalNetworkInfoMobile,
   MicButtonMobile,
   ParticipantButtonMobile,
@@ -198,17 +222,22 @@ import {
   RoomViewMobile,
   SettingButtonMobile,
   SettingsDialogMobile,
+  SummaryButtonMobile,
+  SummaryStatusMobile,
+  TranscriptButtonMobile,
   TranscriptListMobile,
+  TranscriptionStatusMobile,
   useASRState,
   useContactLoader,
   useShareLink,
   useSingleStageStream,
-  useSubtitleViewState,
+  useSummaryState,
 } from '../../../features';
 import OverflowToolbarMobile from '../../../layouts/OverflowToolbarMobile/index.vue';
 import { useAutoPlayDialog } from './hooks/useAutoPlayDialog';
 import { useRoomExit } from './hooks/useRoomExit';
 import { useRoomTips } from './hooks/useRoomTips';
+import { useStatusOverflow } from '../../../layouts/TopbarStatusButton/useStatusOverflow';
 
 withDefaults(defineProps<{ roomName?: string }>(), { roomName: '' });
 
@@ -229,8 +258,15 @@ const { widgetVisible, shareLink: configuredLink, participantViewUI, contactList
 const loadContactList = useContactLoader(contactList);
 const shareLinkOf = useShareLink(configuredLink);
 const annotating = ref(false);
-const { currentRoom } = useRoomState();
-const shareLink = computed(() => shareLinkOf(currentRoom.value?.roomId));
+const { currentRoom } = useRoomStore();
+const { loginUserInfo } = useLoginStore();
+const { localParticipant } = useRoomParticipantStore();
+const watermarkText = computed(() => {
+  const name = localParticipant.value?.nameCard || localParticipant.value?.userName || loginUserInfo.value?.nickname || '';
+  const userID = localParticipant.value?.userID || loginUserInfo.value?.userID || '';
+  return name && userID && name !== userID ? `${name} ${userID}` : (name || userID);
+});
+const shareLink = computed(() => shareLinkOf(currentRoom.value?.roomID));
 // The share page's corner window follows the speaker, like the desktop mini window.
 const { speakerStream } = useSingleStageStream();
 const participantCount = computed(() => currentRoom.value?.participantCount ?? 0);
@@ -257,11 +293,16 @@ async function exit(action: 'leave' | 'end') {
   emit('leave');
 }
 
+const topbarRef = ref<HTMLElement | null>(null);
+const statusCompact = useStatusOverflow(
+  () => topbarRef.value?.querySelector<HTMLElement>('.current-room-info-mobile-meta') ?? null,
+);
+
 const activePanel = ref<string | null>(null);
 const settingsOpen = ref(false);
 const captionSettingsOpen = ref(false);
 const { isCaptionShown } = useASRState();
-const { capViewOpen } = useSubtitleViewState();
+const { isSummaryOn } = useSummaryState();
 
 watch(activePanel, (id) => {
   if (id !== 'transcript') {
@@ -269,7 +310,21 @@ watch(activePanel, (id) => {
   }
 });
 
-function togglePanel(id: string) {
+watch(isSummaryOn, (on) => {
+  if (!on) {
+    closePanel('minutes');
+  }
+});
+
+function togglePanel(id: string, open?: boolean) {
+  if (open === true) {
+    activePanel.value = id;
+    return;
+  }
+  if (open === false) {
+    closePanel(id);
+    return;
+  }
   activePanel.value = activePanel.value === id ? null : id;
 }
 
@@ -277,6 +332,10 @@ function closePanel(id: string) {
   if (activePanel.value === id) {
     activePanel.value = null;
   }
+}
+
+function toggleMinutesPanel(open: boolean) {
+  togglePanel('minutes', open);
 }
 </script>
 
@@ -306,13 +365,15 @@ function closePanel(id: string) {
   z-index: 5;
   display: flex;
   flex-shrink: 0;
-  gap: 4px;
+  gap: 12px;
   align-items: center;
-  height: calc(44px + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 16px 0;
+  min-height: calc(48px + env(safe-area-inset-top));
+  padding: calc(env(safe-area-inset-top) + 6px) 16px 6px;
 }
 
 .conference-mobile-leave {
+  flex-shrink: 0;
+  margin-right: -4px;
   margin-left: auto;
 }
 
@@ -320,7 +381,7 @@ function closePanel(id: string) {
   min-width: 54px;
   height: 28px;
   padding: 0 14px;
-  font-size: 14px;
+  font-size: var(--rk-fs-md);
   border: none;
   border-radius: var(--rk-radius-pill);
 }
@@ -402,8 +463,17 @@ function closePanel(id: string) {
   height: 100%;
   margin: 0 -16px;
 }
+</style>
 
-.conference-mobile-caption-menu {
-  margin: 0 -16px;
+<style lang="scss">
+.rk-popup:has(.live-summary.is-mobile) {
+  .rk-popup-handle {
+    padding-bottom: 4px;
+  }
+
+  .rk-popup-head {
+    height: 44px;
+    padding: 0 16px;
+  }
 }
 </style>

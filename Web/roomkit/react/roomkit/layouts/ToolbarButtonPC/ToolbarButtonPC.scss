@@ -92,6 +92,14 @@
   color: var(--rk-info);
 }
 
+.toolbar-button-running .toolbar-button-icon {
+  color: var(--rk-brand);
+}
+
+.toolbar-button-stopped .toolbar-button-icon {
+  color: var(--rk-text-primary);
+}
+
 .toolbar-button-icon svg {
   width: 22px;
   height: 22px;

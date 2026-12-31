@@ -26,8 +26,8 @@
             <b>{{ invitation.hostName }}</b>
           </span>
           <span class="room-invitation-mobile-chip">
-            <span>{{ t('RoomInvitation.Id') }}</span>
-            <b>{{ formatRoomId(invitation.roomId) }}</b>
+            <span>{{ t('RoomInvitation.RoomID') }}</span>
+            <b>{{ formatRoomID(invitation.roomID) }}</b>
           </span>
         </div>
         <div class="room-invitation-mobile-hint">
@@ -58,7 +58,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { IconEndCall, IconPhone, t } from '@tencentcloud/roomkit-web-vue3';
-import { formatClock, formatDayLabel, formatRoomId } from '../../utils/meetingTime';
+import { formatClock, formatDayLabel, formatRoomID } from '../../utils/meetingTime';
 import { useRoomInvitation } from './useRoomInvitation';
 import type { AcceptCallParams } from './useRoomInvitation';
 

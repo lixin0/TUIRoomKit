@@ -98,7 +98,7 @@
             </h2>
           </header>
 
-          <div class="settings-dialog-mobile-body">
+          <div class="settings-dialog-mobile-body" :class="{ 'monitor-body': page === 'qualityMonitor' }">
             <QualityMonitor v-if="page === 'qualityMonitor'" mobile />
             <div v-else class="settings-dialog-mobile-section" role="radiogroup">
               <div
@@ -128,7 +128,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue';
-import { MirrorType, VideoQuality, useDeviceState } from 'tuikit-atomicx-vue3/room';
+import { MirrorType, VideoQuality, useDeviceStore } from 'tuikit-atomicx-vue3/room';
 import {
   IconCheck,
   IconChevronRightMobile,
@@ -141,7 +141,7 @@ import {
   t,
 } from '../../../base';
 import type { ThemeName, Language } from '../../../base';
-import { STABLE_NETWORK_STATUS, useLocalNetworkStatus } from '../../RoomInfo/useQualityMonitor';
+import { MONITOR_STATUS_LABELS, STABLE_NETWORK_STATUS, useLocalNetworkStatus } from '../../RoomInfo/useQualityMonitor';
 import type { SettingsItem } from '../GeneralSettings/GeneralSettings.vue';
 import QualityMonitor from '../QualityMonitor/QualityMonitor.vue';
 
@@ -180,7 +180,7 @@ const PICKS: Record<PickKey, PickConfig> = {
   },
 };
 
-const GENERAL_PAGES = ['language', 'theme', 'qualityMonitor'] as const;
+const GENERAL_PAGES = ['qualityMonitor', 'language', 'theme'] as const;
 
 /** Long enough for the check mark to register before the list slides back. */
 const AUTO_BACK_DELAY = 180;
@@ -198,7 +198,7 @@ const emit = defineEmits<{
   close: [];
 }>();
 
-const { isFrontCamera, localMirrorType, localVideoQuality, switchMirror, updateVideoQuality } = useDeviceState();
+const { isFrontCamera, localMirrorType, localVideoQuality, switchMirror, updateVideoQuality } = useDeviceStore();
 const { uiConfig, setUIConfig } = useUIConfig();
 const { language } = useI18n();
 const localNetwork = useLocalNetworkStatus();
@@ -239,7 +239,8 @@ function currentValue(key: PickKey): PickValue | undefined {
 
 function currentLabel(key: SettingsPage): string {
   if (key === 'qualityMonitor') {
-    return t((localNetwork.value.status ?? STABLE_NETWORK_STATUS).label);
+    const status = localNetwork.value.status ?? STABLE_NETWORK_STATUS;
+    return t(language.value === 'zh-CN' ? MONITOR_STATUS_LABELS[status.level] : status.label);
   }
   const hit = PICKS[key].options.find(option => option.value === currentValue(key));
   return hit ? t(hit.labelKey) : '';
@@ -409,6 +410,16 @@ onBeforeUnmount(() => {
 
 .settings-dialog-mobile-body::-webkit-scrollbar {
   display: none;
+}
+
+.monitor-body {
+  display: flex;
+}
+
+@media (height <= 500px) and (orientation: landscape) {
+  .monitor-body {
+    padding: 4px 12px 8px;
+  }
 }
 
 .settings-dialog-mobile-group {

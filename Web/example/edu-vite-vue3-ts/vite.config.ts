@@ -6,21 +6,19 @@ const path = require('path');
 
 const LARGE_PACKAGES = [
   '@tencentcloud/roomkit-web-vue3',
-  '@tencentcloud/tuiroom-engine-js',
+  'trtc-cloud-js-sdk',
   '@tencentcloud/lite-chat',
-  '@tencentcloud/uikit-base-component-vue3',
   'trtc-sdk-v5',
   'tuikit-atomicx-vue3',
-  'tcplayer.js',
   // Loaded on demand only, so keep it out of the eager vendor chunk
   'vconsole',
 ];
 
 // Workspace packages resolve to their real path, which has no node_modules segment
 const packageRoots = LARGE_PACKAGES
-  .map(name => path.resolve(__dirname, 'node_modules', name))
+  .map(name => path.resolve(__dirname, '../../node_modules', name))
   .filter(fs.existsSync)
-  .map(dir => [`${fs.realpathSync(dir)}/`, path.relative(path.resolve(__dirname, 'node_modules'), dir)]);
+  .map(dir => [`${fs.realpathSync(dir)}/`, path.relative(path.resolve(__dirname, '../../node_modules'), dir)]);
 
 function getPackageName(id) {
   if (id.includes('/node_modules/')) {

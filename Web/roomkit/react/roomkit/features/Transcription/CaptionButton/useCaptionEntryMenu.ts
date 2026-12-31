@@ -1,93 +1,58 @@
-import { useAITranscriberState } from 'tuikit-atomicx-react/room';
-import { IconAI, IconAISubtitleCC, IconAITranscription } from '../../../base';
+import { IconAISubtitleCC, IconPause, IconSpeechToText } from '../../../base';
 import { useI18n } from '../../../i18n';
 import type { OverflowSubmenuItem } from '../../../layouts/OverflowToolbarPC/overflowItem';
 import { useASRState } from '../useASRState';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 
-/**
- * Caption-entry actions shared by the PC dropdown, the overflow drill-in, and the
- * H5 sheet. Each surface picks its own labels and controls; the enable rules stay here.
- */
 export function useCaptionEntryMenu(
   transcriptOpen: boolean,
   onToggleTranscript: () => void,
 ) {
   const { t } = useI18n();
-  const {
-    capViewOpen,
-    presentCaptionHint,
-    hideCaptionOverlay,
-  } = useSubtitleViewState();
-  const { asrOn, canManageASR, confirmStartASR, confirmStopASR } = useASRState();
-  const { realtimeMessageList } = useAITranscriberState();
+  const { capViewOpen } = useSubtitleViewState();
+  const { asrOn, confirmStopASR, toggleLiveCaptions, ensureASRStarted } = useASRState();
 
-  const showWaitHint = !asrOn && !canManageASR;
-  const captionDisabled = !asrOn;
-  const hasTranscript = realtimeMessageList.some(message => (
-    Boolean(message.sourceText)
-  ));
-  const transcriptDisabled = !asrOn && !transcriptOpen && !hasTranscript;
-  const isCaptionChecked = asrOn && capViewOpen;
-
-  const transcriptionLabel = asrOn ? t('AITools.TranscriptionStop') : t('AITools.TranscriptionStart');
-  const captionLabel = isCaptionChecked ? t('AITools.SubtitlesClose') : t('AITools.SubtitlesOpen');
-  const recordLabel = transcriptOpen
-    ? t('AITools.RealtimeMessageListClose')
-    : t('AITools.RealtimeMessageListOpen');
-  const note = showWaitHint ? t('AITools.WaitHost') : '';
-
+  const isCaptionChecked = capViewOpen;
   const items: OverflowSubmenuItem[] = [];
-  if (canManageASR) {
-    items.push({
-      command: 'transcription',
-      label: transcriptionLabel,
-      icon: IconAI,
-      checked: asrOn,
-    });
-    items.push({ divider: true });
+  if (asrOn) {
+    items.push(
+      {
+        command: 'stop',
+        label: t('AITools.StopTranscription'),
+        icon: IconPause,
+        danger: true,
+      },
+      { divider: true },
+    );
   }
-  items.push({
-    command: 'caption',
-    label: captionLabel,
-    icon: IconAISubtitleCC,
-    disabled: captionDisabled,
-  });
-  items.push({
-    command: 'transcript',
-    label: recordLabel,
-    icon: IconAITranscription,
-    disabled: transcriptDisabled,
-  });
+  items.push(
+    {
+      command: 'caption',
+      label: t(isCaptionChecked ? 'AITools.SubtitlesClose' : 'AITools.SubtitlesOpen'),
+      icon: IconAISubtitleCC,
+    },
+    {
+      command: 'transcript',
+      label: t(transcriptOpen ? 'AITools.RealtimeMessageListClose' : 'AITools.RealtimeMessageListOpen'),
+      icon: IconSpeechToText,
+    },
+  );
 
   function run(command: string): boolean {
-    if (command === 'transcription') {
-      if (!canManageASR) {
-        return false;
-      }
-      if (asrOn) {
-        confirmStopASR();
-      } else {
-        confirmStartASR();
-      }
+    if (command === 'stop') {
+      void confirmStopASR();
       return true;
     }
     if (command === 'caption') {
-      if (captionDisabled) {
-        return false;
-      }
-      if (isCaptionChecked) {
-        hideCaptionOverlay();
-      } else {
-        presentCaptionHint();
-      }
+      toggleLiveCaptions();
       return true;
     }
     if (command === 'transcript') {
-      if (transcriptDisabled) {
-        return false;
-      }
+      const opening = !transcriptOpen;
       onToggleTranscript();
+      if (opening) {
+        ensureASRStarted();
+      }
       return true;
     }
     return false;
@@ -95,15 +60,6 @@ export function useCaptionEntryMenu(
 
   return {
     asrOn,
-    canManageASR,
-    showWaitHint,
-    isCaptionChecked,
-    captionDisabled,
-    transcriptDisabled,
-    transcriptionLabel,
-    captionLabel,
-    recordLabel,
-    note,
     items,
     run,
   };

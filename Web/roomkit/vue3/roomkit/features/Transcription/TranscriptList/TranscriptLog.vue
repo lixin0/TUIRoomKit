@@ -1,15 +1,17 @@
 <template>
   <div class="transcript-list" :class="{ 'transcript-list-mobile': mobile }">
-    <TUIEmptyState
-      v-if="isSearchEmpty"
-      kind="search"
-      :title="t('AITools.SearchNoResult', { keyword: keywordLabel })"
-    />
-    <TUIEmptyState
-      v-else-if="isIdleEmpty"
-      kind="transcript"
-      :title="t('AITools.TranscriptEmpty')"
-    />
+    <div v-if="isSearchEmpty" class="transcript-empty">
+      <IconSearchEmpty class="transcript-empty-icon" />
+      <p class="transcript-empty-title">
+        {{ t('AITools.SearchNoResult', { keyword: keywordLabel }) }}
+      </p>
+    </div>
+    <div v-else-if="isIdleEmpty" class="transcript-empty">
+      <IconTranscriptEmpty class="transcript-empty-icon" />
+      <p class="transcript-empty-title">
+        {{ t(asrOn ? 'AITools.TranscriptEmpty' : 'AITools.TranscriptNoContent') }}
+      </p>
+    </div>
     <div v-else class="transcript-scroll">
       <TUIList
         class="transcript-log"
@@ -24,37 +26,42 @@
         jump-to-end
         :jump-label="t('RoomChat.jump_to_latest')"
       >
-        <TUIListItem
-          v-for="group in visibleGroups"
-          :key="group.key"
-          class="transcript-entry"
+        <div
+          v-for="(item, index) in visibleItems"
+          :key="item.key"
+          :class="[item.kind === 'gap' ? 'transcript-gap' : 'transcript-entry', { 'is-first': index === 0 }]"
         >
-          <TUIAvatar
-            class="transcript-entry-avatar"
-            :src="group.avatarUrl"
-            :alt="group.speakerName"
-            :size="24"
-          />
-          <div class="transcript-entry-main">
-            <div class="transcript-entry-head">
-              <span class="transcript-entry-name">{{ group.speakerName }}</span>
-              <span class="transcript-entry-time">{{ group.time }}</span>
-            </div>
-            <div class="transcript-entry-bubble">
-              <div class="transcript-entry-text">
-                {{ group.sourceText }}
-                <TypingDots v-if="group.isLive" class="transcript-typing" />
+          <span v-if="item.kind === 'gap'" class="transcript-gap-text">
+            {{ item.label }}
+          </span>
+          <template v-else>
+            <TUIAvatar
+              class="transcript-entry-avatar"
+              :src="item.avatarUrl"
+              :alt="item.speakerName"
+              :size="24"
+            />
+            <div class="transcript-entry-main">
+              <div class="transcript-entry-head">
+                <span class="transcript-entry-name">{{ item.speakerName }}</span>
+                <span class="transcript-entry-time">{{ item.time }}</span>
               </div>
-              <div
-                v-if="group.translationText"
-                class="transcript-entry-trans"
-              >
-                {{ group.translationText }}
-                <TypingDots v-if="group.isLive" class="transcript-typing" />
+              <div class="transcript-entry-bubble">
+                <div class="transcript-entry-text">
+                  {{ item.sourceText }}
+                  <TypingDots v-if="item.isLive" class="transcript-typing" />
+                </div>
+                <div
+                  v-if="item.translationText"
+                  class="transcript-entry-trans"
+                >
+                  {{ item.translationText }}
+                  <TypingDots v-if="item.isLive" class="transcript-typing" />
+                </div>
               </div>
             </div>
-          </div>
-        </TUIListItem>
+          </template>
+        </div>
       </TUIList>
     </div>
   </div>
@@ -62,18 +69,19 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useAITranscriberState } from 'tuikit-atomicx-vue3/room';
-import { TUIAvatar, TUIEmptyState, TUIList, TUIListItem, t } from '../../../base';
+import { IconSearchEmpty, IconTranscriptEmpty, TUIAvatar, TUIList, t } from '../../../base';
 import { formatTimestampToTime } from '../../../utils/formatTimestamp';
 import {
   getDisplayAvatar,
   getDisplayName,
   getRecordLines,
 } from '../display';
+import { useASRState, useRoomAITranscriberState } from '../useASRState';
 import TypingDots from './TypingDots.vue';
 import type { CaptionDisplayMode } from '../constants';
 
-interface RecordEntry {
+interface MessageRow {
+  kind: 'message';
   key: string;
   avatarUrl: string;
   speakerName: string;
@@ -83,76 +91,94 @@ interface RecordEntry {
   isLive: boolean;
 }
 
+interface GapRow {
+  kind: 'gap';
+  key: string;
+  label: string;
+}
+
+type TranscriptRow = MessageRow | GapRow;
+
 const props = withDefaults(defineProps<{
-  targetLanguage?: string;
   captionMode?: CaptionDisplayMode;
   keyword?: string;
-  /** H5 sheet: tighter padding and name line, dark jump button. */
   mobile?: boolean;
 }>(), {
-  targetLanguage: '',
   captionMode: 'bilingual',
   keyword: '',
   mobile: false,
 });
 
-const { realtimeMessageList } = useAITranscriberState();
+const { asrOn, transcriptGaps } = useASRState();
+const { realtimeMessageList } = useRoomAITranscriberState();
 
 const keywordLabel = computed(() => props.keyword.trim());
 
-const visibleGroups = computed((): RecordEntry[] => {
-  const keyword = keywordLabel.value;
-  const entries: RecordEntry[] = [];
+const visibleItems = computed((): TranscriptRow[] => {
+  const keyword = keywordLabel.value.toLowerCase();
+  const rows: TranscriptRow[] = [];
+  const gapsAfterSegment = new Map(
+    transcriptGaps.value.map(gap => [gap.afterSegmentId, gap]),
+  );
 
-  realtimeMessageList.value
-    .filter(message => (
-      Boolean(message.sourceText)
+  realtimeMessageList.value.forEach((message) => {
+    if (
+      message.sourceText
       && typeof message.timestamp === 'number'
       && Number.isFinite(message.timestamp)
-    ))
-    .sort((a, b) => a.timestamp - b.timestamp)
-    .forEach((message, messageIndex) => {
+    ) {
       const speakerUserId = message.speakerUserId || 'unknown';
       const speakerName = getDisplayName(speakerUserId);
-      const isLive = message.isCompleted === false;
-      const { source, translation } = getRecordLines(
-        message,
-        props.targetLanguage,
-        props.captionMode,
-      );
-      const searchableTexts = [speakerName, source, translation];
-      if (keyword && !searchableTexts.join('\n').toLowerCase().includes(keyword.toLowerCase())) {
-        return;
+      const { source, translation } = getRecordLines(message, props.captionMode);
+      if (!keyword || [speakerName, source, translation].join('\n').toLowerCase().includes(keyword)) {
+        rows.push({
+          kind: 'message',
+          key: message.segmentId,
+          avatarUrl: getDisplayAvatar(speakerUserId),
+          speakerName,
+          time: formatTimestampToTime(message.timestamp, 'HH:mm:ss'),
+          sourceText: source,
+          translationText: translation,
+          isLive: message.isCompleted === false,
+        });
       }
+    }
 
-      entries.push({
-        key: message.segmentId || `${speakerUserId}-${message.timestamp}-${messageIndex}`,
-        avatarUrl: getDisplayAvatar(speakerUserId),
-        speakerName,
-        time: formatTimestampToTime(message.timestamp, 'HH:mm:ss'),
-        sourceText: source,
-        translationText: translation,
-        isLive,
+    const gap = gapsAfterSegment.get(message.segmentId);
+    if (gap && !keyword) {
+      rows.push({
+        kind: 'gap',
+        key: gap.key,
+        label: t('AITools.TranscriptionGap', {
+          start: gap.startTime,
+          end: gap.endTime || t('AITools.Now'),
+        }),
       });
-    });
+    }
+  });
 
-  return entries;
+  return rows;
 });
 
 const isSearchEmpty = computed(
-  () => Boolean(keywordLabel.value) && visibleGroups.value.length === 0,
+  () => Boolean(keywordLabel.value) && visibleItems.value.length === 0,
 );
 
 const isIdleEmpty = computed(
-  () => !keywordLabel.value && visibleGroups.value.length === 0,
+  () => !keywordLabel.value && visibleItems.value.length === 0,
 );
 
 function getLogSnapshot() {
-  const text = visibleGroups.value.map((entry) => {
-    const translation = entry.translationText ? `\n${entry.translationText}` : '';
-    return `[${entry.time}] ${entry.speakerName}：${entry.sourceText}${translation}`;
+  let count = 0;
+  const text = visibleItems.value.map((row) => {
+    if (row.kind === 'gap') {
+      return `—— ${row.label} ——`;
+    }
+    count += 1;
+    const translation = row.translationText ? `\n${row.translationText}` : '';
+    return `[${row.time}] ${row.speakerName}：${row.sourceText}${translation}`;
   }).join('\n');
-  return { text, count: visibleGroups.value.length };
+  return { text, count };
 }
 
 defineExpose({ getLogSnapshot });
@@ -183,23 +209,69 @@ defineExpose({ getLogSnapshot });
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 0 16px 12px;
+  padding: 4px 16px 12px;
 }
 
-.transcript-log :deep(.rk-list-row) {
-  align-items: flex-start;
+.transcript-empty {
+  @include panel-empty-state;
 }
 
-.transcript-log :deep(.rk-list-item) {
-  gap: 8px;
-  align-items: flex-start;
-  height: auto;
-  padding: 10px 0 0;
+.transcript-empty-icon {
+  @include panel-empty-art;
+}
+
+.transcript-empty-title {
+  @include panel-empty-title;
+}
+
+.transcript-list-mobile .transcript-empty-title {
+  @include panel-empty-title-mobile;
 }
 
 .transcript-entry {
   display: flex;
+  gap: 8px;
+  align-items: flex-start;
   width: 100%;
+  padding: 10px 0 0;
+
+  &.is-first {
+    padding-top: 0;
+  }
+}
+
+.transcript-gap {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 16px 0 6px;
+
+  &.is-first {
+    padding-top: 0;
+  }
+
+  &::before,
+  &::after {
+    flex: 1;
+    height: 1px;
+    content: '';
+    background: var(--rk-border);
+  }
+}
+
+.transcript-gap-text {
+  box-sizing: border-box;
+  flex: none;
+  max-width: 82%;
+  padding: 4px 12px;
+  font-size: var(--rk-fs-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  color: var(--rk-text-secondary);
+  text-align: center;
+  background: var(--rk-bg-hover);
+  border-radius: var(--rk-radius-pill);
 }
 
 .transcript-entry-avatar {
@@ -217,6 +289,7 @@ defineExpose({ getLogSnapshot });
   gap: 8px;
   align-items: baseline;
   margin-bottom: 4px;
+  line-height: 20px;
 }
 
 .transcript-entry-name {
@@ -224,7 +297,6 @@ defineExpose({ getLogSnapshot });
 
   font-size: var(--rk-fs-sm);
   font-weight: 600;
-  line-height: 18px;
   color: var(--rk-text-primary);
 }
 
@@ -232,7 +304,6 @@ defineExpose({ getLogSnapshot });
   flex: none;
   font-size: var(--rk-fs-sm);
   font-variant-numeric: tabular-nums;
-  line-height: 18px;
   color: var(--rk-text-tertiary);
 }
 
@@ -267,23 +338,5 @@ defineExpose({ getLogSnapshot });
   margin-left: 4px;
   color: var(--rk-text-tertiary);
   vertical-align: middle;
-}
-
-.transcript-list-mobile {
-  .transcript-log {
-    padding: 8px 16px 4px;
-  }
-
-  .transcript-entry-name,
-  .transcript-entry-time {
-    line-height: 16px;
-  }
-
-  :deep(.rk-list-jump) {
-    color: #fff;
-    background: rgb(44, 44, 46);
-    border: 0;
-    box-shadow: none;
-  }
 }
 </style>

@@ -1,6 +1,7 @@
 export * from './roomkit';
 export * from './roomkitManager';
 export { useRoomKitState } from './useRoomKitState';
+export type { RoomKitContactListProvider } from './useRoomKitState';
 export { RoomEntryContext, RoomEntryStatus } from './roomkitManager/session/roomEntryState';
 export type { SceneViews } from './roomkitManager/types';
 

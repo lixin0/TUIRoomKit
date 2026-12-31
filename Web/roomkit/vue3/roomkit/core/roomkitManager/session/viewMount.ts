@@ -141,7 +141,7 @@ export function createSceneMount() {
 export function createScheduleMount() {
   const view = createViewHost();
 
-  function mount(options: RoomKitScheduleOptions & { roomId: string }) {
+  function mount(options: RoomKitScheduleOptions & { roomID: string }) {
     const app = createApp(getViews().schedule, { ...options, onClosed: view.unmount });
     view.mount(app, createScheduleOverlay(), document.body);
   }

@@ -14,7 +14,7 @@
 
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from 'vue';
-import { DeviceType, useDeviceState } from 'tuikit-atomicx-vue3/room';
+import { DeviceType, useDeviceStore } from 'tuikit-atomicx-vue3/room';
 import { TUILoading, t } from '../../../base';
 import { useDeviceFault } from '../useDeviceFault';
 
@@ -24,7 +24,7 @@ const isPreviewing = defineModel<boolean>('previewing', { default: false });
 
 const previewRef = ref<HTMLDivElement | null>(null);
 const isLoading = ref(false);
-const { startCameraTest, stopCameraTest } = useDeviceState();
+const { startCameraTest, stopCameraTest } = useDeviceStore();
 const { handleDeviceError } = useDeviceFault();
 
 onMounted(async () => {
@@ -67,6 +67,10 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   z-index: 1;
+}
+
+.camera-preview-view :deep(video) {
+  object-fit: cover !important;
 }
 
 .camera-preview-empty,

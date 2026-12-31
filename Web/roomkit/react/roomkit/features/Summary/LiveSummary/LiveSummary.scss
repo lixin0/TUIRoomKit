@@ -1,0 +1,306 @@
+@use '../../../base/styles/mixins' as mixins;
+@use '../mixin' as *;
+
+.live-summary,
+.live-summary-body,
+.live-summary-scroll {
+  @include summary-column;
+
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.live-summary {
+  --live-summary-surface: var(--rk-bg-surface);
+
+  height: 100%;
+  background: var(--live-summary-surface);
+}
+
+.live-summary.is-mobile {
+  --live-summary-surface: var(--rk-h5-popup-bg, var(--rk-bg-surface));
+
+  background: transparent;
+}
+
+.live-summary-body {
+  position: relative;
+  overflow: hidden;
+}
+
+.live-summary-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--rk-brand) 10%, transparent) 45%,
+    color-mix(in srgb, var(--rk-brand) 16%, transparent) 55%,
+    transparent 100%
+  );
+  opacity: 0;
+}
+
+.live-summary-scroll {
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.live-summary.is-mobile .live-summary-scroll {
+  padding-top: 4px;
+}
+
+.live-summary-body.has-content .live-summary-scroll {
+  padding-top: 0;
+}
+
+.live-summary-body.is-generating .live-summary-scroll {
+  padding-bottom: 92px;
+}
+
+.live-summary-status-dock {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 20px 16px 16px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--live-summary-surface) 88%, transparent) 42%,
+    var(--live-summary-surface) 100%
+  );
+}
+
+.live-summary.is-mobile .live-summary-status-dock {
+  padding-bottom: 8px;
+}
+
+.live-summary-status-capsule {
+  position: relative;
+  padding: 1px;
+  overflow: hidden;
+  border-radius: var(--rk-radius-pill);
+  box-shadow:
+    0 6px 16px -2px color-mix(in srgb, var(--rk-brand) 10%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.05);
+
+  &::before {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 120%;
+    aspect-ratio: 1;
+    content: '';
+    background: conic-gradient(
+      from 0deg,
+      color-mix(in srgb, var(--rk-brand) 26%, transparent) 0deg,
+      color-mix(in srgb, var(--rk-brand) 82%, transparent) 72deg,
+      color-mix(in srgb, var(--rk-brand) 28%, transparent) 162deg,
+      color-mix(in srgb, var(--rk-brand) 74%, transparent) 252deg,
+      color-mix(in srgb, var(--rk-brand) 26%, transparent) 360deg
+    );
+    transform: translate(-50%, -50%);
+  }
+}
+
+.live-summary-status-content {
+  @include summary-row(8px);
+
+  position: relative;
+  min-height: 40px;
+  padding: 0 16px 0 14px;
+  font-size: 13px;
+  line-height: 1.3;
+  background: var(--live-summary-surface);
+  border-radius: inherit;
+}
+
+.live-summary-status-label,
+.live-summary-status-sep {
+  flex: none;
+}
+
+.live-summary-status-icon {
+  color: var(--rk-brand);
+
+  svg {
+    overflow: visible;
+  }
+
+  path {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+
+.live-summary-status-label {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.live-summary-status-sep {
+  margin-inline: -2px;
+  color: var(--rk-text-tertiary);
+}
+
+.live-summary-status-updated {
+  @include mixins.ellipsis;
+
+  font-variant-numeric: tabular-nums;
+  color: var(--rk-text-secondary);
+}
+
+.live-summary-status-dot {
+  @include summary-bullet-dot(6px);
+
+  position: relative;
+  flex: none;
+  margin-inline-start: auto;
+  background: var(--rk-brand);
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: inherit;
+    border-radius: inherit;
+  }
+}
+
+.live-summary-stage {
+  @include summary-column;
+
+  flex: 1 1 auto;
+}
+
+.live-summary-empty {
+  @include mixins.panel-empty-state;
+}
+
+.live-summary-empty-icon {
+  @include mixins.panel-empty-art;
+}
+
+.live-summary-empty-title {
+  @include mixins.panel-empty-title;
+}
+
+.live-summary.is-mobile .live-summary-empty-title {
+  @include mixins.panel-empty-title-mobile;
+}
+
+@include summary-skeleton;
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-summary-stage {
+    transition:
+      opacity 0.24s ease,
+      transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      filter 0.24s ease;
+  }
+
+  .live-summary-body.is-refreshing .live-summary-stage {
+    filter: blur(1.5px);
+    opacity: 0.14;
+    transform: translateY(-3px) scale(0.992);
+  }
+
+  .live-summary-body.is-updated .live-summary-sweep {
+    animation: live-summary-sweep-pass 0.64s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .live-summary-body.is-updated .live-summary-content {
+    animation: live-summary-doc-reveal 0.44s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .live-summary-status-capsule::before {
+    animation: live-summary-border-spin 4.4s linear infinite;
+  }
+
+  .live-summary-body.is-generating .live-summary-status-icon path {
+    animation: live-summary-twinkle-main 2.4s ease-in-out infinite;
+  }
+
+  .live-summary-body.is-generating .live-summary-status-icon path + path {
+    animation-name: live-summary-twinkle-sub;
+    animation-delay: -1.1s;
+  }
+
+  .live-summary-status-dot::after {
+    animation: live-summary-dot-ring 1.5s ease-out infinite;
+  }
+}
+
+@keyframes live-summary-border-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes live-summary-twinkle-main {
+  0%,
+  100% {
+    opacity: 0.88;
+    transform: scale(0.92);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes live-summary-twinkle-sub {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(0.76);
+  }
+
+  50% {
+    opacity: 0.95;
+    transform: scale(1.14);
+  }
+}
+
+@keyframes live-summary-dot-ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(4);
+  }
+}
+
+@keyframes live-summary-sweep-pass {
+  0% {
+    opacity: 0;
+    transform: translateY(-90%);
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(95%);
+  }
+}
+
+@keyframes live-summary-doc-reveal {
+  from {
+    filter: blur(1.5px);
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

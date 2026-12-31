@@ -21,7 +21,7 @@ export function CurrentEduRoomInfoMobile(props: CurrentEduRoomInfoMobileProps) {
   const { roomName, orientation } = props;
   const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
-  const { roomId, displayRoomName } = useRoomIdentity(roomName);
+  const { roomID, displayRoomName } = useRoomIdentity(roomName);
 
   /* Class timer shared with the PC chip: a booked class counts from the booked
      start, so an early entry shows no timer until the booked time arrives. */
@@ -29,7 +29,7 @@ export function CurrentEduRoomInfoMobile(props: CurrentEduRoomInfoMobileProps) {
 
   useEffect(() => {
     setIsOpen(false);
-  }, [orientation, roomId]);
+  }, [orientation, roomID]);
 
   function toggleOpen() {
     setIsOpen(!isOpen);

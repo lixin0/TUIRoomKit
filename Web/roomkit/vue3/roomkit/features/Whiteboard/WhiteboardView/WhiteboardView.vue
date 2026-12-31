@@ -12,8 +12,8 @@ import { computed, ref, watch } from 'vue';
 import {
   DeviceStatus,
   VideoStreamType,
-  useDeviceState,
-  useLoginState,
+  useDeviceStore,
+  useLoginStore,
 } from 'tuikit-atomicx-vue3/room';
 import { TUILoading, t } from '../../../base';
 import { useWhiteboardState, useWhiteboardViewBinding } from '../WhiteboardState';
@@ -25,8 +25,8 @@ const props = defineProps<{
   streamType: VideoStreamType;
 }>();
 
-const { loginUserInfo } = useLoginState();
-const { screenStatus } = useDeviceState();
+const { loginUserInfo } = useLoginStore();
+const { screenStatus } = useDeviceStore();
 const { isWhiteboardOn } = useWhiteboardState();
 const { isOpening, isLoading, bindView } = useWhiteboardViewBinding();
 
@@ -38,7 +38,7 @@ const { isOpening, isLoading, bindView } = useWhiteboardViewBinding();
 const visible = computed(() => (isWhiteboardOn.value || isOpening.value)
   && screenStatus.value === DeviceStatus.Off
   && props.streamType === VideoStreamType.Screen
-  && props.participant.userId === loginUserInfo.value?.userId);
+  && props.participant.userID === loginUserInfo.value?.userID);
 
 const showLoading = computed(() => visible.value && isLoading.value);
 

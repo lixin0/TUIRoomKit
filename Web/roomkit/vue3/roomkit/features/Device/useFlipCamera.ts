@@ -1,5 +1,5 @@
 import { ref } from 'vue';
-import { MirrorType, useDeviceState } from 'tuikit-atomicx-vue3/room';
+import { MirrorType, useDeviceStore } from 'tuikit-atomicx-vue3/room';
 
 /* isFrontCamera only updates once switchCamera resolves, so overlapping flips would
    all aim the same way and save the back camera's Disable as the front setting.
@@ -13,7 +13,7 @@ const FLIP_TIMEOUT_MS = 5000;
  * button's owner lives: a tile that paging remounts would forget the front setting.
  */
 export function useFlipCamera() {
-  const { isFrontCamera, switchCamera, localMirrorType, switchMirror } = useDeviceState();
+  const { isFrontCamera, switchCamera, localMirrorType, switchMirror } = useDeviceStore();
 
   let frontCameraMirror = isFrontCamera.value ? localMirrorType.value : MirrorType.Auto;
   const isFlipping = ref(false);
@@ -35,7 +35,7 @@ export function useFlipCamera() {
       if (!toFront) {
         frontCameraMirror = localMirrorType.value;
       }
-      await switchCamera({ isFrontCamera: toFront });
+      await switchCamera(toFront ? 'camera_front' : 'camera_back');
       if (id !== flipId) {
         return;
       }

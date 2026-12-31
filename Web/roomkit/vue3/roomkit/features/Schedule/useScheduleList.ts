@@ -1,7 +1,7 @@
 /* eslint-disable no-await-in-loop */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
-import { LoginStatus, RoomStatus, useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { TUIErrorCode } from '../../utils/roomError';
+import { LoginStatus, RoomStatus, useLoginStore, useRoomStore } from 'tuikit-atomicx-vue3/room';
 import type { RoomInfo } from 'tuikit-atomicx-vue3/room';
 import { t, useI18n } from '../../base';
 import {
@@ -27,14 +27,14 @@ function getScheduledRoomRow(room: ScheduledRoom, now: number, currentUserId?: s
     statusText: t(statusKeys[status]),
     startTimeText: formatTime(room.scheduledStartTime * 1000),
     timeRange: `${formatTime(room.scheduledStartTime * 1000)}-${formatTime(room.scheduledEndTime * 1000)}`,
-    isOwner: room.roomOwner?.userId === currentUserId,
-    canManage: room.roomOwner?.userId === currentUserId && room.roomStatus === RoomStatus.Scheduled,
+    isOwner: room.roomOwner?.userID === currentUserId,
+    canManage: room.roomOwner?.userID === currentUserId && room.roomStatus === RoomStatus.Scheduled,
   };
 }
 export function useScheduleList() {
-  const roomState = useRoomState();
-  const { loginStatus, loginUserInfo } = useLoginState();
-  const currentUserId = computed(() => loginUserInfo.value?.userId ?? '');
+  const roomState = useRoomStore();
+  const { loginStatus, loginUserInfo } = useLoginStore();
+  const currentUserId = computed(() => loginUserInfo.value?.userID ?? '');
   const isSessionReady = computed(() => loginStatus.value === LoginStatus.LOGINED && !!currentUserId.value);
   const isLoading = ref(false);
   const hasLoaded = ref(false);

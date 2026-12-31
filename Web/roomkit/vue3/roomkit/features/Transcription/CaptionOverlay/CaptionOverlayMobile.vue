@@ -1,11 +1,5 @@
 <template>
-  <div
-    class="caption-overlay-mobile"
-    role="button"
-    tabindex="0"
-    @click="emit('open-transcript')"
-    @keydown.enter.prevent="emit('open-transcript')"
-  >
+  <div class="caption-overlay-mobile" @click="emit('open-settings')">
     <button
       class="caption-overlay-mobile-close"
       type="button"
@@ -14,11 +8,9 @@
       <IconCapCloseMobile :size="14" />
     </button>
     <Subtitle
-      :target-language="targetLanguage"
       :caption-mode="captionDisplayMode"
       :pinned="false"
       variant="mobile"
-      :stopped="!asrOn"
     />
   </div>
 </template>
@@ -29,18 +21,16 @@ import { IconCapCloseMobile } from '../../../base';
 import { useASRState } from '../useASRState';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 import Subtitle from './Subtitle.vue';
-import { useSubtitleIdle } from './useSubtitleIdle';
+import { useSubtitleAutoHide } from './useSubtitleAutoHide';
 
 const emit = defineEmits<{
-  'open-transcript': [];
+  'open-settings': [];
 }>();
 
 const { hideCaptionOverlay, capViewOpen } = useSubtitleViewState();
-const { targetLanguage, asrOn, captionDisplayMode } = useASRState();
+const { asrOn, captionDisplayMode } = useASRState();
 
-// Only side effects are consumed here: the intro hint auto-dismisses when
-// the idle timer fires while the overlay is open.
-useSubtitleIdle(
+useSubtitleAutoHide(
   computed(() => asrOn.value && capViewOpen.value),
 );
 </script>
@@ -59,12 +49,12 @@ useSubtitleIdle(
   transition: transform 0.12s ease;
 }
 
-.caption-overlay-mobile:active:not(:has(.caption-overlay-mobile-close:active)) {
-  transform: scale(0.98);
-}
-
 .caption-overlay-mobile:has(.cap-panel[style*='display: none']) {
   display: none;
+}
+
+.caption-overlay-mobile:active:not(:has(.caption-overlay-mobile-close:active)) {
+  transform: scale(0.98);
 }
 
 .caption-overlay-mobile-close {
@@ -74,12 +64,13 @@ useSubtitleIdle(
   top: 2px;
   right: 2px;
   z-index: 2;
-  color: var(--rk-text-tertiary);
+  color: rgba(255, 255, 255, 0.68);
   border-radius: 50%;
 }
 
 .caption-overlay-mobile-close:active {
-  background: var(--rk-bg-press, var(--rk-bg-hover));
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
   transform: scale(0.94);
 }
 

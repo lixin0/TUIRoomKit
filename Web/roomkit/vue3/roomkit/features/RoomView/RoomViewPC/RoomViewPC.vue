@@ -3,7 +3,7 @@
     <component
       :is="layout.component"
       v-bind="layout.props"
-      @stream-double-click="emit('stream-double-click', $event)"
+      @stream-double-click="emit('stream-double-click', $event as StreamInfo)"
     >
       <template #participantViewUI="slotProps">
         <ParticipantViewOverlay

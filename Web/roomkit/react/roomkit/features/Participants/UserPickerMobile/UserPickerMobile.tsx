@@ -1,4 +1,4 @@
-import type { ContactListProvider } from '../../../core';
+import type { RoomKitContactListProvider } from '../../../core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import {
@@ -22,13 +22,13 @@ import './UserPickerMobile.scss';
 const EMPTY_IDS: string[] = [];
 
 export interface UserPickerMobileProps {
-  contactList?: ContactListProvider;
+  contactList?: RoomKitContactListProvider;
   open: boolean;
   /** Ids already in the room or being called; shown checked and locked. Pass a memoised array. */
   occupiedIds?: string[];
   /** Accounts already in the room; typing one shows it as joined instead of addable. */
   joinedIds?: string[];
-  /** Lets the search add a real account that is not in the contacts, by its userId. */
+  /** Lets the search add a real account that is not in the contacts, by its userID. */
   canAddByUserId?: boolean;
   onUpdateOpen?: (open: boolean) => void;
   onConfirm?: (contacts: PickedContact[]) => void;
@@ -66,7 +66,7 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
   } = useContactPicker(occupiedIds, props.contactList);
 
   const typedUserId = searchKeyword.trim();
-  const isTypedUserIdTaken = isPicked(typedUserId) || contacts.some(contact => contact.userId === typedUserId);
+  const isTypedUserIdTaken = isPicked(typedUserId) || contacts.some(contact => contact.userID === typedUserId);
   const userIdLookupStatus = useUserIdLookup(canAddByUserId && !isTypedUserIdTaken ? typedUserId : '');
   const isTypedUserIdJoined = joinedIds.includes(typedUserId);
   const canAddTypedUserId = userIdLookupStatus === 'found';
@@ -125,9 +125,9 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
     if (!canAddTypedUserId || isTypedUserIdJoined) {
       return;
     }
-    const userId = typedUserId;
-    addUserId(userId);
-    TUIToast.success(t('UserPicker.UserIdAdded', { name: userId }));
+    const userID = typedUserId;
+    addUserId(userID);
+    TUIToast.success(t('UserPicker.UserIDAdded', { name: userID }));
     setSearchKeyword('');
   }
 
@@ -208,7 +208,7 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
               >
                 {picked.map(contact => (
                   <TUIAvatar
-                    key={contact.userId}
+                    key={contact.userID}
                     className="user-picker-mobile-selected-avatar"
                     size={28}
                     src={contact.avatarUrl}
@@ -222,16 +222,16 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
 
           <div className={['user-picker-mobile-list', !canAddTypedUserId && !visibleContacts.length ? 'is-empty' : ''].filter(Boolean).join(' ')}>
             {visibleContacts.map((contact) => {
-              const checked = isPicked(contact.userId) || contact.occupied;
+              const checked = isPicked(contact.userID) || contact.occupied;
               return (
                 <div
-                  key={contact.userId}
+                  key={contact.userID}
                   className={['user-picker-mobile-row', contact.occupied ? 'is-occupied' : ''].filter(Boolean).join(' ')}
                   role="checkbox"
-                  aria-checked={isPicked(contact.userId)}
+                  aria-checked={isPicked(contact.userID)}
                   aria-disabled={contact.occupied}
                   tabIndex={0}
-                  onClick={() => toggle(contact.userId)}
+                  onClick={() => toggle(contact.userID)}
                 >
                   <TUIAvatar size={32} src={contact.avatarUrl} alt={contact.userName} />
                   <div className="user-picker-mobile-info">
@@ -255,10 +255,10 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
                   : (
                     <p className="user-picker-mobile-uid-hint">
                       <IconInfo size={12} />
-                      <span>{t('UserPicker.UserIdNotInContacts', { id: typedUserId })}</span>
+                      <span>{t('UserPicker.UserIDNotInContacts', { id: typedUserId })}</span>
                     </p>
                   )}
-                {/* Adding by userId is an action, not a search hit, so it does not pretend to be a contact. */}
+                {/* Adding by userID is an action, not a search hit, so it does not pretend to be a contact. */}
                 <div
                   className={[
                     'user-picker-mobile-row',
@@ -274,16 +274,16 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
                   <span className="user-picker-mobile-uid-icon"><IconUserPlus size={18} /></span>
                   <div className="user-picker-mobile-info">
                     <span className="user-picker-mobile-uid-title">
-                      <span>{t('UserPicker.UserIdAddTitle')}</span>
+                      <span>{t('UserPicker.UserIDAddTitle')}</span>
                       <span className="user-picker-mobile-uid-code">{typedUserId}</span>
                     </span>
                     <span className="user-picker-mobile-sub">
-                      {t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoomDesc' : 'UserPicker.UserIdAddDesc')}
+                      {t(isTypedUserIdJoined ? 'UserPicker.UserIDInRoomDesc' : 'UserPicker.UserIDAddDesc')}
                     </span>
                   </div>
                   <span className={['user-picker-mobile-uid-btn', isTypedUserIdJoined ? 'is-joined' : ''].filter(Boolean).join(' ')}>
                     {!isTypedUserIdJoined && <IconPlus size={10} />}
-                    {t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoom' : 'UserPicker.UserIdAdd')}
+                    {t(isTypedUserIdJoined ? 'UserPicker.UserIDInRoom' : 'UserPicker.UserIDAdd')}
                   </span>
                 </div>
               </>
@@ -302,7 +302,7 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
         <div className="user-picker-mobile-page is-picked" aria-hidden={!pickedView}>
           <div className="user-picker-mobile-list">
             {picked.map(contact => (
-              <div key={contact.userId} className="user-picker-mobile-row is-static">
+              <div key={contact.userID} className="user-picker-mobile-row is-static">
                 <TUIAvatar size={32} src={contact.avatarUrl} alt={contact.userName} />
                 <div className="user-picker-mobile-info">
                   <span className="user-picker-mobile-name">{contact.userName}</span>
@@ -311,7 +311,7 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
                   className="user-picker-mobile-remove"
                   role="button"
                   tabIndex={0}
-                  onClick={() => toggle(contact.userId)}
+                  onClick={() => toggle(contact.userID)}
                 >
                   {t('UserPicker.Remove')}
                 </div>

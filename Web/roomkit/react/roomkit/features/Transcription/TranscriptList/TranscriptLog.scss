@@ -1,4 +1,4 @@
-@use '../../../base/theme/mixins' as *;
+@use '../../../base/styles/mixins' as *;
 
 .transcript-list {
   position: relative;
@@ -22,23 +22,69 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 0 16px 12px;
+  padding: 4px 16px 12px;
 }
 
-.transcript-log .rk-list-row {
-  align-items: flex-start;
+.transcript-empty {
+  @include panel-empty-state;
 }
 
-.transcript-log .rk-list-item {
-  gap: 8px;
-  align-items: flex-start;
-  height: auto;
-  padding: 10px 0 0;
+.transcript-empty-icon {
+  @include panel-empty-art;
+}
+
+.transcript-empty-title {
+  @include panel-empty-title;
+}
+
+.transcript-list-mobile .transcript-empty-title {
+  @include panel-empty-title-mobile;
 }
 
 .transcript-entry {
   display: flex;
+  gap: 8px;
+  align-items: flex-start;
   width: 100%;
+  padding: 10px 0 0;
+
+  &.is-first {
+    padding-top: 0;
+  }
+}
+
+.transcript-gap {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 16px 0 6px;
+
+  &.is-first {
+    padding-top: 0;
+  }
+
+  &::before,
+  &::after {
+    flex: 1;
+    height: 1px;
+    content: '';
+    background: var(--rk-border);
+  }
+}
+
+.transcript-gap-text {
+  box-sizing: border-box;
+  flex: none;
+  max-width: 82%;
+  padding: 4px 12px;
+  font-size: var(--rk-fs-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  color: var(--rk-text-secondary);
+  text-align: center;
+  background: var(--rk-bg-hover);
+  border-radius: var(--rk-radius-pill);
 }
 
 .transcript-entry-avatar {
@@ -56,6 +102,7 @@
   gap: 8px;
   align-items: baseline;
   margin-bottom: 4px;
+  line-height: 20px;
 }
 
 .transcript-entry-name {
@@ -63,7 +110,6 @@
 
   font-size: var(--rk-fs-sm);
   font-weight: 600;
-  line-height: 18px;
   color: var(--rk-text-primary);
 }
 
@@ -71,7 +117,6 @@
   flex: none;
   font-size: var(--rk-fs-sm);
   font-variant-numeric: tabular-nums;
-  line-height: 18px;
   color: var(--rk-text-tertiary);
 }
 
@@ -106,22 +151,4 @@
   margin-left: 4px;
   color: var(--rk-text-tertiary);
   vertical-align: middle;
-}
-
-.transcript-list-mobile {
-  .transcript-log {
-    padding: 8px 16px 4px;
-  }
-
-  .transcript-entry-name,
-  .transcript-entry-time {
-    line-height: 16px;
-  }
-
-  .rk-list-jump {
-    color: #fff;
-    background: rgb(44, 44, 46);
-    border: 0;
-    box-shadow: none;
-  }
 }

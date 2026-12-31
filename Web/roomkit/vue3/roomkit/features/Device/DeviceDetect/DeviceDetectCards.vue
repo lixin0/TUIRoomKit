@@ -90,7 +90,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue';
-import { useDeviceState } from 'tuikit-atomicx-vue3/room';
+import { useDeviceStore } from 'tuikit-atomicx-vue3/room';
 import { IconCam, IconMic, IconPlay, IconSpeaker, TUIOption, TUISelect, TUISwitch, TUIToast, t } from '../../../base';
 
 const props = defineProps<{
@@ -117,7 +117,7 @@ const {
   setCurrentCamera,
   isCameraTesting,
   isMicrophoneTesting,
-  testingMicVolume,
+  microphoneInputLevel,
   microphoneList,
   currentMicrophone,
   getMicrophoneList,
@@ -131,11 +131,11 @@ const {
   setCurrentSpeaker,
   startSpeakerTest,
   stopSpeakerTest,
-} = useDeviceState();
+} = useDeviceStore();
 
 /** Only a full bar's worth of volume lights up; ambient noise stays grey. */
 const activeBarCount = computed(() => Math
-  .floor((Math.min(100, Math.max(0, testingMicVolume.value)) / 100) * DEVICE_LEVEL_BAR_COUNT));
+  .floor((Math.min(100, Math.max(0, microphoneInputLevel.value)) / 100) * DEVICE_LEVEL_BAR_COUNT));
 
 function toggleMicrophone(enabled: boolean) {
   if (enabled) {

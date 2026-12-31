@@ -1,4 +1,4 @@
-import type { ContactListProvider } from '../../../core';
+import type { RoomKitContactListProvider } from '../../../core';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
@@ -21,7 +21,7 @@ import { useSectionFlex } from '../useSectionFlex';
 import './ParticipantListPC.scss';
 
 export interface ParticipantListPCProps {
-  contactList?: ContactListProvider;
+  contactList?: RoomKitContactListProvider;
   className?: string;
   style?: CSSProperties;
 }
@@ -127,7 +127,7 @@ export function ParticipantListPC(props: ParticipantListPCProps) {
                   {joinedRows.length === 0 && (
                     <TUIEmptyState compact title={t('Participants.Empty')} />
                   )}
-                  {joinedRows.map(row => <ParticipantRow key={row.userId} row={row} />)}
+                  {joinedRows.map(row => <ParticipantRow key={row.userID} row={row} />)}
                 </div>
               )}
             </section>
@@ -164,7 +164,7 @@ export function ParticipantListPC(props: ParticipantListPCProps) {
                     {pendingRows.length === 0 && (
                       <TUIEmptyState compact title={t('Participants.Empty')} />
                     )}
-                    {pendingRows.map(row => <PendingRow key={row.userId} row={row} />)}
+                    {pendingRows.map(row => <PendingRow key={row.userID} row={row} />)}
                   </div>
                 )}
               </section>

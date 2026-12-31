@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   IconClose,
   IconSettings,
-  IconTranscriptDoc,
+  IconSpeechToText,
   TUIDragContainer,
   TUIPopover,
   TUITooltip,
@@ -32,11 +32,7 @@ export function CaptionOverlay(props: CaptionOverlayProps) {
     setDockWidth,
     hideCaptionOverlay,
   } = useSubtitleViewState();
-  const {
-    targetLanguage,
-    asrOn,
-    captionDisplayMode,
-  } = useASRState();
+  const { captionDisplayMode } = useASRState();
 
   const [isHovered, setIsHovered] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -44,11 +40,10 @@ export function CaptionOverlay(props: CaptionOverlayProps) {
 
   const isOverlayHeld = isSettingsOpen || isHovered || isInteracting;
   const {
-    isStoppedHint,
     hasVisibleContent,
     showDockActions,
-    isIdle,
-    wake,
+    isAutoHidden,
+    resetAutoHiddenState,
   } = useCaptionDockChrome(isOverlayHeld);
 
   function handleInteractionChange(interaction: { isDragging: boolean; isResizing: boolean }) {
@@ -57,12 +52,11 @@ export function CaptionOverlay(props: CaptionOverlayProps) {
 
   function handlePointerEnter() {
     setIsHovered(true);
-    wake();
+    resetAutoHiddenState();
   }
 
-  // Opening the settings popover restarts the idle fade clock.
-  const wakeRef = useRef(wake);
-  wakeRef.current = wake;
+  const resetRef = useRef(resetAutoHiddenState);
+  resetRef.current = resetAutoHiddenState;
   const settingsSeen = useRef(false);
   useEffect(() => {
     if (!settingsSeen.current) {
@@ -70,11 +64,10 @@ export function CaptionOverlay(props: CaptionOverlayProps) {
       return;
     }
     if (isSettingsOpen) {
-      wakeRef.current();
+      resetRef.current();
     }
   }, [isSettingsOpen]);
 
-  // The popover hides along with the action strip.
   const actionsSeen = useRef(false);
   useEffect(() => {
     if (!actionsSeen.current) {
@@ -91,7 +84,7 @@ export function CaptionOverlay(props: CaptionOverlayProps) {
       className={[
         'conference-caption',
         'cap-dock',
-        isIdle || !hasVisibleContent ? 'cap-dock-idle' : '',
+        isAutoHidden || !hasVisibleContent ? 'cap-dock-auto-hidden' : '',
       ].filter(Boolean).join(' ')}
       boundary=".conference-stage"
       avoid=".conference-toolbar"
@@ -102,7 +95,7 @@ export function CaptionOverlay(props: CaptionOverlayProps) {
       width={dockWidth}
       onWidthChange={setDockWidth}
       onInteractionChange={handleInteractionChange}
-      onPointerDown={wake}
+      onPointerDown={resetAutoHiddenState}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={() => setIsHovered(false)}
     >
@@ -121,17 +114,18 @@ export function CaptionOverlay(props: CaptionOverlayProps) {
                 placement="bottom"
                 disabled={Boolean(transcriptOpen)}
               >
-                <button
+                <div
                   className={[
                     'cap-dock-action',
                     transcriptOpen ? 'is-active' : '',
                   ].filter(Boolean).join(' ')}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   aria-pressed={Boolean(transcriptOpen)}
                   onClick={() => onToggleTranscript?.()}
                 >
-                  <IconTranscriptDoc size={14} />
-                </button>
+                  <IconSpeechToText size={14} />
+                </div>
               </TUITooltip>
               <TUIPopover
                 open={isSettingsOpen}
@@ -145,45 +139,40 @@ export function CaptionOverlay(props: CaptionOverlayProps) {
                   placement="bottom"
                   disabled={isSettingsOpen}
                 >
-                  <button
+                  <div
                     className={[
                       'cap-dock-action',
                       isSettingsOpen ? 'is-active' : '',
                     ].filter(Boolean).join(' ')}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     aria-pressed={isSettingsOpen}
                   >
                     <IconSettings size={14} />
-                  </button>
+                  </div>
                 </TUITooltip>
               </TUIPopover>
               <TUITooltip
                 content={t('AITools.SubtitlesClose')}
                 placement="bottom"
               >
-                <button
+                <div
                   className="cap-dock-action"
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={hideCaptionOverlay}
                 >
                   <IconClose size={14} />
-                </button>
+                </div>
               </TUITooltip>
             </div>
           )
           : null}
-        {(asrOn || isStoppedHint)
-          ? (
-            <Subtitle
-              key={isStoppedHint ? 'stopped' : 'live'}
-              targetLanguage={targetLanguage}
-              captionMode={captionDisplayMode}
-              fontSize={fontSize}
-              pinned={isOverlayHeld}
-              stopped={isStoppedHint}
-            />
-          )
-          : null}
+        <Subtitle
+          captionMode={captionDisplayMode}
+          fontSize={fontSize}
+          pinned={isOverlayHeld}
+        />
       </div>
     </TUIDragContainer>
   );
